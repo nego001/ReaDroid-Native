@@ -121,8 +121,9 @@ public final class F149RecoveryDialogInstrumentedTest {
         }
 
         void waitForText(String label) {
-            assertNotNull("Native dialog text missing: " + label,
-                device.wait(Until.findObject(By.textContains(label)), 10000));
+            UiObject2 node = device.wait(Until.findObject(By.textContains(label)), 10000);
+            if (node == null) ApkHexPreviewInstrumentedTest.captureMissingUi(device, "dialog: " + label);
+            assertNotNull("Native dialog text missing: " + label, node);
         }
 
         void clickDialogButton(String label) {
@@ -131,6 +132,7 @@ public final class F149RecoveryDialogInstrumentedTest {
                 // Native Material dialogs may display the label in uppercase.
                 button = device.findObject(By.text(label.toUpperCase(java.util.Locale.ROOT)));
             }
+            if (button == null) ApkHexPreviewInstrumentedTest.captureMissingUi(device, "dialog button: " + label);
             assertNotNull("Native dialog button missing: " + label, button);
             button.click();
         }

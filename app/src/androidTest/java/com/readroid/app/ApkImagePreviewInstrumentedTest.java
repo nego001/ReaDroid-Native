@@ -121,6 +121,7 @@ public final class ApkImagePreviewInstrumentedTest {
             });
             UiDevice device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation());
             UiObject2 action = device.wait(Until.findObject(By.text("Visualizar imagem")), 10000);
+            if (action == null) ApkHexPreviewInstrumentedTest.captureMissingUi(device, "image action menu");
             assertNotNull("Native image action missing", action);
             action.click();
             assertNotNull(device.wait(Until.findObject(By.text("Prévia da imagem")), 10000));

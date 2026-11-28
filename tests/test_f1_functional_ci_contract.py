@@ -125,6 +125,15 @@ class FunctionalCIContract(unittest.TestCase):
         self.assertIn("      - 'app/build.gradle.kts'", self.workflow)
         self.assertIn("      - 'engine/android-bridge/**'", self.workflow)
 
+    def test_failure_evidence_preserves_original_exit_status(self):
+        self.assertIn("trap 'status=$?", self.workflow)
+        self.assertIn('exit "$status"', self.workflow)
+        self.assertIn("if: failure()", self.workflow)
+        self.assertIn("dumpsys power", self.workflow)
+        self.assertIn("dumpsys window", self.workflow)
+        self.assertIn("androidTest-results/connected/", self.workflow)
+        self.assertIn("retention-days: 7", self.workflow)
+
     def test_f114_export_picker_bound_to_project_and_lifecycle(self):
         activity = (ROOT / "app/src/main/java/com/readroid/app/MainActivity.java").read_text(
             encoding="utf-8"
