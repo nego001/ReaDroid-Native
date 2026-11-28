@@ -29,7 +29,7 @@ pub enum LockKind{None,Explicit,Implicit}
 #[derive(Debug,Clone,Copy,PartialEq,Eq)]
 pub enum CountKind{Population,LeadingZeros,TrailingZeros}
 #[derive(Debug,Clone,Copy,PartialEq,Eq)]
-pub enum CpuFeature{Popcnt,Lzcnt,Bmi1,Sse,Sse2,Sse3,Ssse3,Sse41,Sse42,Avx,Avx2,Avx512F,Avx512Bw,Avx512Dq,Avx512Vl,Fma,Bmi2,Adx,Aes,Pclmulqdq,Sha,Vaes,Vpclmulqdq,Gfni}
+pub enum CpuFeature{Popcnt,Lzcnt,Bmi1,Sse,Sse2,Sse3,Ssse3,Sse41,Sse42,Avx,Avx2,Avx512F,Avx512Bw,Avx512Dq,Avx512Vl,Fma,Bmi2,Adx,Aes,Pclmulqdq,Sha,Vaes,Vpclmulqdq,Gfni,AvxVnni,Avx512Vnni}
 #[derive(Debug,Clone,Copy,PartialEq,Eq)]
 pub enum WithoutFeature{InvalidOpcode,BitScan{reverse:bool}}
 #[derive(Debug,Clone,Copy,PartialEq,Eq)]
@@ -85,6 +85,8 @@ pub enum GaloisKind{MultiplyBytes,Affine,AffineInverse}
 #[derive(Debug,Clone,Copy,PartialEq,Eq)]
 pub enum GaloisEncoding{Legacy,Vex,Evex}
 #[derive(Debug,Clone,Copy,PartialEq,Eq)]
+pub enum DotProductKind{UnsignedSignedBytes,SignedWords}
+#[derive(Debug,Clone,Copy,PartialEq,Eq)]
 pub enum CryptoKind{AesInverseMix,AesEncrypt,AesEncryptLast,AesDecrypt,AesDecryptLast,AesKeygen,CarrylessMultiply,Sha1NextE,Sha1Message1,Sha1Message2,Sha1Rounds4,Sha256Rounds2,Sha256Message1,Sha256Message2}
 #[derive(Debug,Clone,Copy,PartialEq,Eq)]
 pub enum EvexExtensionKind{Integer(PackedKind),Float(SseKind)}
@@ -127,6 +129,8 @@ pub enum Op{
     CryptoXmm{kind:CryptoKind,destination:u8,source:XmmOperand,control:Option<u8>,implicit_xmm0:bool},
     VectorCrypto{kind:CryptoKind,width:VectorWidth,evex:bool,destination:u8,source1:u8,source2:VectorOperand,control:Option<u8>},
     Galois{kind:GaloisKind,encoding:GaloisEncoding,width:VectorWidth,destination:u8,source1:Option<u8>,source2:VectorOperand,control:Option<u8>,mask:WriteMask,broadcast:bool},
+    // Destination is an accumulator input and output; results are dwords.
+    DotProduct{kind:DotProductKind,saturating:bool,width:VectorWidth,evex:bool,destination:u8,source1:u8,source2:VectorOperand,mask:WriteMask,broadcast:bool},
     EvexExtension{kind:EvexExtensionKind,width:VectorWidth,lane_bits:u8,destination:u8,source1:u8,source2:VectorOperand,mask:WriteMask,feature:CpuFeature},
     AvxInteger{kind:AvxIntegerKind,width:VectorWidth,lane_bits:Option<u8>,destination:VectorOperand,source1:Option<u8>,source2:VectorOperand,control:Option<u8>,feature:CpuFeature},
     ScalarConvert{kind:ConversionKind,float_bits:u8,int_bits:u8,destination:ConversionOperand,source:ConversionOperand},
@@ -158,6 +162,7 @@ impl Instruction{
     /// AVX encoding requirement; OSXSAVE/XCR0 and target CPU state are not evaluated.
     pub fn avx512_requirements(&self)->Option<Avx512Requirements>{
         match self.op{
+            Op::DotProduct{evex:true,width,..}=>Some(Avx512Requirements{extension:CpuFeature::Avx512Vnni,vl:width!=VectorWidth::Bits512}),
             Op::Galois{encoding:GaloisEncoding::Evex,width,..}=>Some(Avx512Requirements{extension:CpuFeature::Gfni,vl:width!=VectorWidth::Bits512}),
             Op::EvexExtension{feature,width,..}=>Some(Avx512Requirements{extension:feature,vl:width!=VectorWidth::Bits512}),
             Op::VectorCrypto{kind,width,evex:true,..}=>Some(Avx512Requirements{extension:if kind==CryptoKind::CarrylessMultiply{CpuFeature::Vpclmulqdq}else{CpuFeature::Vaes},vl:width!=VectorWidth::Bits512}),
@@ -193,7 +198,7 @@ impl Instruction{
         match self.op{Op::AddCarryChain{..}=>Some(CpuFeature::Adx),_=>None}
     }
     pub fn avx_feature(&self)->Option<CpuFeature>{
-        match self.op{Op::Galois{encoding:GaloisEncoding::Vex,..}|Op::VectorCrypto{evex:false,..}=>Some(CpuFeature::Avx),Op::Galois{encoding:GaloisEncoding::Evex,..}|Op::VectorCrypto{evex:true,..}=>Some(CpuFeature::Avx512F),Op::FusedFloat{..}=>Some(CpuFeature::Fma),Op::AvxFloat{..}|Op::AvxZero{..}=>Some(CpuFeature::Avx),Op::AvxInteger{feature,..}|Op::EvexExtension{feature,..}=>Some(feature),Op::EvexFloat{..}|Op::EvexBroadcast{..}|Op::EvexInteger{..}|Op::MaskWord{..}=>Some(CpuFeature::Avx512F),_=>None}
+        match self.op{Op::DotProduct{evex:false,..}=>Some(CpuFeature::AvxVnni),Op::DotProduct{evex:true,..}=>Some(CpuFeature::Avx512Vnni),Op::Galois{encoding:GaloisEncoding::Vex,..}|Op::VectorCrypto{evex:false,..}=>Some(CpuFeature::Avx),Op::Galois{encoding:GaloisEncoding::Evex,..}|Op::VectorCrypto{evex:true,..}=>Some(CpuFeature::Avx512F),Op::FusedFloat{..}=>Some(CpuFeature::Fma),Op::AvxFloat{..}|Op::AvxZero{..}=>Some(CpuFeature::Avx),Op::AvxInteger{feature,..}|Op::EvexExtension{feature,..}=>Some(feature),Op::EvexFloat{..}|Op::EvexBroadcast{..}|Op::EvexInteger{..}|Op::MaskWord{..}=>Some(CpuFeature::Avx512F),_=>None}
     }
     /// Selected SSE/SSE2 encoding requirement, independent of the host CPU.
     pub fn sse_feature(&self)->Option<CpuFeature>{
@@ -361,6 +366,15 @@ fn vector_operand(rm:Operand)->Result<VectorOperand,Local>{
 }
 // Selected VEX maps 1/2/3, canonical W=0 only; inverted extension and vvvv fields.
 // Address offsets are relative to the original instruction start.
+fn dot_product_kind(map:u8,opcode:u8)->Option<(DotProductKind,bool)>{
+    match (map,opcode){
+        (2,0x50)=>Some((DotProductKind::UnsignedSignedBytes,false)),
+        (2,0x51)=>Some((DotProductKind::UnsignedSignedBytes,true)),
+        (2,0x52)=>Some((DotProductKind::SignedWords,false)),
+        (2,0x53)=>Some((DotProductKind::SignedWords,true)),
+        _=>None
+    }
+}
 fn galois_kind(map:u8,opcode:u8)->Option<GaloisKind>{
     match (map,opcode){(2,0xcf)=>Some(GaloisKind::MultiplyBytes),(3,0xce)=>Some(GaloisKind::Affine),(3,0xcf)=>Some(GaloisKind::AffineInverse),_=>None}
 }
@@ -389,6 +403,12 @@ fn vex(mode:Mode,pc:u64,b:&[u8],i:usize,address_override:bool)->Result<(usize,Op
     let pp=fields&3;
     let opcode=take(b,at,1)?[0];
     let width=if wide{VectorWidth::Bits256}else{VectorWidth::Bits128};
+    // AVX-VNNI: VEX.66.0F38.W0; no EVEX mask or broadcast.
+    if let Some((kind,saturating))=dot_product_kind(map,opcode){
+        if pp!=1||fields&0x80!=0{return Err(Local::Unsupported);}
+        let (end,destination,rm)=modrm(mode,pc,b,at+1,rex,address_override)?;
+        return Ok((end,Op::DotProduct{kind,saturating,width,evex:false,destination,source1:v,source2:vector_operand(rm)?,mask:WriteMask::None,broadcast:false}));
+    }
     // GFNI: W0 multiplication, W1 affine transforms; VEX has no writemask.
     if let Some(kind)=galois_kind(map,opcode){
         let immediate=kind!=GaloisKind::MultiplyBytes;
@@ -555,6 +575,22 @@ fn evex(mode:Mode,pc:u64,b:&[u8],i:usize,address_override:bool)->Result<(usize,O
     let mask=match (k,zero){(0,false)=>WriteMask::None,(0,true)=>return Err(Local::Unsupported),(k,false)=>WriteMask::Merge(k),(k,true)=>WriteMask::Zero(k)};
     let v=((!p1>>3)&15)|(((!p2>>3)&1)<<4);
     let opcode=take(b,i+4,1)?[0];
+    // AVX512-VNNI: dword writemask and memory-only m32 broadcast.
+    // Full tuple and broadcast tuple use different compressed disp8 scales.
+    if let Some((kind,saturating))=dot_product_kind(map,opcode){
+        if p1&3!=1||p1&0x80!=0{return Err(Local::Unsupported);}
+        let at=i+5;let raw=take(b,at,1)?[0];
+        if broadcast&&raw>>6==3{return Err(Local::Unsupported);}
+        let rex=0x40|((!p0>>5)&7);
+        let (end,reg,rm)=modrm(mode,pc,b,at,rex,address_override)?;
+        let destination=reg|(((!p0>>4)&1)<<4);
+        let source2=match rm{
+            Operand::Register(r)=>VectorOperand::Register(r|(((!p0>>6)&1)<<4)),
+            Operand::Memory(mut m)=>{if raw>>6==1{m.displacement*=if broadcast{4}else{vector_bytes};}VectorOperand::Memory(m)},
+            _=>return Err(Local::Unsupported)
+        };
+        return Ok((end,Op::DotProduct{kind,saturating,width,evex:true,destination,source1:v,source2,mask,broadcast}));
+    }
     // GFNI EVEX supports byte writemasks, and only affine memory forms
     // allow a 64-bit broadcast. Compressed disp8 scales with the tuple.
     if let Some(kind)=galois_kind(map,opcode){
@@ -676,7 +712,7 @@ fn explicit_memory(op:Op)->bool{
         Op::BmiUnary{source,..}|Op::RotateRightImmediate{source,..}|Op::MultiplyUnsignedDouble{source,..}|Op::AddCarryChain{source,..}=>matches!(source,Operand::Memory(_)),
         Op::CryptoXmm{source,..}=>matches!(source,XmmOperand::Memory(_)),
         Op::EvexBroadcast{..}=>true,
-        Op::Galois{source2,..}|Op::VectorCrypto{source2,..}|Op::FusedFloat{source2,..}|Op::EvexInteger{source2,..}|Op::EvexExtension{source2,..}=>matches!(source2,VectorOperand::Memory(_)),
+        Op::DotProduct{source2,..}|Op::Galois{source2,..}|Op::VectorCrypto{source2,..}|Op::FusedFloat{source2,..}|Op::EvexInteger{source2,..}|Op::EvexExtension{source2,..}=>matches!(source2,VectorOperand::Memory(_)),
         Op::AvxFloat{destination,source2,..}|Op::AvxInteger{destination,source2,..}|Op::EvexFloat{destination,source2,..}=>matches!(destination,VectorOperand::Memory(_))||matches!(source2,VectorOperand::Memory(_)),
         Op::Sse{destination,source,..}|Op::PackedInteger{destination,source,..}|Op::HorizontalFloat{destination,source,..}|Op::ExtendedPacked{destination,source,..}|Op::RoundFloat{destination,source,..}=>matches!(destination,XmmOperand::Memory(_))||matches!(source,XmmOperand::Memory(_)),
         Op::ScalarConvert{destination,source,..}=>matches!(destination,ConversionOperand::Memory(_))||matches!(source,ConversionOperand::Memory(_)),
