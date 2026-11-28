@@ -169,7 +169,20 @@ jobs:
               timeout 10s adb shell dumpsys power > f1-ci-diagnostics/power.txt 2>&1 || true
               timeout 10s adb shell dumpsys activity activities > f1-ci-diagnostics/activities.txt 2>&1 || true
               timeout 10s adb logcat -d -s F1UiContract:E HexUiContract:E > f1-ci-diagnostics/ui-contract.txt 2>&1 || true
+              printf "F1_FAILED_PHASE=%s\n" "$phase"
+              printf "F1_UI_FAILURE_STAGES\n"
+              grep -E "Missing UI stage:|package=.*interactive=.*keyguardLocked=" f1-ci-diagnostics/ui-contract.txt | head -c 16000 || true
+              printf "\nF1_WINDOW_STATE\n"
+              grep -E "mCurrentFocus|mFocusedApp|mShowingLockscreen|mDreamingLockscreen|isKeyguardShowing" f1-ci-diagnostics/window.txt | head -c 8000 || true
+              printf "\nF1_POWER_STATE\n"
+              grep -E "mWakefulness=|mInteractive=|Display Power:|state=OFF|state=ON" f1-ci-diagnostics/power.txt | head -c 8000 || true
+              printf "\nF1_ACTIVITY_STATE\n"
+              grep -E "mResumedActivity|topResumedActivity" f1-ci-diagnostics/activities.txt | head -c 8000 || true
+              printf "\nF1_UI_HIERARCHY_FIRST\n"
               head -c 32000 f1-ci-diagnostics/ui-contract.txt || true
+              printf "\nF1_UI_HIERARCHY_LAST\n"
+              tail -c 16000 f1-ci-diagnostics/ui-contract.txt || true
+              printf "\nF1_DIAGNOSTICS_END\n"
             fi; exit "$status"' EXIT
             # Separate disposable Android application: own UID and remote provider.
             gradle --no-daemon :f130fixture:assembleDebug
@@ -219,14 +232,3 @@ jobs:
             bash tests/f142_post_attestation_process_death.sh
             echo "F142_POST_ATTESTATION_PROCESS_DEATH_PASS api=${{ matrix.api }}"
 
-      - name: Preserve functional failure evidence
-        if: failure()
-        uses: actions/upload-artifact@v4
-        with:
-          name: f1-dialog-api-${{ matrix.api }}-attempt-${{ github.run_attempt }}
-          path: |
-            f1-ci-diagnostics/
-            app/build/outputs/androidTest-results/connected/
-            app/build/reports/androidTests/connected/
-          if-no-files-found: warn
-          retention-days: 7

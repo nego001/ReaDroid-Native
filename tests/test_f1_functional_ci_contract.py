@@ -128,11 +128,15 @@ class FunctionalCIContract(unittest.TestCase):
     def test_failure_evidence_preserves_original_exit_status(self):
         self.assertIn("trap 'status=$?", self.workflow)
         self.assertIn('exit "$status"', self.workflow)
-        self.assertIn("if: failure()", self.workflow)
+        self.assertIn('if [ "$status" -ne 0 ]', self.workflow)
         self.assertIn("dumpsys power", self.workflow)
         self.assertIn("dumpsys window", self.workflow)
-        self.assertIn("androidTest-results/connected/", self.workflow)
-        self.assertIn("retention-days: 7", self.workflow)
+        self.assertIn("F1_FAILED_PHASE=", self.workflow)
+        self.assertIn("F1_UI_FAILURE_STAGES", self.workflow)
+        self.assertIn("F1_UI_HIERARCHY_FIRST", self.workflow)
+        self.assertIn("F1_DIAGNOSTICS_END", self.workflow)
+        self.assertIn("timeout 10s adb logcat", self.workflow)
+        self.assertNotIn("upload-artifact@", self.workflow)
 
     def test_f114_export_picker_bound_to_project_and_lifecycle(self):
         activity = (ROOT / "app/src/main/java/com/readroid/app/MainActivity.java").read_text(
