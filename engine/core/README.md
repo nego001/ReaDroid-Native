@@ -305,3 +305,6 @@ GFNI Core 2040/2040 passed. Selected AVX-VNNI VEX.128/256 and AVX512-VNNI EVEX.1
 
 ## U4.5 Android reconciliation candidate
 GFNI Core 2040/2040; GFNI Android recovery #46194434964 both APIs passed; VNNI Core 2070/2070 and five isolated gates passed. F1 recovery #46194519947 both APIs passed 53 static contracts, 41 instrumentation classes and nine host suites. Original dialog failure did not recur; root cause not proven. Reconcile the exact validated diagnostic and Gradle recovery files on VNNI without production changes; fresh combined six-workflow gate required. No publication or merge.
+
+## U4.5 BF16 candidate
+Selected EVEX W0 VCVTNEPS2BF16, VCVTNE2PS2BF16, VDPBF16PS; distinct input/destination widths, reserved vvvv/V' in unary conversion, mask and m32 broadcast, tuple scaling, opcode 52 distinction from VNNI, BF16/F/VL metadata. Twelve independent GNU as/objdump 2.44 references assembled and disassembled locally without execution. Ten tests planned (2100 cumulative), 196608 ternary triples, 3072 narrowing pairs, 126 mask cases and 4608 displacement cases per OS. No numerical evaluation, VEX AVX-NE-CONVERT, FP16, runtime CPU probing or distribution. Combined recovery ancestor requires fresh six-workflow validation.
