@@ -29,7 +29,7 @@ pub enum LockKind{None,Explicit,Implicit}
 #[derive(Debug,Clone,Copy,PartialEq,Eq)]
 pub enum CountKind{Population,LeadingZeros,TrailingZeros}
 #[derive(Debug,Clone,Copy,PartialEq,Eq)]
-pub enum CpuFeature{Popcnt,Lzcnt,Bmi1,Sse,Sse2,Sse3,Ssse3,Sse41,Sse42,Avx,Avx2,Avx512F,Avx512Bw,Avx512Dq,Avx512Vl,Fma,Bmi2,Adx,Aes,Pclmulqdq,Sha,Vaes,Vpclmulqdq}
+pub enum CpuFeature{Popcnt,Lzcnt,Bmi1,Sse,Sse2,Sse3,Ssse3,Sse41,Sse42,Avx,Avx2,Avx512F,Avx512Bw,Avx512Dq,Avx512Vl,Fma,Bmi2,Adx,Aes,Pclmulqdq,Sha,Vaes,Vpclmulqdq,Gfni}
 #[derive(Debug,Clone,Copy,PartialEq,Eq)]
 pub enum WithoutFeature{InvalidOpcode,BitScan{reverse:bool}}
 #[derive(Debug,Clone,Copy,PartialEq,Eq)]
@@ -81,6 +81,10 @@ pub enum BmiUnaryKind{ResetLowest,MaskLowest,IsolateLowest}
 #[derive(Debug,Clone,Copy,PartialEq,Eq)]
 pub enum CarryChain{Carry,Overflow}
 #[derive(Debug,Clone,Copy,PartialEq,Eq)]
+pub enum GaloisKind{MultiplyBytes,Affine,AffineInverse}
+#[derive(Debug,Clone,Copy,PartialEq,Eq)]
+pub enum GaloisEncoding{Legacy,Vex,Evex}
+#[derive(Debug,Clone,Copy,PartialEq,Eq)]
 pub enum CryptoKind{AesInverseMix,AesEncrypt,AesEncryptLast,AesDecrypt,AesDecryptLast,AesKeygen,CarrylessMultiply,Sha1NextE,Sha1Message1,Sha1Message2,Sha1Rounds4,Sha256Rounds2,Sha256Message1,Sha256Message2}
 #[derive(Debug,Clone,Copy,PartialEq,Eq)]
 pub enum EvexExtensionKind{Integer(PackedKind),Float(SseKind)}
@@ -122,6 +126,7 @@ pub enum Op{
     AddCarryChain{chain:CarryChain,width:u8,destination:u8,source:Operand},
     CryptoXmm{kind:CryptoKind,destination:u8,source:XmmOperand,control:Option<u8>,implicit_xmm0:bool},
     VectorCrypto{kind:CryptoKind,width:VectorWidth,evex:bool,destination:u8,source1:u8,source2:VectorOperand,control:Option<u8>},
+    Galois{kind:GaloisKind,encoding:GaloisEncoding,width:VectorWidth,destination:u8,source1:Option<u8>,source2:VectorOperand,control:Option<u8>,mask:WriteMask,broadcast:bool},
     EvexExtension{kind:EvexExtensionKind,width:VectorWidth,lane_bits:u8,destination:u8,source1:u8,source2:VectorOperand,mask:WriteMask,feature:CpuFeature},
     AvxInteger{kind:AvxIntegerKind,width:VectorWidth,lane_bits:Option<u8>,destination:VectorOperand,source1:Option<u8>,source2:VectorOperand,control:Option<u8>,feature:CpuFeature},
     ScalarConvert{kind:ConversionKind,float_bits:u8,int_bits:u8,destination:ConversionOperand,source:ConversionOperand},
@@ -153,6 +158,7 @@ impl Instruction{
     /// AVX encoding requirement; OSXSAVE/XCR0 and target CPU state are not evaluated.
     pub fn avx512_requirements(&self)->Option<Avx512Requirements>{
         match self.op{
+            Op::Galois{encoding:GaloisEncoding::Evex,width,..}=>Some(Avx512Requirements{extension:CpuFeature::Gfni,vl:width!=VectorWidth::Bits512}),
             Op::EvexExtension{feature,width,..}=>Some(Avx512Requirements{extension:feature,vl:width!=VectorWidth::Bits512}),
             Op::VectorCrypto{kind,width,evex:true,..}=>Some(Avx512Requirements{extension:if kind==CryptoKind::CarrylessMultiply{CpuFeature::Vpclmulqdq}else{CpuFeature::Vaes},vl:width!=VectorWidth::Bits512}),
             Op::EvexFloat{..}|Op::EvexBroadcast{..}|Op::EvexInteger{..}|Op::MaskWord{..}=>Some(Avx512Requirements{extension:CpuFeature::Avx512F,vl:false}),
@@ -173,6 +179,7 @@ impl Instruction{
             Op::CryptoXmm{kind:CryptoKind::AesInverseMix|CryptoKind::AesEncrypt|CryptoKind::AesEncryptLast|CryptoKind::AesDecrypt|CryptoKind::AesDecryptLast|CryptoKind::AesKeygen,..}=>Some(CpuFeature::Aes),
             Op::CryptoXmm{kind:CryptoKind::CarrylessMultiply,..}=>Some(CpuFeature::Pclmulqdq),
             Op::CryptoXmm{..}=>Some(CpuFeature::Sha),
+            Op::Galois{..}=>Some(CpuFeature::Gfni),
             // VEX.128 uses the original AES/PCLMUL feature with AVX;
             // VEX.256 and EVEX forms require the respective vector extension.
             Op::VectorCrypto{kind,width,evex,..}=>Some(match (kind==CryptoKind::CarrylessMultiply,evex||width!=VectorWidth::Bits128){
@@ -186,7 +193,7 @@ impl Instruction{
         match self.op{Op::AddCarryChain{..}=>Some(CpuFeature::Adx),_=>None}
     }
     pub fn avx_feature(&self)->Option<CpuFeature>{
-        match self.op{Op::VectorCrypto{evex:false,..}=>Some(CpuFeature::Avx),Op::VectorCrypto{evex:true,..}=>Some(CpuFeature::Avx512F),Op::FusedFloat{..}=>Some(CpuFeature::Fma),Op::AvxFloat{..}|Op::AvxZero{..}=>Some(CpuFeature::Avx),Op::AvxInteger{feature,..}|Op::EvexExtension{feature,..}=>Some(feature),Op::EvexFloat{..}|Op::EvexBroadcast{..}|Op::EvexInteger{..}|Op::MaskWord{..}=>Some(CpuFeature::Avx512F),_=>None}
+        match self.op{Op::Galois{encoding:GaloisEncoding::Vex,..}|Op::VectorCrypto{evex:false,..}=>Some(CpuFeature::Avx),Op::Galois{encoding:GaloisEncoding::Evex,..}|Op::VectorCrypto{evex:true,..}=>Some(CpuFeature::Avx512F),Op::FusedFloat{..}=>Some(CpuFeature::Fma),Op::AvxFloat{..}|Op::AvxZero{..}=>Some(CpuFeature::Avx),Op::AvxInteger{feature,..}|Op::EvexExtension{feature,..}=>Some(feature),Op::EvexFloat{..}|Op::EvexBroadcast{..}|Op::EvexInteger{..}|Op::MaskWord{..}=>Some(CpuFeature::Avx512F),_=>None}
     }
     /// Selected SSE/SSE2 encoding requirement, independent of the host CPU.
     pub fn sse_feature(&self)->Option<CpuFeature>{
@@ -354,6 +361,9 @@ fn vector_operand(rm:Operand)->Result<VectorOperand,Local>{
 }
 // Selected VEX maps 1/2/3, canonical W=0 only; inverted extension and vvvv fields.
 // Address offsets are relative to the original instruction start.
+fn galois_kind(map:u8,opcode:u8)->Option<GaloisKind>{
+    match (map,opcode){(2,0xcf)=>Some(GaloisKind::MultiplyBytes),(3,0xce)=>Some(GaloisKind::Affine),(3,0xcf)=>Some(GaloisKind::AffineInverse),_=>None}
+}
 fn vector_crypto_kind(map:u8,opcode:u8)->Option<CryptoKind>{
     match (map,opcode){
         (2,0xdc)=>Some(CryptoKind::AesEncrypt),(2,0xdd)=>Some(CryptoKind::AesEncryptLast),
@@ -379,6 +389,15 @@ fn vex(mode:Mode,pc:u64,b:&[u8],i:usize,address_override:bool)->Result<(usize,Op
     let pp=fields&3;
     let opcode=take(b,at,1)?[0];
     let width=if wide{VectorWidth::Bits256}else{VectorWidth::Bits128};
+    // GFNI: W0 multiplication, W1 affine transforms; VEX has no writemask.
+    if let Some(kind)=galois_kind(map,opcode){
+        let immediate=kind!=GaloisKind::MultiplyBytes;
+        if pp!=1||(fields&0x80!=0)!=immediate{return Err(Local::Unsupported);}
+        let (at,destination,rm)=modrm(mode,pc,b,at+1,rex,address_override)?;
+        let control=if immediate{Some(take(b,at,1)?[0])}else{None};
+        let end=at+usize::from(immediate);
+        return Ok((end,Op::Galois{kind,encoding:GaloisEncoding::Vex,width,destination,source1:Some(v),source2:vector_operand(finish_rip(mode,pc,end,rm))?,control,mask:WriteMask::None,broadcast:false}));
+    }
     // Selected canonical W=0, mandatory 66 vector crypto forms.
     if let Some(kind)=vector_crypto_kind(map,opcode){
         if pp!=1||fields&0x80!=0{return Err(Local::Unsupported);}
@@ -536,6 +555,25 @@ fn evex(mode:Mode,pc:u64,b:&[u8],i:usize,address_override:bool)->Result<(usize,O
     let mask=match (k,zero){(0,false)=>WriteMask::None,(0,true)=>return Err(Local::Unsupported),(k,false)=>WriteMask::Merge(k),(k,true)=>WriteMask::Zero(k)};
     let v=((!p1>>3)&15)|(((!p2>>3)&1)<<4);
     let opcode=take(b,i+4,1)?[0];
+    // GFNI EVEX supports byte writemasks, and only affine memory forms
+    // allow a 64-bit broadcast. Compressed disp8 scales with the tuple.
+    if let Some(kind)=galois_kind(map,opcode){
+        let immediate=kind!=GaloisKind::MultiplyBytes;
+        if p1&3!=1||(p1&0x80!=0)!=immediate||broadcast&&!immediate{return Err(Local::Unsupported);}
+        let at=i+5;let raw=take(b,at,1)?[0];
+        if broadcast&&raw>>6==3{return Err(Local::Unsupported);}
+        let rex=0x40|((!p0>>5)&7);
+        let (at,reg,rm)=modrm(mode,pc,b,at,rex,address_override)?;
+        let control=if immediate{Some(take(b,at,1)?[0])}else{None};
+        let end=at+usize::from(immediate);
+        let destination=reg|(((!p0>>4)&1)<<4);
+        let source2=match finish_rip(mode,pc,end,rm){
+            Operand::Register(r)=>VectorOperand::Register(r|(((!p0>>6)&1)<<4)),
+            Operand::Memory(mut m)=>{if raw>>6==1{m.displacement*=if broadcast{8}else{vector_bytes};}VectorOperand::Memory(m)},
+            _=>return Err(Local::Unsupported)
+        };
+        return Ok((end,Op::Galois{kind,encoding:GaloisEncoding::Evex,width,destination,source1:Some(v),source2,control,mask,broadcast}));
+    }
     // EVEX crypto has full-vector tuples, no writemask, broadcast or SAE.
     if map!=1{
         let kind=vector_crypto_kind(map,opcode).ok_or(Local::Unsupported)?;
@@ -638,7 +676,7 @@ fn explicit_memory(op:Op)->bool{
         Op::BmiUnary{source,..}|Op::RotateRightImmediate{source,..}|Op::MultiplyUnsignedDouble{source,..}|Op::AddCarryChain{source,..}=>matches!(source,Operand::Memory(_)),
         Op::CryptoXmm{source,..}=>matches!(source,XmmOperand::Memory(_)),
         Op::EvexBroadcast{..}=>true,
-        Op::VectorCrypto{source2,..}|Op::FusedFloat{source2,..}|Op::EvexInteger{source2,..}|Op::EvexExtension{source2,..}=>matches!(source2,VectorOperand::Memory(_)),
+        Op::Galois{source2,..}|Op::VectorCrypto{source2,..}|Op::FusedFloat{source2,..}|Op::EvexInteger{source2,..}|Op::EvexExtension{source2,..}=>matches!(source2,VectorOperand::Memory(_)),
         Op::AvxFloat{destination,source2,..}|Op::AvxInteger{destination,source2,..}|Op::EvexFloat{destination,source2,..}=>matches!(destination,VectorOperand::Memory(_))||matches!(source2,VectorOperand::Memory(_)),
         Op::Sse{destination,source,..}|Op::PackedInteger{destination,source,..}|Op::HorizontalFloat{destination,source,..}|Op::ExtendedPacked{destination,source,..}|Op::RoundFloat{destination,source,..}=>matches!(destination,XmmOperand::Memory(_))||matches!(source,XmmOperand::Memory(_)),
         Op::ScalarConvert{destination,source,..}=>matches!(destination,ConversionOperand::Memory(_))||matches!(source,ConversionOperand::Memory(_)),
@@ -762,7 +800,14 @@ fn one(mode:Mode,pc:u64,b:&[u8])->Result<(usize,Op,u8,Option<Segment>,bool),Loca
             (false,0x3a,0xcc)=>Some((CryptoKind::Sha1Rounds4,true)),
             _=>None
         };
-        let (end,op)=if let Some((kind,immediate))=crypto{
+        let galois=if override16{galois_kind(if b[i+1]==0x38{2}else{3},tertiary)}else{None};
+        let (end,op)=if let Some(kind)=galois{
+            let immediate=kind!=GaloisKind::MultiplyBytes;
+            let (at,destination,rm)=modrm(mode,pc,b,i+3,rex,address_override)?;
+            let control=if immediate{Some(take(b,at,1)?[0])}else{None};
+            let end=at+usize::from(immediate);
+            (end,Op::Galois{kind,encoding:GaloisEncoding::Legacy,width:VectorWidth::Bits128,destination,source1:None,source2:vector_operand(finish_rip(mode,pc,end,rm))?,control,mask:WriteMask::None,broadcast:false})
+        }else if let Some((kind,immediate))=crypto{
             let (at,destination,rm)=modrm(mode,pc,b,i+3,rex,address_override)?;
             let control=if immediate{Some(take(b,at,1)?[0])}else{None};
             let end=at+usize::from(immediate);
