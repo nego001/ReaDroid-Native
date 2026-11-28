@@ -302,3 +302,6 @@ Vector crypto 2010/2010 and 5/5 isolated passed, previous PR 8/8 passed; fast-fo
 
 ## U4.5 VNNI candidate
 GFNI Core 2040/2040 passed. Selected AVX-VNNI VEX.128/256 and AVX512-VNNI EVEX.128/256/512 VPDPBUSD/VPDPBUSDS/VPDPWSSD/VPDPWSSDS. Explicit signedness and saturation, read/write dword accumulator, distinct feature and VL metadata, dword masks and memory-only m32 broadcast with 4-byte tuple scale. Twelve GNU as/objdump 2.44 references checked locally without linking or executing object. Ten tests planned (2070 cumulative); 32768 VEX triples, 393216 EVEX triples, 168 mask cases, 6144 displacement cases per OS. No INT8/INT16 newer VNNI variants, 4VNNIW, execution or CPU probes, merge, APK or OTA.
+
+## U4.5 Android reconciliation candidate
+GFNI Core 2040/2040; GFNI Android recovery #46194434964 both APIs passed; VNNI Core 2070/2070 and five isolated gates passed. F1 recovery #46194519947 both APIs passed 53 static contracts, 41 instrumentation classes and nine host suites. Original dialog failure did not recur; root cause not proven. Reconcile the exact validated diagnostic and Gradle recovery files on VNNI without production changes; fresh combined six-workflow gate required. No publication or merge.

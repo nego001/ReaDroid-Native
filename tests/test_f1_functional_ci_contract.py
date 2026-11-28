@@ -92,7 +92,9 @@ ANDROID_TESTS = {
 class FunctionalCIContract(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.workflow = WORKFLOW.read_text(encoding="utf-8")
+        cls.workflow_yaml = WORKFLOW.read_text(encoding="utf-8")
+        cls.runner = (ROOT / "tests/f1-functional-runner.sh").read_text(encoding="utf-8")
+        cls.workflow = cls.workflow_yaml + "\n" + cls.runner
 
     def test_edits_to_any_critical_production_class_start_android_matrix(self):
         required = {
@@ -124,6 +126,27 @@ class FunctionalCIContract(unittest.TestCase):
         self.assertIn("-Pandroid.testInstrumentationRunnerArguments.nativeHexExpected=false", self.workflow)
         self.assertIn("      - 'app/build.gradle.kts'", self.workflow)
         self.assertIn("      - 'engine/android-bridge/**'", self.workflow)
+
+    def test_runner_is_one_shell_invocation_and_syntax_checked(self):
+        import subprocess
+        self.assertIn("          script: bash tests/f1-functional-runner.sh ${{ matrix.api }}", self.workflow_yaml)
+        self.assertIn("      - 'tests/f1-functional-runner.sh'", self.workflow_yaml)
+        subprocess.run(["bash", "-n", str(ROOT / "tests/f1-functional-runner.sh")], check=True)
+        self.assertEqual(1, self.workflow_yaml.count("          script:"))
+        self.assertNotIn("continue-on-error: true", self.workflow_yaml)
+
+    def test_failure_evidence_preserves_original_exit_status(self):
+        self.assertIn("trap 'status=$?", self.workflow)
+        self.assertIn('exit "$status"', self.workflow)
+        self.assertIn('if [ "$status" -ne 0 ]', self.workflow)
+        self.assertIn("dumpsys power", self.workflow)
+        self.assertIn("dumpsys window", self.workflow)
+        self.assertIn("F1_FAILED_PHASE=", self.workflow)
+        self.assertIn("F1_UI_FAILURE_STAGES", self.workflow)
+        self.assertIn("F1_UI_HIERARCHY_FIRST", self.workflow)
+        self.assertIn("F1_DIAGNOSTICS_END", self.workflow)
+        self.assertIn("timeout 10s adb logcat", self.workflow)
+        self.assertNotIn("upload-artifact@", self.workflow)
 
     def test_f114_export_picker_bound_to_project_and_lifecycle(self):
         activity = (ROOT / "app/src/main/java/com/readroid/app/MainActivity.java").read_text(

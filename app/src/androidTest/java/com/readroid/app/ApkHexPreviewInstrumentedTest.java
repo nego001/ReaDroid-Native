@@ -91,22 +91,36 @@ public final class ApkHexPreviewInstrumentedTest {
     private static UiObject2 requireVisible(UiDevice device,
             androidx.test.uiautomator.BySelector selector, String stage) {
         UiObject2 node = device.wait(Until.findObject(selector), 10000);
-        if (node == null) {
-            android.util.Log.e("HexUiContract", "Missing UI stage: " + stage
-                + "; current package=" + device.getCurrentPackageName());
-            try (java.io.ByteArrayOutputStream hierarchy = new java.io.ByteArrayOutputStream()) {
-                device.dumpWindowHierarchy(hierarchy);
-                String xml = hierarchy.toString("UTF-8");
-                for (int i = 0; i < xml.length(); i += 2000) {
-                    android.util.Log.e("HexUiContract", "hierarchy[" + i + "] "
-                        + xml.substring(i, Math.min(i + 2000, xml.length())));
-                }
-            } catch (Exception diagnosticFailure) {
-                android.util.Log.w("HexUiContract", "Unable to capture hierarchy", diagnosticFailure);
-            }
-        }
+        if (node == null) captureMissingUi(device, stage);
         assertNotNull(stage, node);
         return node;
+    }
+
+    // Shared diagnostic for disposable instrumented UI fixtures. Never wakes,
+    // unlocks, retries, clicks, or changes a failed selector's result.
+    static void captureMissingUi(UiDevice device, String stage) {
+        final String tag = "F1UiContract";
+        android.util.Log.e(tag, "Missing UI stage: " + stage);
+        try {
+            android.content.Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+            android.os.PowerManager power = (android.os.PowerManager) context.getSystemService(android.content.Context.POWER_SERVICE);
+            android.app.KeyguardManager keyguard = (android.app.KeyguardManager) context.getSystemService(android.content.Context.KEYGUARD_SERVICE);
+            android.util.Log.e(tag, "package=" + device.getCurrentPackageName()
+                + "; interactive=" + (power == null ? "unknown" : power.isInteractive())
+                + "; keyguardLocked=" + (keyguard == null ? "unknown" : keyguard.isKeyguardLocked()));
+        } catch (Exception error) {
+            android.util.Log.w(tag, "Unable to capture device state", error);
+        }
+        try (java.io.ByteArrayOutputStream hierarchy = new java.io.ByteArrayOutputStream()) {
+            device.dumpWindowHierarchy(hierarchy);
+            String xml = hierarchy.toString("UTF-8");
+            int limit = Math.min(xml.length(), 16000);
+            for (int i = 0; i < limit; i += 2000)
+                android.util.Log.e(tag, "hierarchy[" + i + "] " + xml.substring(i, Math.min(i + 2000, limit)));
+            if (xml.length() > limit) android.util.Log.e(tag, "hierarchy truncated");
+        } catch (Exception error) {
+            android.util.Log.w(tag, "Unable to capture hierarchy", error);
+        }
     }
 
     @Test public void actualHexMenuDisplaysBytesWithoutChangingPlan() throws Exception {
