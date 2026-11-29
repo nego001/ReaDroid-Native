@@ -164,6 +164,10 @@ pub enum Op{
     // Encoded mathematical operation only; no evaluation of FP values.
     HalfMath{kind:HalfMathKind,scalar:bool,width:VectorWidth,destination:u8,source1:Option<u8>,source2:VectorOperand,immediate:Option<u8>,mask:WriteMask,broadcast:bool,control:HalfControl},
     // Each complex element is a pair of FP16 components (32 bits).
+    // VMOVSH normalizes both register encodings into assembly operand order.
+    MoveHalf{destination:VectorOperand,source1:Option<u8>,source2:VectorOperand,mask:WriteMask},
+    // VMOVW uses 32-bit GPR names with a 16-bit transferred word.
+    MoveHalfWord{destination:ConversionOperand,source:ConversionOperand},
     ComplexHalf{accumulate:bool,conjugate:bool,scalar:bool,width:VectorWidth,destination:u8,source1:u8,source2:VectorOperand,mask:WriteMask,broadcast:bool,control:HalfControl},
     FusedHalf{kind:FmaKind,order:FmaOrder,scalar:bool,width:VectorWidth,destination:u8,source1:u8,source2:VectorOperand,mask:WriteMask,broadcast:bool,control:HalfControl},
     EvexExtension{kind:EvexExtensionKind,width:VectorWidth,lane_bits:u8,destination:u8,source1:u8,source2:VectorOperand,mask:WriteMask,feature:CpuFeature},
@@ -197,7 +201,7 @@ impl Instruction{
     /// AVX encoding requirement; OSXSAVE/XCR0 and target CPU state are not evaluated.
     pub fn avx512_requirements(&self)->Option<Avx512Requirements>{
         match self.op{
-            Op::HalfCompareFlags{..}|Op::HalfInteger{..}|Op::ScalarConvertHalf{..}=>Some(Avx512Requirements{extension:CpuFeature::Avx512Fp16,vl:false}),
+            Op::MoveHalf{..}|Op::MoveHalfWord{..}|Op::HalfCompareFlags{..}|Op::HalfInteger{..}|Op::ScalarConvertHalf{..}=>Some(Avx512Requirements{extension:CpuFeature::Avx512Fp16,vl:false}),
             Op::PackedHalfInteger{width,..}|Op::ConvertHalf{width,..}=>Some(Avx512Requirements{extension:CpuFeature::Avx512Fp16,vl:width!=VectorWidth::Bits512}),
             Op::ComplexHalf{scalar,width,..}|Op::HalfMath{scalar,width,..}|Op::HalfCompare{scalar,width,..}|Op::HalfClass{scalar,width,..}|Op::FusedHalf{scalar,width,..}|Op::ControlledHalf{scalar,width,..}=>Some(Avx512Requirements{extension:CpuFeature::Avx512Fp16,vl:!scalar&&width!=VectorWidth::Bits512}),
             Op::PackedHalf{width,..}=>Some(Avx512Requirements{extension:CpuFeature::Avx512Fp16,vl:width!=VectorWidth::Bits512}),
@@ -238,7 +242,7 @@ impl Instruction{
         match self.op{Op::AddCarryChain{..}=>Some(CpuFeature::Adx),_=>None}
     }
     pub fn avx_feature(&self)->Option<CpuFeature>{
-        match self.op{Op::ComplexHalf{..}|Op::HalfMath{..}|Op::HalfCompare{..}|Op::HalfClass{..}|Op::HalfCompareFlags{..}|Op::PackedHalfInteger{..}|Op::HalfInteger{..}|Op::ScalarConvertHalf{..}|Op::ConvertHalf{..}|Op::FusedHalf{..}|Op::ControlledHalf{..}|Op::PackedHalf{..}=>Some(CpuFeature::Avx512Fp16),Op::Bf16{..}=>Some(CpuFeature::Avx512Bf16),Op::DotProduct{evex:false,..}=>Some(CpuFeature::AvxVnni),Op::DotProduct{evex:true,..}=>Some(CpuFeature::Avx512Vnni),Op::Galois{encoding:GaloisEncoding::Vex,..}|Op::VectorCrypto{evex:false,..}=>Some(CpuFeature::Avx),Op::Galois{encoding:GaloisEncoding::Evex,..}|Op::VectorCrypto{evex:true,..}=>Some(CpuFeature::Avx512F),Op::FusedFloat{..}=>Some(CpuFeature::Fma),Op::AvxFloat{..}|Op::AvxZero{..}=>Some(CpuFeature::Avx),Op::AvxInteger{feature,..}|Op::EvexExtension{feature,..}=>Some(feature),Op::EvexFloat{..}|Op::EvexBroadcast{..}|Op::EvexInteger{..}|Op::MaskWord{..}=>Some(CpuFeature::Avx512F),_=>None}
+        match self.op{Op::MoveHalf{..}|Op::MoveHalfWord{..}|Op::ComplexHalf{..}|Op::HalfMath{..}|Op::HalfCompare{..}|Op::HalfClass{..}|Op::HalfCompareFlags{..}|Op::PackedHalfInteger{..}|Op::HalfInteger{..}|Op::ScalarConvertHalf{..}|Op::ConvertHalf{..}|Op::FusedHalf{..}|Op::ControlledHalf{..}|Op::PackedHalf{..}=>Some(CpuFeature::Avx512Fp16),Op::Bf16{..}=>Some(CpuFeature::Avx512Bf16),Op::DotProduct{evex:false,..}=>Some(CpuFeature::AvxVnni),Op::DotProduct{evex:true,..}=>Some(CpuFeature::Avx512Vnni),Op::Galois{encoding:GaloisEncoding::Vex,..}|Op::VectorCrypto{evex:false,..}=>Some(CpuFeature::Avx),Op::Galois{encoding:GaloisEncoding::Evex,..}|Op::VectorCrypto{evex:true,..}=>Some(CpuFeature::Avx512F),Op::FusedFloat{..}=>Some(CpuFeature::Fma),Op::AvxFloat{..}|Op::AvxZero{..}=>Some(CpuFeature::Avx),Op::AvxInteger{feature,..}|Op::EvexExtension{feature,..}=>Some(feature),Op::EvexFloat{..}|Op::EvexBroadcast{..}|Op::EvexInteger{..}|Op::MaskWord{..}=>Some(CpuFeature::Avx512F),_=>None}
     }
     /// Selected SSE/SSE2 encoding requirement, independent of the host CPU.
     pub fn sse_feature(&self)->Option<CpuFeature>{
@@ -614,6 +618,39 @@ fn evex(mode:Mode,pc:u64,b:&[u8],i:usize,address_override:bool)->Result<(usize,O
     let mask=match (k,zero){(0,false)=>WriteMask::None,(0,true)=>return Err(Local::Unsupported),(k,false)=>WriteMask::Merge(k),(k,true)=>WriteMask::Zero(k)};
     let v=((!p1>>3)&15)|(((!p2>>3)&1)<<4);
     let opcode=take(b,i+4,1)?[0];
+    // MAP5 scalar half/word data movement, canonical LL0/W0.
+    let move_half=map==5&&p1&3==2&&matches!(opcode,0x10|0x11)&&p1>>7==0;
+    let move_word=map==5&&p1&3==1&&matches!(opcode,0x6e|0x7e)&&p1>>7==0;
+    if move_half||move_word{
+        if broadcast||(p2>>5)&3!=0{return Err(Local::Unsupported);}
+        let at=i+5;let raw=take(b,at,1)?[0];let register=raw>>6==3;
+        let store=matches!(opcode,0x11|0x7e);
+        if move_word{
+            // No writemask, reserved vvvv/V', canonical X' for GPR r/m.
+            if mask!=WriteMask::None||v!=0||register&&p0&0x40==0{return Err(Local::Unsupported);}
+        }else if !register&&(v!=0||store&&zero){return Err(Local::Unsupported);}
+        let rex=0x40|((!p0>>5)&7);
+        let (end,reg,rm)=modrm(mode,pc,b,at,rex,address_override)?;
+        let xmm=reg|(((!p0>>4)&1)<<4);
+        if move_word{
+            let other=match rm{
+                Operand::Register(r)=>ConversionOperand::Gpr(r),
+                Operand::Memory(mut m)=>{if raw>>6==1{m.displacement*=2;}ConversionOperand::Memory(m)},
+                _=>return Err(Local::Unsupported)
+            };
+            let xmm=ConversionOperand::Xmm(xmm);
+            let (destination,source)=if store{(other,xmm)}else{(xmm,other)};
+            return Ok((end,Op::MoveHalfWord{destination,source}));
+        }
+        let other=match rm{
+            Operand::Register(r)=>VectorOperand::Register(r|(((!p0>>6)&1)<<4)),
+            Operand::Memory(mut m)=>{if raw>>6==1{m.displacement*=2;}VectorOperand::Memory(m)},
+            _=>return Err(Local::Unsupported)
+        };
+        let xmm=VectorOperand::Register(xmm);
+        let (destination,source2)=if store{(other,xmm)}else{(xmm,other)};
+        return Ok((end,Op::MoveHalf{destination,source1:if register{Some(v)}else{None},source2,mask}));
+    }
     // MAP6 complex FP16 multiply / multiply-add, F3/F2 select conjugation.
     if map==6&&matches!(opcode,0x56|0x57|0xd6|0xd7)&&matches!(p1&3,2|3)&&p1>>7==0{
         let scalar=opcode&1!=0;
@@ -1098,6 +1135,8 @@ fn explicit_memory(op:Op)->bool{
         Op::CryptoXmm{source,..}=>matches!(source,XmmOperand::Memory(_)),
         Op::EvexBroadcast{..}=>true,
         Op::HalfInteger{source2,..}=>matches!(source2,ConversionOperand::Memory(_)),
+        Op::MoveHalf{destination,source2,..}=>matches!(destination,VectorOperand::Memory(_))||matches!(source2,VectorOperand::Memory(_)),
+        Op::MoveHalfWord{destination,source}=>matches!(destination,ConversionOperand::Memory(_))||matches!(source,ConversionOperand::Memory(_)),
         Op::ComplexHalf{source2,..}|Op::HalfMath{source2,..}|Op::HalfCompare{source2,..}|Op::HalfClass{source2,..}|Op::HalfCompareFlags{source2,..}|Op::PackedHalfInteger{source2,..}|Op::ScalarConvertHalf{source2,..}|Op::ConvertHalf{source2,..}|Op::FusedHalf{source2,..}|Op::ControlledHalf{source2,..}|Op::PackedHalf{source2,..}|Op::Bf16{source2,..}|Op::DotProduct{source2,..}|Op::Galois{source2,..}|Op::VectorCrypto{source2,..}|Op::FusedFloat{source2,..}|Op::EvexInteger{source2,..}|Op::EvexExtension{source2,..}=>matches!(source2,VectorOperand::Memory(_)),
         Op::AvxFloat{destination,source2,..}|Op::AvxInteger{destination,source2,..}|Op::EvexFloat{destination,source2,..}=>matches!(destination,VectorOperand::Memory(_))||matches!(source2,VectorOperand::Memory(_)),
         Op::Sse{destination,source,..}|Op::PackedInteger{destination,source,..}|Op::HorizontalFloat{destination,source,..}|Op::ExtendedPacked{destination,source,..}|Op::RoundFloat{destination,source,..}=>matches!(destination,XmmOperand::Memory(_))||matches!(source,XmmOperand::Memory(_)),
