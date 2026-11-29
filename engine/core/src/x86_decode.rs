@@ -629,9 +629,9 @@ fn evex(mode:Mode,pc:u64,b:&[u8],i:usize,address_override:bool)->Result<(usize,O
         let at=i+5;let raw=take(b,at,1)?[0];let ll=(p2>>5)&3;
         let sae=broadcast&&raw>>6==3;
         let bc=broadcast&&!sae;
-        if sae&&(!matches!(kind,HalfMathKind::GetExponent|HalfMathKind::GetMantissa)||ll!=0)||scalar&&bc{return Err(Local::Unsupported);}
+        if sae&&(!matches!(kind,HalfMathKind::GetExponent|HalfMathKind::GetMantissa|HalfMathKind::Scale)||kind!=HalfMathKind::Scale&&ll!=0)||scalar&&bc{return Err(Local::Unsupported);}
         let (width,vector_bytes)=if scalar{
-            if ll!=0{return Err(Local::Unsupported);}(VectorWidth::Bits128,16)
+            if !sae&&ll!=0{return Err(Local::Unsupported);}(VectorWidth::Bits128,16)
         }else if sae{(VectorWidth::Bits512,64)}
         else{match ll{0=>(VectorWidth::Bits128,16),1=>(VectorWidth::Bits256,32),2=>(VectorWidth::Bits512,64),_=>return Err(Local::Unsupported)}};
         let rex=0x40|((!p0>>5)&7);
@@ -647,7 +647,10 @@ fn evex(mode:Mode,pc:u64,b:&[u8],i:usize,address_override:bool)->Result<(usize,O
             Operand::Memory(mut m)=>{if raw>>6==1{m.displacement*=if scalar||bc{2}else{vector_bytes};}VectorOperand::Memory(m)},
             _=>return Err(Local::Unsupported)
         };
-        return Ok((end,Op::HalfMath{kind,scalar,width,destination,source1:if three{Some(v)}else{None},source2,immediate,mask,broadcast:bc,control:if sae{HalfControl::Sae}else{HalfControl::Default}}));
+        let control=if !sae{HalfControl::Default}else if kind==HalfMathKind::Scale{
+            match ll{0=>HalfControl::NearestSae,1=>HalfControl::DownSae,2=>HalfControl::UpSae,_=>HalfControl::ZeroSae}
+        }else{HalfControl::Sae};
+        return Ok((end,Op::HalfMath{kind,scalar,width,destination,source1:if three{Some(v)}else{None},source2,immediate,mask,broadcast:bc,control}));
     }
     // MAP3 comparison/classification and MAP5 scalar flag comparisons.
     let compare=map==3&&opcode==0xc2&&matches!(p1&3,0|2)&&p1>>7==0;
