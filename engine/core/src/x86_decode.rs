@@ -163,6 +163,8 @@ pub enum Op{
     HalfCompareFlags{unordered:bool,source1:u8,source2:VectorOperand,control:HalfControl},
     // Encoded mathematical operation only; no evaluation of FP values.
     HalfMath{kind:HalfMathKind,scalar:bool,width:VectorWidth,destination:u8,source1:Option<u8>,source2:VectorOperand,immediate:Option<u8>,mask:WriteMask,broadcast:bool,control:HalfControl},
+    // Each complex element is a pair of FP16 components (32 bits).
+    ComplexHalf{accumulate:bool,conjugate:bool,scalar:bool,width:VectorWidth,destination:u8,source1:u8,source2:VectorOperand,mask:WriteMask,broadcast:bool,control:HalfControl},
     FusedHalf{kind:FmaKind,order:FmaOrder,scalar:bool,width:VectorWidth,destination:u8,source1:u8,source2:VectorOperand,mask:WriteMask,broadcast:bool,control:HalfControl},
     EvexExtension{kind:EvexExtensionKind,width:VectorWidth,lane_bits:u8,destination:u8,source1:u8,source2:VectorOperand,mask:WriteMask,feature:CpuFeature},
     AvxInteger{kind:AvxIntegerKind,width:VectorWidth,lane_bits:Option<u8>,destination:VectorOperand,source1:Option<u8>,source2:VectorOperand,control:Option<u8>,feature:CpuFeature},
@@ -197,7 +199,7 @@ impl Instruction{
         match self.op{
             Op::HalfCompareFlags{..}|Op::HalfInteger{..}|Op::ScalarConvertHalf{..}=>Some(Avx512Requirements{extension:CpuFeature::Avx512Fp16,vl:false}),
             Op::PackedHalfInteger{width,..}|Op::ConvertHalf{width,..}=>Some(Avx512Requirements{extension:CpuFeature::Avx512Fp16,vl:width!=VectorWidth::Bits512}),
-            Op::HalfMath{scalar,width,..}|Op::HalfCompare{scalar,width,..}|Op::HalfClass{scalar,width,..}|Op::FusedHalf{scalar,width,..}|Op::ControlledHalf{scalar,width,..}=>Some(Avx512Requirements{extension:CpuFeature::Avx512Fp16,vl:!scalar&&width!=VectorWidth::Bits512}),
+            Op::ComplexHalf{scalar,width,..}|Op::HalfMath{scalar,width,..}|Op::HalfCompare{scalar,width,..}|Op::HalfClass{scalar,width,..}|Op::FusedHalf{scalar,width,..}|Op::ControlledHalf{scalar,width,..}=>Some(Avx512Requirements{extension:CpuFeature::Avx512Fp16,vl:!scalar&&width!=VectorWidth::Bits512}),
             Op::PackedHalf{width,..}=>Some(Avx512Requirements{extension:CpuFeature::Avx512Fp16,vl:width!=VectorWidth::Bits512}),
             Op::Bf16{width,..}=>Some(Avx512Requirements{extension:CpuFeature::Avx512Bf16,vl:width!=VectorWidth::Bits512}),
             Op::DotProduct{evex:true,width,..}=>Some(Avx512Requirements{extension:CpuFeature::Avx512Vnni,vl:width!=VectorWidth::Bits512}),
@@ -236,7 +238,7 @@ impl Instruction{
         match self.op{Op::AddCarryChain{..}=>Some(CpuFeature::Adx),_=>None}
     }
     pub fn avx_feature(&self)->Option<CpuFeature>{
-        match self.op{Op::HalfMath{..}|Op::HalfCompare{..}|Op::HalfClass{..}|Op::HalfCompareFlags{..}|Op::PackedHalfInteger{..}|Op::HalfInteger{..}|Op::ScalarConvertHalf{..}|Op::ConvertHalf{..}|Op::FusedHalf{..}|Op::ControlledHalf{..}|Op::PackedHalf{..}=>Some(CpuFeature::Avx512Fp16),Op::Bf16{..}=>Some(CpuFeature::Avx512Bf16),Op::DotProduct{evex:false,..}=>Some(CpuFeature::AvxVnni),Op::DotProduct{evex:true,..}=>Some(CpuFeature::Avx512Vnni),Op::Galois{encoding:GaloisEncoding::Vex,..}|Op::VectorCrypto{evex:false,..}=>Some(CpuFeature::Avx),Op::Galois{encoding:GaloisEncoding::Evex,..}|Op::VectorCrypto{evex:true,..}=>Some(CpuFeature::Avx512F),Op::FusedFloat{..}=>Some(CpuFeature::Fma),Op::AvxFloat{..}|Op::AvxZero{..}=>Some(CpuFeature::Avx),Op::AvxInteger{feature,..}|Op::EvexExtension{feature,..}=>Some(feature),Op::EvexFloat{..}|Op::EvexBroadcast{..}|Op::EvexInteger{..}|Op::MaskWord{..}=>Some(CpuFeature::Avx512F),_=>None}
+        match self.op{Op::ComplexHalf{..}|Op::HalfMath{..}|Op::HalfCompare{..}|Op::HalfClass{..}|Op::HalfCompareFlags{..}|Op::PackedHalfInteger{..}|Op::HalfInteger{..}|Op::ScalarConvertHalf{..}|Op::ConvertHalf{..}|Op::FusedHalf{..}|Op::ControlledHalf{..}|Op::PackedHalf{..}=>Some(CpuFeature::Avx512Fp16),Op::Bf16{..}=>Some(CpuFeature::Avx512Bf16),Op::DotProduct{evex:false,..}=>Some(CpuFeature::AvxVnni),Op::DotProduct{evex:true,..}=>Some(CpuFeature::Avx512Vnni),Op::Galois{encoding:GaloisEncoding::Vex,..}|Op::VectorCrypto{evex:false,..}=>Some(CpuFeature::Avx),Op::Galois{encoding:GaloisEncoding::Evex,..}|Op::VectorCrypto{evex:true,..}=>Some(CpuFeature::Avx512F),Op::FusedFloat{..}=>Some(CpuFeature::Fma),Op::AvxFloat{..}|Op::AvxZero{..}=>Some(CpuFeature::Avx),Op::AvxInteger{feature,..}|Op::EvexExtension{feature,..}=>Some(feature),Op::EvexFloat{..}|Op::EvexBroadcast{..}|Op::EvexInteger{..}|Op::MaskWord{..}=>Some(CpuFeature::Avx512F),_=>None}
     }
     /// Selected SSE/SSE2 encoding requirement, independent of the host CPU.
     pub fn sse_feature(&self)->Option<CpuFeature>{
@@ -612,6 +614,34 @@ fn evex(mode:Mode,pc:u64,b:&[u8],i:usize,address_override:bool)->Result<(usize,O
     let mask=match (k,zero){(0,false)=>WriteMask::None,(0,true)=>return Err(Local::Unsupported),(k,false)=>WriteMask::Merge(k),(k,true)=>WriteMask::Zero(k)};
     let v=((!p1>>3)&15)|(((!p2>>3)&1)<<4);
     let opcode=take(b,i+4,1)?[0];
+    // MAP6 complex FP16 multiply / multiply-add, F3/F2 select conjugation.
+    if map==6&&matches!(opcode,0x56|0x57|0xd6|0xd7)&&matches!(p1&3,2|3)&&p1>>7==0{
+        let scalar=opcode&1!=0;
+        let at=i+5;let raw=take(b,at,1)?[0];let ll=(p2>>5)&3;
+        let controlled=broadcast&&raw>>6==3;
+        let bc=broadcast&&!controlled;
+        if scalar&&bc{return Err(Local::Unsupported);}
+        let (width,vector_bytes)=if scalar{
+            if !controlled&&ll!=0{return Err(Local::Unsupported);}
+            (VectorWidth::Bits128,16)
+        }else if controlled{(VectorWidth::Bits512,64)}
+        else{match ll{0=>(VectorWidth::Bits128,16),1=>(VectorWidth::Bits256,32),2=>(VectorWidth::Bits512,64),_=>return Err(Local::Unsupported)}};
+        let control=if controlled{match ll{0=>HalfControl::NearestSae,1=>HalfControl::DownSae,2=>HalfControl::UpSae,_=>HalfControl::ZeroSae}}else{HalfControl::Default};
+        let rex=0x40|((!p0>>5)&7);
+        let (end,reg,rm)=modrm(mode,pc,b,at,rex,address_override)?;
+        let destination=reg|(((!p0>>4)&1)<<4);
+        if destination==v{return Err(Local::Unsupported);}
+        let source2=match rm{
+            Operand::Register(r)=>{
+                let r=r|(((!p0>>6)&1)<<4);
+                if destination==r{return Err(Local::Unsupported);}
+                VectorOperand::Register(r)
+            },
+            Operand::Memory(mut m)=>{if raw>>6==1{m.displacement*=if scalar||bc{4}else{vector_bytes};}VectorOperand::Memory(m)},
+            _=>return Err(Local::Unsupported)
+        };
+        return Ok((end,Op::ComplexHalf{accumulate:opcode&0x80==0,conjugate:p1&3==3,scalar,width,destination,source1:v,source2,mask,broadcast:bc,control}));
+    }
     // MAP6 exponent, reciprocal, reciprocal square root and scaling;
     // MAP3 mantissa, reduce and roundscale carry a trailing imm8. Canonical W0/U1 only.
     let math=match (map,opcode,p1&3,p1>>7){
@@ -1068,7 +1098,7 @@ fn explicit_memory(op:Op)->bool{
         Op::CryptoXmm{source,..}=>matches!(source,XmmOperand::Memory(_)),
         Op::EvexBroadcast{..}=>true,
         Op::HalfInteger{source2,..}=>matches!(source2,ConversionOperand::Memory(_)),
-        Op::HalfMath{source2,..}|Op::HalfCompare{source2,..}|Op::HalfClass{source2,..}|Op::HalfCompareFlags{source2,..}|Op::PackedHalfInteger{source2,..}|Op::ScalarConvertHalf{source2,..}|Op::ConvertHalf{source2,..}|Op::FusedHalf{source2,..}|Op::ControlledHalf{source2,..}|Op::PackedHalf{source2,..}|Op::Bf16{source2,..}|Op::DotProduct{source2,..}|Op::Galois{source2,..}|Op::VectorCrypto{source2,..}|Op::FusedFloat{source2,..}|Op::EvexInteger{source2,..}|Op::EvexExtension{source2,..}=>matches!(source2,VectorOperand::Memory(_)),
+        Op::ComplexHalf{source2,..}|Op::HalfMath{source2,..}|Op::HalfCompare{source2,..}|Op::HalfClass{source2,..}|Op::HalfCompareFlags{source2,..}|Op::PackedHalfInteger{source2,..}|Op::ScalarConvertHalf{source2,..}|Op::ConvertHalf{source2,..}|Op::FusedHalf{source2,..}|Op::ControlledHalf{source2,..}|Op::PackedHalf{source2,..}|Op::Bf16{source2,..}|Op::DotProduct{source2,..}|Op::Galois{source2,..}|Op::VectorCrypto{source2,..}|Op::FusedFloat{source2,..}|Op::EvexInteger{source2,..}|Op::EvexExtension{source2,..}=>matches!(source2,VectorOperand::Memory(_)),
         Op::AvxFloat{destination,source2,..}|Op::AvxInteger{destination,source2,..}|Op::EvexFloat{destination,source2,..}=>matches!(destination,VectorOperand::Memory(_))||matches!(source2,VectorOperand::Memory(_)),
         Op::Sse{destination,source,..}|Op::PackedInteger{destination,source,..}|Op::HorizontalFloat{destination,source,..}|Op::ExtendedPacked{destination,source,..}|Op::RoundFloat{destination,source,..}=>matches!(destination,XmmOperand::Memory(_))||matches!(source,XmmOperand::Memory(_)),
         Op::ScalarConvert{destination,source,..}=>matches!(destination,ConversionOperand::Memory(_))||matches!(source,ConversionOperand::Memory(_)),
