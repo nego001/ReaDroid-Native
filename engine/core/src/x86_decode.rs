@@ -69,7 +69,7 @@ pub enum HalfConvertKind{HalfToSingle,SingleToHalf,HalfToDouble,DoubleToHalf}
 #[derive(Debug,Clone,Copy,PartialEq,Eq)]
 pub enum HalfIntegerKind{IntegerToHalf,HalfToInteger,HalfToIntegerTruncate}
 #[derive(Debug,Clone,Copy,PartialEq,Eq)]
-pub enum HalfMathKind{GetExponent,GetMantissa,Reciprocal,ReciprocalSqrt,Scale}
+pub enum HalfMathKind{GetExponent,GetMantissa,Reciprocal,ReciprocalSqrt,Scale,Reduce,RoundScale}
 #[derive(Debug,Clone,Copy,PartialEq,Eq)]
 pub enum VectorOperand{Register(u8),Memory(Memory)}
 #[derive(Debug,Clone,Copy,PartialEq,Eq)]
@@ -613,32 +613,36 @@ fn evex(mode:Mode,pc:u64,b:&[u8],i:usize,address_override:bool)->Result<(usize,O
     let v=((!p1>>3)&15)|(((!p2>>3)&1)<<4);
     let opcode=take(b,i+4,1)?[0];
     // MAP6 exponent, reciprocal, reciprocal square root and scaling;
-    // MAP3 mantissa carries a trailing imm8. Canonical W0/U1 only.
+    // MAP3 mantissa, reduce and roundscale carry a trailing imm8. Canonical W0/U1 only.
     let math=match (map,opcode,p1&3,p1>>7){
         (6,0x42|0x43,1,0)=>Some(HalfMathKind::GetExponent),
         (3,0x26|0x27,0,0)=>Some(HalfMathKind::GetMantissa),
+        (3,0x56|0x57,0,0)=>Some(HalfMathKind::Reduce),
+        (3,0x08|0x0a,0,0)=>Some(HalfMathKind::RoundScale),
         (6,0x4c|0x4d,1,0)=>Some(HalfMathKind::Reciprocal),
         (6,0x4e|0x4f,1,0)=>Some(HalfMathKind::ReciprocalSqrt),
         (6,0x2c|0x2d,1,0)=>Some(HalfMathKind::Scale),
         _=>None
     };
     if let Some(kind)=math{
-        let scalar=opcode&1!=0;
+        // RoundScale uses 08 (packed) / 0A (scalar), not an odd scalar opcode.
+        let scalar=if kind==HalfMathKind::RoundScale{opcode==0x0a}else{opcode&1!=0};
         let three=scalar||kind==HalfMathKind::Scale;
         if !three&&v!=0{return Err(Local::Unsupported);}
         let at=i+5;let raw=take(b,at,1)?[0];let ll=(p2>>5)&3;
         let sae=broadcast&&raw>>6==3;
         let bc=broadcast&&!sae;
-        if sae&&(!matches!(kind,HalfMathKind::GetExponent|HalfMathKind::GetMantissa|HalfMathKind::Scale)||kind!=HalfMathKind::Scale&&ll!=0)||scalar&&bc{return Err(Local::Unsupported);}
+        if sae&&(!matches!(kind,HalfMathKind::GetExponent|HalfMathKind::GetMantissa|HalfMathKind::Scale|HalfMathKind::Reduce|HalfMathKind::RoundScale)||kind!=HalfMathKind::Scale&&ll!=0)||scalar&&bc{return Err(Local::Unsupported);}
         let (width,vector_bytes)=if scalar{
             if !sae&&ll!=0{return Err(Local::Unsupported);}(VectorWidth::Bits128,16)
         }else if sae{(VectorWidth::Bits512,64)}
         else{match ll{0=>(VectorWidth::Bits128,16),1=>(VectorWidth::Bits256,32),2=>(VectorWidth::Bits512,64),_=>return Err(Local::Unsupported)}};
         let rex=0x40|((!p0>>5)&7);
         let (at,reg,rm)=modrm(mode,pc,b,at,rex,address_override)?;
-        let immediate=if kind==HalfMathKind::GetMantissa{
+        let immediate=if matches!(kind,HalfMathKind::GetMantissa|HalfMathKind::Reduce|HalfMathKind::RoundScale){
             let imm=take(b,at,1)?[0];
-            if imm>15{return Err(Local::Unsupported);}Some(imm)
+            // Preserve all eight bits for reduction/roundscale, without interpreting them.
+            if kind==HalfMathKind::GetMantissa&&imm>15{return Err(Local::Unsupported);}Some(imm)
         }else{None};
         let end=at+usize::from(immediate.is_some());
         let destination=reg|(((!p0>>4)&1)<<4);
