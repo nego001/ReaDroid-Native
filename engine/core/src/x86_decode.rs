@@ -113,6 +113,8 @@ pub enum BwPackKind{PackSaturating{signed_output:bool},Unpack{high:bool}}
 #[derive(Debug,Clone,Copy,PartialEq,Eq)]
 pub enum BwConvertKind{WidenSigned,WidenUnsigned,NarrowTruncate,NarrowSignedSaturating,NarrowUnsignedSaturating}
 #[derive(Debug,Clone,Copy,PartialEq,Eq)]
+pub enum BwAggregateKind{AbsoluteSigned,AverageUnsignedRounded,MultiplyAddSigned,MultiplyAddUnsignedSignedSaturating,MultiplyHighRoundedSigned,SumAbsoluteDifferencesUnsigned}
+#[derive(Debug,Clone,Copy,PartialEq,Eq)]
 pub enum WordOrganizeKind{Permute,PermuteIndexDestination,PermuteTableDestination,Broadcast,ShuffleHigh,ShuffleLow}
 /// AVX512F is required by this selected subset; extension specifies any
 /// additional family (or F alone), and vl indicates an additional VL requirement.
@@ -184,6 +186,7 @@ pub enum Op{
     // Other forms use ModRM.reg as destination and vvvv as first source.
     // Pack input is signed; output signedness is explicit. Unpack interleaves
     // elements without conversion. Both operate independently per 128-bit lane.
+    BwAggregate{kind:BwAggregateKind,width:VectorWidth,input_bits:u8,output_bits:u8,destination:u8,source1:Option<u8>,source2:VectorOperand,mask:WriteMask},
     BwConvert{kind:BwConvertKind,width:VectorWidth,destination_width:VectorWidth,source_width:VectorWidth,destination:VectorOperand,source:VectorOperand,mask:WriteMask},
     BwPack{kind:BwPackKind,width:VectorWidth,input_bits:u8,output_bits:u8,destination:u8,source1:u8,source2:VectorOperand,mask:WriteMask,broadcast:bool},
     BwShift{kind:BwShiftKind,count:BwShiftCount,width:VectorWidth,destination:u8,source1:Option<u8>,source2:VectorOperand,mask:WriteMask},
@@ -227,7 +230,7 @@ impl Instruction{
     /// AVX encoding requirement; OSXSAVE/XCR0 and target CPU state are not evaluated.
     pub fn avx512_requirements(&self)->Option<Avx512Requirements>{
         match self.op{
-            Op::BwConvert{width,..}|Op::BwPack{width,..}|Op::BwShift{width,..}|Op::BwCompare{width,..}|Op::WordOrganize{width,..}|Op::WordBroadcastGpr{width,..}=>Some(Avx512Requirements{extension:CpuFeature::Avx512Bw,vl:width!=VectorWidth::Bits512}),
+            Op::BwAggregate{width,..}|Op::BwConvert{width,..}|Op::BwPack{width,..}|Op::BwShift{width,..}|Op::BwCompare{width,..}|Op::WordOrganize{width,..}|Op::WordBroadcastGpr{width,..}=>Some(Avx512Requirements{extension:CpuFeature::Avx512Bw,vl:width!=VectorWidth::Bits512}),
             Op::LegacyHalfConvert{evex:true,width,..}=>Some(Avx512Requirements{extension:CpuFeature::Avx512F,vl:width!=VectorWidth::Bits512}),
             Op::MoveHalf{..}|Op::MoveHalfWord{..}|Op::HalfCompareFlags{..}|Op::HalfInteger{..}|Op::ScalarConvertHalf{..}=>Some(Avx512Requirements{extension:CpuFeature::Avx512Fp16,vl:false}),
             Op::PackedHalfInteger{width,..}|Op::ConvertHalf{width,..}=>Some(Avx512Requirements{extension:CpuFeature::Avx512Fp16,vl:width!=VectorWidth::Bits512}),
@@ -270,7 +273,7 @@ impl Instruction{
         match self.op{Op::AddCarryChain{..}=>Some(CpuFeature::Adx),_=>None}
     }
     pub fn avx_feature(&self)->Option<CpuFeature>{
-        match self.op{Op::BwConvert{..}|Op::BwPack{..}|Op::BwShift{..}|Op::BwCompare{..}|Op::WordOrganize{..}|Op::WordBroadcastGpr{..}=>Some(CpuFeature::Avx512Bw),Op::LegacyHalfConvert{evex:false,..}=>Some(CpuFeature::F16c),Op::LegacyHalfConvert{evex:true,..}=>Some(CpuFeature::Avx512F),Op::MoveHalf{..}|Op::MoveHalfWord{..}|Op::ComplexHalf{..}|Op::HalfMath{..}|Op::HalfCompare{..}|Op::HalfClass{..}|Op::HalfCompareFlags{..}|Op::PackedHalfInteger{..}|Op::HalfInteger{..}|Op::ScalarConvertHalf{..}|Op::ConvertHalf{..}|Op::FusedHalf{..}|Op::ControlledHalf{..}|Op::PackedHalf{..}=>Some(CpuFeature::Avx512Fp16),Op::Bf16{..}=>Some(CpuFeature::Avx512Bf16),Op::DotProduct{evex:false,..}=>Some(CpuFeature::AvxVnni),Op::DotProduct{evex:true,..}=>Some(CpuFeature::Avx512Vnni),Op::Galois{encoding:GaloisEncoding::Vex,..}|Op::VectorCrypto{evex:false,..}=>Some(CpuFeature::Avx),Op::Galois{encoding:GaloisEncoding::Evex,..}|Op::VectorCrypto{evex:true,..}=>Some(CpuFeature::Avx512F),Op::FusedFloat{..}=>Some(CpuFeature::Fma),Op::AvxFloat{..}|Op::AvxZero{..}=>Some(CpuFeature::Avx),Op::AvxInteger{feature,..}|Op::EvexExtension{feature,..}=>Some(feature),Op::EvexFloat{..}|Op::EvexBroadcast{..}|Op::EvexInteger{..}|Op::MaskWord{..}=>Some(CpuFeature::Avx512F),_=>None}
+        match self.op{Op::BwAggregate{..}|Op::BwConvert{..}|Op::BwPack{..}|Op::BwShift{..}|Op::BwCompare{..}|Op::WordOrganize{..}|Op::WordBroadcastGpr{..}=>Some(CpuFeature::Avx512Bw),Op::LegacyHalfConvert{evex:false,..}=>Some(CpuFeature::F16c),Op::LegacyHalfConvert{evex:true,..}=>Some(CpuFeature::Avx512F),Op::MoveHalf{..}|Op::MoveHalfWord{..}|Op::ComplexHalf{..}|Op::HalfMath{..}|Op::HalfCompare{..}|Op::HalfClass{..}|Op::HalfCompareFlags{..}|Op::PackedHalfInteger{..}|Op::HalfInteger{..}|Op::ScalarConvertHalf{..}|Op::ConvertHalf{..}|Op::FusedHalf{..}|Op::ControlledHalf{..}|Op::PackedHalf{..}=>Some(CpuFeature::Avx512Fp16),Op::Bf16{..}=>Some(CpuFeature::Avx512Bf16),Op::DotProduct{evex:false,..}=>Some(CpuFeature::AvxVnni),Op::DotProduct{evex:true,..}=>Some(CpuFeature::Avx512Vnni),Op::Galois{encoding:GaloisEncoding::Vex,..}|Op::VectorCrypto{evex:false,..}=>Some(CpuFeature::Avx),Op::Galois{encoding:GaloisEncoding::Evex,..}|Op::VectorCrypto{evex:true,..}=>Some(CpuFeature::Avx512F),Op::FusedFloat{..}=>Some(CpuFeature::Fma),Op::AvxFloat{..}|Op::AvxZero{..}=>Some(CpuFeature::Avx),Op::AvxInteger{feature,..}|Op::EvexExtension{feature,..}=>Some(feature),Op::EvexFloat{..}|Op::EvexBroadcast{..}|Op::EvexInteger{..}|Op::MaskWord{..}=>Some(CpuFeature::Avx512F),_=>None}
     }
     /// Selected SSE/SSE2 encoding requirement, independent of the host CPU.
     pub fn sse_feature(&self)->Option<CpuFeature>{
@@ -658,6 +661,34 @@ fn evex(mode:Mode,pc:u64,b:&[u8],i:usize,address_override:bool)->Result<(usize,O
     let mask=match (k,zero){(0,false)=>WriteMask::None,(0,true)=>return Err(Local::Unsupported),(k,false)=>WriteMask::Merge(k),(k,true)=>WriteMask::Zero(k)};
     let v=((!p1>>3)&15)|(((!p2>>3)&1)<<4);
     let opcode=take(b,i+4,1)?[0];
+    // AVX512BW absolute, average, multiply/add and SAD.
+    // SAD produces one 64-bit field per eight unsigned input bytes;
+    // it has no writemask. All selected forms use a full vector tuple.
+    let aggregate=match (map,opcode,p1&3,p1>>7){
+        (2,0x1c,1,0)=>Some((BwAggregateKind::AbsoluteSigned,8,8)),
+        (2,0x1d,1,0)=>Some((BwAggregateKind::AbsoluteSigned,16,16)),
+        (1,0xe0,1,0)=>Some((BwAggregateKind::AverageUnsignedRounded,8,8)),
+        (1,0xe3,1,0)=>Some((BwAggregateKind::AverageUnsignedRounded,16,16)),
+        (1,0xf5,1,0)=>Some((BwAggregateKind::MultiplyAddSigned,16,32)),
+        (2,0x04,1,0)=>Some((BwAggregateKind::MultiplyAddUnsignedSignedSaturating,8,16)),
+        (2,0x0b,1,0)=>Some((BwAggregateKind::MultiplyHighRoundedSigned,16,16)),
+        (1,0xf6,1,0)=>Some((BwAggregateKind::SumAbsoluteDifferencesUnsigned,8,64)),
+        _=>None
+    };
+    if let Some((kind,input_bits,output_bits))=aggregate{
+        let unary=kind==BwAggregateKind::AbsoluteSigned;
+        if broadcast||unary&&v!=0||kind==BwAggregateKind::SumAbsoluteDifferencesUnsigned&&mask!=WriteMask::None{return Err(Local::Unsupported);}
+        let (width,tuple)=match (p2>>5)&3{0=>(VectorWidth::Bits128,16),1=>(VectorWidth::Bits256,32),2=>(VectorWidth::Bits512,64),_=>return Err(Local::Unsupported)};
+        let at=i+5;let raw=take(b,at,1)?[0];
+        let rex=0x40|((!p0>>5)&7);
+        let (end,reg,rm)=modrm(mode,pc,b,at,rex,address_override)?;
+        let source2=match finish_rip(mode,pc,end,rm){
+            Operand::Register(r)=>VectorOperand::Register(r|(((!p0>>6)&1)<<4)),
+            Operand::Memory(mut m)=>{if raw>>6==1{m.displacement*=tuple;}VectorOperand::Memory(m)},
+            _=>return Err(Local::Unsupported)
+        };
+        return Ok((end,Op::BwAggregate{kind,width,input_bits,output_bits,destination:reg|(((!p0>>4)&1)<<4),source1:if unary{None}else{Some(v)},source2,mask}));
+    }
     // AVX512BW widening byte to word and narrowing word to byte.
     // Narrow unsigned saturation interprets the input as unsigned (not PACKUS).
     let bwconvert=match (map,opcode,p1&3,p1>>7){
@@ -1386,7 +1417,7 @@ fn explicit_memory(op:Op)->bool{
         Op::EvexBroadcast{..}=>true,
         Op::HalfInteger{source2,..}=>matches!(source2,ConversionOperand::Memory(_)),
         Op::BwConvert{destination,source,..}=>matches!(destination,VectorOperand::Memory(_))||matches!(source,VectorOperand::Memory(_)),
-        Op::BwPack{source2,..}|Op::BwShift{source2,..}|Op::BwCompare{source2,..}|Op::WordOrganize{source2,..}=>matches!(source2,VectorOperand::Memory(_)),
+        Op::BwAggregate{source2,..}|Op::BwPack{source2,..}|Op::BwShift{source2,..}|Op::BwCompare{source2,..}|Op::WordOrganize{source2,..}=>matches!(source2,VectorOperand::Memory(_)),
         Op::LegacyHalfConvert{destination,source,..}=>matches!(destination,VectorOperand::Memory(_))||matches!(source,VectorOperand::Memory(_)),
         Op::MoveHalf{destination,source2,..}=>matches!(destination,VectorOperand::Memory(_))||matches!(source2,VectorOperand::Memory(_)),
         Op::MoveHalfWord{destination,source}=>matches!(destination,ConversionOperand::Memory(_))||matches!(source,ConversionOperand::Memory(_)),
