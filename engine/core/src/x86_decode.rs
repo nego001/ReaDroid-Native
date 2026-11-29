@@ -213,6 +213,7 @@ pub enum Op{
     VectorCompact{compress:bool,width:VectorWidth,lane_bits:u8,destination:VectorOperand,source:VectorOperand,mask:WriteMask},
     DoubleWideShift{left:bool,width:VectorWidth,lane_bits:u8,destination:u8,source1:u8,source2:VectorOperand,immediate:Option<u8>,mask:WriteMask,broadcast:bool},
     VectorBlockTransfer{extract:bool,width:VectorWidth,block_width:VectorWidth,lane_bits:u8,destination:VectorOperand,source1:Option<u8>,source2:VectorOperand,immediate:u8,mask:WriteMask,feature:CpuFeature},
+    VexVectorBroadcast{floating:bool,width:VectorWidth,lane_bits:Option<u8>,block_bits:u16,destination:u8,source:VectorOperand,feature:CpuFeature},
     VectorBroadcast{floating:bool,width:VectorWidth,lane_bits:u8,block_bits:u16,destination:u8,source:BroadcastSource,mask:WriteMask,feature:CpuFeature},
     VectorFloatBlockTransfer{extract:bool,width:VectorWidth,block_width:VectorWidth,lane_bits:u8,destination:VectorOperand,source1:Option<u8>,source2:VectorOperand,immediate:u8,mask:WriteMask,feature:CpuFeature},
     WideOrganize{kind:WideOrganizeKind,width:VectorWidth,lane_bits:u8,destination:u8,source1:Option<u8>,source2:VectorOperand,immediate:Option<u8>,mask:WriteMask,broadcast:bool},
@@ -324,7 +325,7 @@ impl Instruction{
         match self.op{Op::AddCarryChain{..}=>Some(CpuFeature::Adx),_=>None}
     }
     pub fn avx_feature(&self)->Option<CpuFeature>{
-        match self.op{Op::VectorBroadcast{feature,..}|Op::VectorFloatBlockTransfer{feature,..}|Op::VectorBlockTransfer{feature,..}=>Some(feature),Op::WideOrganize{..}|Op::WideShift{..}|Op::WideAbsolute{..}|Op::VectorRotate{..}|Op::WideCompare{..}=>Some(CpuFeature::Avx512F),Op::WideArithmetic{feature,..}=>Some(feature),Op::VectorIntersection{..}=>Some(CpuFeature::Avx512Vp2intersect),Op::VectorConflict{..}=>Some(CpuFeature::Avx512Cd),Op::VectorTernaryLogic{..}=>Some(CpuFeature::Avx512F),Op::VectorBitShuffleMask{..}=>Some(CpuFeature::Avx512BitAlg),Op::VectorPopulation{feature,..}=>Some(feature),Op::DoubleWideShift{..}|Op::VectorCompact{..}|Op::DoubleWordShift{..}=>Some(CpuFeature::Avx512Vbmi2),Op::ByteBroadcastGpr{..}=>Some(CpuFeature::Avx512Bw),Op::ByteOrganize{feature,..}|Op::VectorMaskConvert{feature,..}|Op::VectorMaskTest{feature,..}|Op::MaskShift{feature,..}|Op::MaskUnpack{feature,..}|Op::MaskCompute{feature,..}|Op::MaskTest{feature,..}|Op::MaskTransfer{feature,..}=>Some(feature),Op::BwAggregate{..}|Op::BwConvert{..}|Op::BwPack{..}|Op::BwShift{..}|Op::BwCompare{..}|Op::WordOrganize{..}|Op::WordBroadcastGpr{..}=>Some(CpuFeature::Avx512Bw),Op::LegacyHalfConvert{evex:false,..}=>Some(CpuFeature::F16c),Op::LegacyHalfConvert{evex:true,..}=>Some(CpuFeature::Avx512F),Op::MoveHalf{..}|Op::MoveHalfWord{..}|Op::ComplexHalf{..}|Op::HalfMath{..}|Op::HalfCompare{..}|Op::HalfClass{..}|Op::HalfCompareFlags{..}|Op::PackedHalfInteger{..}|Op::HalfInteger{..}|Op::ScalarConvertHalf{..}|Op::ConvertHalf{..}|Op::FusedHalf{..}|Op::ControlledHalf{..}|Op::PackedHalf{..}=>Some(CpuFeature::Avx512Fp16),Op::Bf16{..}=>Some(CpuFeature::Avx512Bf16),Op::DotProduct{evex:false,..}=>Some(CpuFeature::AvxVnni),Op::DotProduct{evex:true,..}=>Some(CpuFeature::Avx512Vnni),Op::Galois{encoding:GaloisEncoding::Vex,..}|Op::VectorCrypto{evex:false,..}=>Some(CpuFeature::Avx),Op::Galois{encoding:GaloisEncoding::Evex,..}|Op::VectorCrypto{evex:true,..}=>Some(CpuFeature::Avx512F),Op::FusedFloat{..}=>Some(CpuFeature::Fma),Op::AvxFloat{..}|Op::AvxZero{..}=>Some(CpuFeature::Avx),Op::AvxInteger{feature,..}|Op::EvexExtension{feature,..}=>Some(feature),Op::EvexFloat{..}|Op::EvexBroadcast{..}|Op::EvexInteger{..}|Op::MaskWord{..}=>Some(CpuFeature::Avx512F),_=>None}
+        match self.op{Op::VexVectorBroadcast{feature,..}|Op::VectorBroadcast{feature,..}|Op::VectorFloatBlockTransfer{feature,..}|Op::VectorBlockTransfer{feature,..}=>Some(feature),Op::WideOrganize{..}|Op::WideShift{..}|Op::WideAbsolute{..}|Op::VectorRotate{..}|Op::WideCompare{..}=>Some(CpuFeature::Avx512F),Op::WideArithmetic{feature,..}=>Some(feature),Op::VectorIntersection{..}=>Some(CpuFeature::Avx512Vp2intersect),Op::VectorConflict{..}=>Some(CpuFeature::Avx512Cd),Op::VectorTernaryLogic{..}=>Some(CpuFeature::Avx512F),Op::VectorBitShuffleMask{..}=>Some(CpuFeature::Avx512BitAlg),Op::VectorPopulation{feature,..}=>Some(feature),Op::DoubleWideShift{..}|Op::VectorCompact{..}|Op::DoubleWordShift{..}=>Some(CpuFeature::Avx512Vbmi2),Op::ByteBroadcastGpr{..}=>Some(CpuFeature::Avx512Bw),Op::ByteOrganize{feature,..}|Op::VectorMaskConvert{feature,..}|Op::VectorMaskTest{feature,..}|Op::MaskShift{feature,..}|Op::MaskUnpack{feature,..}|Op::MaskCompute{feature,..}|Op::MaskTest{feature,..}|Op::MaskTransfer{feature,..}=>Some(feature),Op::BwAggregate{..}|Op::BwConvert{..}|Op::BwPack{..}|Op::BwShift{..}|Op::BwCompare{..}|Op::WordOrganize{..}|Op::WordBroadcastGpr{..}=>Some(CpuFeature::Avx512Bw),Op::LegacyHalfConvert{evex:false,..}=>Some(CpuFeature::F16c),Op::LegacyHalfConvert{evex:true,..}=>Some(CpuFeature::Avx512F),Op::MoveHalf{..}|Op::MoveHalfWord{..}|Op::ComplexHalf{..}|Op::HalfMath{..}|Op::HalfCompare{..}|Op::HalfClass{..}|Op::HalfCompareFlags{..}|Op::PackedHalfInteger{..}|Op::HalfInteger{..}|Op::ScalarConvertHalf{..}|Op::ConvertHalf{..}|Op::FusedHalf{..}|Op::ControlledHalf{..}|Op::PackedHalf{..}=>Some(CpuFeature::Avx512Fp16),Op::Bf16{..}=>Some(CpuFeature::Avx512Bf16),Op::DotProduct{evex:false,..}=>Some(CpuFeature::AvxVnni),Op::DotProduct{evex:true,..}=>Some(CpuFeature::Avx512Vnni),Op::Galois{encoding:GaloisEncoding::Vex,..}|Op::VectorCrypto{evex:false,..}=>Some(CpuFeature::Avx),Op::Galois{encoding:GaloisEncoding::Evex,..}|Op::VectorCrypto{evex:true,..}=>Some(CpuFeature::Avx512F),Op::FusedFloat{..}=>Some(CpuFeature::Fma),Op::AvxFloat{..}|Op::AvxZero{..}=>Some(CpuFeature::Avx),Op::AvxInteger{feature,..}|Op::EvexExtension{feature,..}=>Some(feature),Op::EvexFloat{..}|Op::EvexBroadcast{..}|Op::EvexInteger{..}|Op::MaskWord{..}=>Some(CpuFeature::Avx512F),_=>None}
     }
     /// Selected SSE/SSE2 encoding requirement, independent of the host CPU.
     pub fn sse_feature(&self)->Option<CpuFeature>{
@@ -529,6 +530,28 @@ fn vex(mode:Mode,pc:u64,b:&[u8],i:usize,address_override:bool)->Result<(usize,Op
     let pp=fields&3;
     let opcode=take(b,at,1)?[0];
     let width=if wide{VectorWidth::Bits256}else{VectorWidth::Bits128};
+    // Canonical VEX.66.0F38.W0 broadcasts. Floating scalar memory forms
+    // require AVX; their register alternatives require AVX2.
+    if map==2&&matches!(opcode,0x18|0x19|0x1a|0x58|0x59|0x5a|0x78|0x79){
+        if pp!=1||fields&0x80!=0||v!=0{return Err(Local::Unsupported);}
+        let (floating,lane_bits,block_bits,min_wide,memory_only)=match opcode{
+            0x18=>(true,Some(32),32,false,false),
+            0x19=>(true,Some(64),64,true,false),
+            0x1a=>(true,None,128,true,true),
+            0x58=>(false,Some(32),32,false,false),
+            0x59=>(false,Some(64),64,false,false),
+            0x5a=>(false,None,128,true,true),
+            0x78=>(false,Some(8),8,false,false),
+            _=>(false,Some(16),16,false,false)
+        };
+        if min_wide&&!wide{return Err(Local::Unsupported);}
+        let raw=take(b,at+1,1)?[0];let register=raw>>6==3;
+        if memory_only&&register{return Err(Local::Unsupported);}
+        let (end,destination,rm)=modrm(mode,pc,b,at+1,rex,address_override)?;
+        let source=vector_operand(finish_rip(mode,pc,end,rm))?;
+        let feature=if floating&&!register{CpuFeature::Avx}else{CpuFeature::Avx2};
+        return Ok((end,Op::VexVectorBroadcast{floating,width,lane_bits,block_bits,destination,source,feature}));
+    }
     // F16C: W0, reserved vvvv; narrowing reverses ModRM operand order.
     if matches!((map,opcode),(2,0x13)|(3,0x1d)){
         if pp!=1||fields&0x80!=0||v!=0{return Err(Local::Unsupported);}
@@ -1914,6 +1937,7 @@ fn explicit_memory(op:Op)->bool{
         Op::VectorCompact{destination,source,..}=>matches!(destination,VectorOperand::Memory(_))||matches!(source,VectorOperand::Memory(_)),
         Op::WideAbsolute{source,..}=>matches!(source,VectorOperand::Memory(_)),
         Op::VectorBroadcast{source,..}=>matches!(source,BroadcastSource::Memory(_)),
+        Op::VexVectorBroadcast{source,..}=>matches!(source,VectorOperand::Memory(_)),
         Op::VectorFloatBlockTransfer{destination,source2,..}|Op::VectorBlockTransfer{destination,source2,..}=>matches!(destination,VectorOperand::Memory(_))||matches!(source2,VectorOperand::Memory(_)),
         Op::WideOrganize{source2,..}|Op::WideShift{source2,..}|Op::VectorRotate{source2,..}|Op::WideCompare{source2,..}|Op::WideArithmetic{source2,..}|Op::VectorIntersection{source2,..}|Op::VectorTernaryLogic{source2,..}|Op::VectorBitShuffleMask{source2,..}=>matches!(source2,VectorOperand::Memory(_)),
         Op::VectorConflict{source,..}|Op::VectorPopulation{source,..}=>matches!(source,VectorOperand::Memory(_)),
