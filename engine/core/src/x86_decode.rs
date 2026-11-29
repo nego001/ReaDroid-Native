@@ -146,6 +146,8 @@ pub enum Op{
     EvexFloat{kind:SseKind,format:FloatFormat,width:VectorWidth,destination:VectorOperand,source1:Option<u8>,source2:VectorOperand,mask:WriteMask},
     EvexBroadcast{kind:SseKind,format:FloatFormat,destination:u8,source1:u8,memory:Memory,mask:WriteMask},
     EvexInteger{kind:PackedKind,lane_bits:u8,destination:u8,source1:u8,source2:VectorOperand,mask:WriteMask,broadcast:bool},
+    MaskShift{left:bool,bits:u8,destination:u8,source:u8,count:u8,feature:CpuFeature},
+    MaskUnpack{input_bits:u8,output_bits:u8,destination:u8,source1:u8,source2:u8,feature:CpuFeature},
     MaskCompute{kind:MaskOperation,bits:u8,destination:u8,source1:Option<u8>,source2:u8,feature:CpuFeature},
     MaskTest{or:bool,bits:u8,source1:u8,source2:u8,feature:CpuFeature},
     MaskTransfer{bits:u8,destination:MaskOperand,source:MaskOperand,feature:CpuFeature},
@@ -237,7 +239,7 @@ impl Instruction{
     /// AVX encoding requirement; OSXSAVE/XCR0 and target CPU state are not evaluated.
     pub fn avx512_requirements(&self)->Option<Avx512Requirements>{
         match self.op{
-            Op::MaskCompute{feature,..}|Op::MaskTest{feature,..}|Op::MaskTransfer{feature,..}=>Some(Avx512Requirements{extension:feature,vl:false}),
+            Op::MaskShift{feature,..}|Op::MaskUnpack{feature,..}|Op::MaskCompute{feature,..}|Op::MaskTest{feature,..}|Op::MaskTransfer{feature,..}=>Some(Avx512Requirements{extension:feature,vl:false}),
             Op::BwAggregate{width,..}|Op::BwConvert{width,..}|Op::BwPack{width,..}|Op::BwShift{width,..}|Op::BwCompare{width,..}|Op::WordOrganize{width,..}|Op::WordBroadcastGpr{width,..}=>Some(Avx512Requirements{extension:CpuFeature::Avx512Bw,vl:width!=VectorWidth::Bits512}),
             Op::LegacyHalfConvert{evex:true,width,..}=>Some(Avx512Requirements{extension:CpuFeature::Avx512F,vl:width!=VectorWidth::Bits512}),
             Op::MoveHalf{..}|Op::MoveHalfWord{..}|Op::HalfCompareFlags{..}|Op::HalfInteger{..}|Op::ScalarConvertHalf{..}=>Some(Avx512Requirements{extension:CpuFeature::Avx512Fp16,vl:false}),
@@ -281,7 +283,7 @@ impl Instruction{
         match self.op{Op::AddCarryChain{..}=>Some(CpuFeature::Adx),_=>None}
     }
     pub fn avx_feature(&self)->Option<CpuFeature>{
-        match self.op{Op::MaskCompute{feature,..}|Op::MaskTest{feature,..}|Op::MaskTransfer{feature,..}=>Some(feature),Op::BwAggregate{..}|Op::BwConvert{..}|Op::BwPack{..}|Op::BwShift{..}|Op::BwCompare{..}|Op::WordOrganize{..}|Op::WordBroadcastGpr{..}=>Some(CpuFeature::Avx512Bw),Op::LegacyHalfConvert{evex:false,..}=>Some(CpuFeature::F16c),Op::LegacyHalfConvert{evex:true,..}=>Some(CpuFeature::Avx512F),Op::MoveHalf{..}|Op::MoveHalfWord{..}|Op::ComplexHalf{..}|Op::HalfMath{..}|Op::HalfCompare{..}|Op::HalfClass{..}|Op::HalfCompareFlags{..}|Op::PackedHalfInteger{..}|Op::HalfInteger{..}|Op::ScalarConvertHalf{..}|Op::ConvertHalf{..}|Op::FusedHalf{..}|Op::ControlledHalf{..}|Op::PackedHalf{..}=>Some(CpuFeature::Avx512Fp16),Op::Bf16{..}=>Some(CpuFeature::Avx512Bf16),Op::DotProduct{evex:false,..}=>Some(CpuFeature::AvxVnni),Op::DotProduct{evex:true,..}=>Some(CpuFeature::Avx512Vnni),Op::Galois{encoding:GaloisEncoding::Vex,..}|Op::VectorCrypto{evex:false,..}=>Some(CpuFeature::Avx),Op::Galois{encoding:GaloisEncoding::Evex,..}|Op::VectorCrypto{evex:true,..}=>Some(CpuFeature::Avx512F),Op::FusedFloat{..}=>Some(CpuFeature::Fma),Op::AvxFloat{..}|Op::AvxZero{..}=>Some(CpuFeature::Avx),Op::AvxInteger{feature,..}|Op::EvexExtension{feature,..}=>Some(feature),Op::EvexFloat{..}|Op::EvexBroadcast{..}|Op::EvexInteger{..}|Op::MaskWord{..}=>Some(CpuFeature::Avx512F),_=>None}
+        match self.op{Op::MaskShift{feature,..}|Op::MaskUnpack{feature,..}|Op::MaskCompute{feature,..}|Op::MaskTest{feature,..}|Op::MaskTransfer{feature,..}=>Some(feature),Op::BwAggregate{..}|Op::BwConvert{..}|Op::BwPack{..}|Op::BwShift{..}|Op::BwCompare{..}|Op::WordOrganize{..}|Op::WordBroadcastGpr{..}=>Some(CpuFeature::Avx512Bw),Op::LegacyHalfConvert{evex:false,..}=>Some(CpuFeature::F16c),Op::LegacyHalfConvert{evex:true,..}=>Some(CpuFeature::Avx512F),Op::MoveHalf{..}|Op::MoveHalfWord{..}|Op::ComplexHalf{..}|Op::HalfMath{..}|Op::HalfCompare{..}|Op::HalfClass{..}|Op::HalfCompareFlags{..}|Op::PackedHalfInteger{..}|Op::HalfInteger{..}|Op::ScalarConvertHalf{..}|Op::ConvertHalf{..}|Op::FusedHalf{..}|Op::ControlledHalf{..}|Op::PackedHalf{..}=>Some(CpuFeature::Avx512Fp16),Op::Bf16{..}=>Some(CpuFeature::Avx512Bf16),Op::DotProduct{evex:false,..}=>Some(CpuFeature::AvxVnni),Op::DotProduct{evex:true,..}=>Some(CpuFeature::Avx512Vnni),Op::Galois{encoding:GaloisEncoding::Vex,..}|Op::VectorCrypto{evex:false,..}=>Some(CpuFeature::Avx),Op::Galois{encoding:GaloisEncoding::Evex,..}|Op::VectorCrypto{evex:true,..}=>Some(CpuFeature::Avx512F),Op::FusedFloat{..}=>Some(CpuFeature::Fma),Op::AvxFloat{..}|Op::AvxZero{..}=>Some(CpuFeature::Avx),Op::AvxInteger{feature,..}|Op::EvexExtension{feature,..}=>Some(feature),Op::EvexFloat{..}|Op::EvexBroadcast{..}|Op::EvexInteger{..}|Op::MaskWord{..}=>Some(CpuFeature::Avx512F),_=>None}
     }
     /// Selected SSE/SSE2 encoding requirement, independent of the host CPU.
     pub fn sse_feature(&self)->Option<CpuFeature>{
@@ -581,6 +583,33 @@ fn vex(mode:Mode,pc:u64,b:&[u8],i:usize,address_override:bool)->Result<(usize,Op
         let (at,destination,source)=modrm(mode,pc,b,at+1,rex,address_override)?;
         let count=take(b,at,1)?[0];let end=at+1;
         return Ok((end,Op::RotateRightImmediate{width:bits,destination,source:finish_rip(mode,pc,end,source),count}));
+    }
+    // Immediate opmask shifts, VEX.66.0F3A.L0. W selects width
+    // within the byte/word or dword/qword opcode pair.
+    if map==3&&matches!(opcode,0x30..=0x33){
+        if pp!=1||wide||v!=0||rex&7!=0||address_override{return Err(Local::Unsupported);}
+        let w=fields&0x80!=0;
+        let bits=match (opcode&1,w){(0,false)=>8,(0,true)=>16,(1,false)=>32,_=>64};
+        let feature=match bits{8=>CpuFeature::Avx512Dq,16=>CpuFeature::Avx512F,_=>CpuFeature::Avx512Bw};
+        let raw=take(b,at+1,1)?[0];
+        if raw>>6!=3{return Err(Local::Unsupported);}
+        let count=take(b,at+2,1)?[0];
+        return Ok((at+3,Op::MaskShift{left:opcode&2!=0,bits,destination:(raw>>3)&7,source:raw&7,count,feature}));
+    }
+    // Mask concatenation (not vector interleaving): source1 is the high
+    // half and source2 the low half. Canonical W0 VEX2 / W1 VEX3.
+    if map==1&&opcode==0x4b{
+        let w=b[i]==0xc4&&fields&0x80!=0;
+        if !wide||v>=8||rex&7!=0||address_override||!w&&b[i]!=0xc5{return Err(Local::Unsupported);}
+        let (input_bits,feature)=match (w,pp){
+            (false,1)=>(8,CpuFeature::Avx512F),
+            (false,0)=>(16,CpuFeature::Avx512Bw),
+            (true,0)=>(32,CpuFeature::Avx512Bw),
+            _=>return Err(Local::Unsupported)
+        };
+        let raw=take(b,at+1,1)?[0];
+        if raw>>6!=3{return Err(Local::Unsupported);}
+        return Ok((at+2,Op::MaskUnpack{input_bits,output_bits:input_bits*2,destination:(raw>>3)&7,source1:v,source2:raw&7,feature}));
     }
     // Opmask operations are VEX-encoded but require AVX512 features, not VL.
     // W in a VEX2 prefix is implicit zero (bit 7 is inverted R).
