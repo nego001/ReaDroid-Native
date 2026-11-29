@@ -99,7 +99,9 @@ pub enum Bf16Kind{ConvertSingle,ConvertPair,DotProduct}
 #[derive(Debug,Clone,Copy,PartialEq,Eq)]
 pub enum CryptoKind{AesInverseMix,AesEncrypt,AesEncryptLast,AesDecrypt,AesDecryptLast,AesKeygen,CarrylessMultiply,Sha1NextE,Sha1Message1,Sha1Message2,Sha1Rounds4,Sha256Rounds2,Sha256Message1,Sha256Message2}
 #[derive(Debug,Clone,Copy,PartialEq,Eq)]
-pub enum EvexExtensionKind{Integer(PackedKind),Float(SseKind)}
+pub enum EvexExtensionKind{Integer(PackedKind),Float(SseKind),BwArithmetic(BwArithmeticKind)}
+#[derive(Debug,Clone,Copy,PartialEq,Eq)]
+pub enum BwArithmeticKind{SaturatingAdd{signed:bool},SaturatingSub{signed:bool},MultiplyLow,MultiplyHigh{signed:bool}}
 #[derive(Debug,Clone,Copy,PartialEq,Eq)]
 pub enum WordOrganizeKind{Permute,PermuteIndexDestination,PermuteTableDestination,Broadcast,ShuffleHigh,ShuffleLow}
 /// AVX512F is required by this selected subset; extension specifies any
@@ -1134,6 +1136,17 @@ fn evex(mode:Mode,pc:u64,b:&[u8],i:usize,address_override:bool)->Result<(usize,O
     // BW uses canonical W=0; DQ bitwise PS/PD uses W0/W1 respectively.
     // VL subset: ordinary packed float arithmetic, without broadcast.
     let extension=match (opcode,p1&3,p1>>7){
+        (0xdc,1,0)=>Some((EvexExtensionKind::BwArithmetic(BwArithmeticKind::SaturatingAdd{signed:false}),8,CpuFeature::Avx512Bw)),
+        (0xdd,1,0)=>Some((EvexExtensionKind::BwArithmetic(BwArithmeticKind::SaturatingAdd{signed:false}),16,CpuFeature::Avx512Bw)),
+        (0xec,1,0)=>Some((EvexExtensionKind::BwArithmetic(BwArithmeticKind::SaturatingAdd{signed:true}),8,CpuFeature::Avx512Bw)),
+        (0xed,1,0)=>Some((EvexExtensionKind::BwArithmetic(BwArithmeticKind::SaturatingAdd{signed:true}),16,CpuFeature::Avx512Bw)),
+        (0xd8,1,0)=>Some((EvexExtensionKind::BwArithmetic(BwArithmeticKind::SaturatingSub{signed:false}),8,CpuFeature::Avx512Bw)),
+        (0xd9,1,0)=>Some((EvexExtensionKind::BwArithmetic(BwArithmeticKind::SaturatingSub{signed:false}),16,CpuFeature::Avx512Bw)),
+        (0xe8,1,0)=>Some((EvexExtensionKind::BwArithmetic(BwArithmeticKind::SaturatingSub{signed:true}),8,CpuFeature::Avx512Bw)),
+        (0xe9,1,0)=>Some((EvexExtensionKind::BwArithmetic(BwArithmeticKind::SaturatingSub{signed:true}),16,CpuFeature::Avx512Bw)),
+        (0xd5,1,0)=>Some((EvexExtensionKind::BwArithmetic(BwArithmeticKind::MultiplyLow),16,CpuFeature::Avx512Bw)),
+        (0xe5,1,0)=>Some((EvexExtensionKind::BwArithmetic(BwArithmeticKind::MultiplyHigh{signed:true}),16,CpuFeature::Avx512Bw)),
+        (0xe4,1,0)=>Some((EvexExtensionKind::BwArithmetic(BwArithmeticKind::MultiplyHigh{signed:false}),16,CpuFeature::Avx512Bw)),
         (0xfc,1,0)=>Some((EvexExtensionKind::Integer(PackedKind::Add),8,CpuFeature::Avx512Bw)),
         (0xfd,1,0)=>Some((EvexExtensionKind::Integer(PackedKind::Add),16,CpuFeature::Avx512Bw)),
         (0xf8,1,0)=>Some((EvexExtensionKind::Integer(PackedKind::Sub),8,CpuFeature::Avx512Bw)),
