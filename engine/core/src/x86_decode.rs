@@ -67,6 +67,8 @@ pub enum HalfControl{Default,Sae,NearestSae,DownSae,UpSae,ZeroSae}
 #[derive(Debug,Clone,Copy,PartialEq,Eq)]
 pub enum HalfConvertKind{HalfToSingle,SingleToHalf,HalfToDouble,DoubleToHalf}
 #[derive(Debug,Clone,Copy,PartialEq,Eq)]
+pub enum HalfIntegerKind{IntegerToHalf,HalfToInteger,HalfToIntegerTruncate}
+#[derive(Debug,Clone,Copy,PartialEq,Eq)]
 pub enum VectorOperand{Register(u8),Memory(Memory)}
 #[derive(Debug,Clone,Copy,PartialEq,Eq)]
 pub enum VectorZero{Upper,All}
@@ -146,6 +148,9 @@ pub enum Op{
     // width denotes the FP32/FP64 side; memory tuple and register widths differ.
     ConvertHalf{kind:HalfConvertKind,width:VectorWidth,destination_width:VectorWidth,source_width:VectorWidth,destination:u8,source2:VectorOperand,mask:WriteMask,broadcast:bool,control:HalfControl},
     ScalarConvertHalf{kind:HalfConvertKind,destination:u8,source1:u8,source2:VectorOperand,mask:WriteMask,control:HalfControl},
+    // GPR operands have 16 registers; XMM operands have 32. Width is
+    // the integer width, not the size of the FP16 memory operand.
+    HalfInteger{kind:HalfIntegerKind,signed:bool,width:u8,destination:ConversionOperand,source1:Option<u8>,source2:ConversionOperand,control:HalfControl},
     FusedHalf{kind:FmaKind,order:FmaOrder,scalar:bool,width:VectorWidth,destination:u8,source1:u8,source2:VectorOperand,mask:WriteMask,broadcast:bool,control:HalfControl},
     EvexExtension{kind:EvexExtensionKind,width:VectorWidth,lane_bits:u8,destination:u8,source1:u8,source2:VectorOperand,mask:WriteMask,feature:CpuFeature},
     AvxInteger{kind:AvxIntegerKind,width:VectorWidth,lane_bits:Option<u8>,destination:VectorOperand,source1:Option<u8>,source2:VectorOperand,control:Option<u8>,feature:CpuFeature},
@@ -178,7 +183,7 @@ impl Instruction{
     /// AVX encoding requirement; OSXSAVE/XCR0 and target CPU state are not evaluated.
     pub fn avx512_requirements(&self)->Option<Avx512Requirements>{
         match self.op{
-            Op::ScalarConvertHalf{..}=>Some(Avx512Requirements{extension:CpuFeature::Avx512Fp16,vl:false}),
+            Op::HalfInteger{..}|Op::ScalarConvertHalf{..}=>Some(Avx512Requirements{extension:CpuFeature::Avx512Fp16,vl:false}),
             Op::ConvertHalf{width,..}=>Some(Avx512Requirements{extension:CpuFeature::Avx512Fp16,vl:width!=VectorWidth::Bits512}),
             Op::FusedHalf{scalar,width,..}|Op::ControlledHalf{scalar,width,..}=>Some(Avx512Requirements{extension:CpuFeature::Avx512Fp16,vl:!scalar&&width!=VectorWidth::Bits512}),
             Op::PackedHalf{width,..}=>Some(Avx512Requirements{extension:CpuFeature::Avx512Fp16,vl:width!=VectorWidth::Bits512}),
@@ -219,7 +224,7 @@ impl Instruction{
         match self.op{Op::AddCarryChain{..}=>Some(CpuFeature::Adx),_=>None}
     }
     pub fn avx_feature(&self)->Option<CpuFeature>{
-        match self.op{Op::ScalarConvertHalf{..}|Op::ConvertHalf{..}|Op::FusedHalf{..}|Op::ControlledHalf{..}|Op::PackedHalf{..}=>Some(CpuFeature::Avx512Fp16),Op::Bf16{..}=>Some(CpuFeature::Avx512Bf16),Op::DotProduct{evex:false,..}=>Some(CpuFeature::AvxVnni),Op::DotProduct{evex:true,..}=>Some(CpuFeature::Avx512Vnni),Op::Galois{encoding:GaloisEncoding::Vex,..}|Op::VectorCrypto{evex:false,..}=>Some(CpuFeature::Avx),Op::Galois{encoding:GaloisEncoding::Evex,..}|Op::VectorCrypto{evex:true,..}=>Some(CpuFeature::Avx512F),Op::FusedFloat{..}=>Some(CpuFeature::Fma),Op::AvxFloat{..}|Op::AvxZero{..}=>Some(CpuFeature::Avx),Op::AvxInteger{feature,..}|Op::EvexExtension{feature,..}=>Some(feature),Op::EvexFloat{..}|Op::EvexBroadcast{..}|Op::EvexInteger{..}|Op::MaskWord{..}=>Some(CpuFeature::Avx512F),_=>None}
+        match self.op{Op::HalfInteger{..}|Op::ScalarConvertHalf{..}|Op::ConvertHalf{..}|Op::FusedHalf{..}|Op::ControlledHalf{..}|Op::PackedHalf{..}=>Some(CpuFeature::Avx512Fp16),Op::Bf16{..}=>Some(CpuFeature::Avx512Bf16),Op::DotProduct{evex:false,..}=>Some(CpuFeature::AvxVnni),Op::DotProduct{evex:true,..}=>Some(CpuFeature::Avx512Vnni),Op::Galois{encoding:GaloisEncoding::Vex,..}|Op::VectorCrypto{evex:false,..}=>Some(CpuFeature::Avx),Op::Galois{encoding:GaloisEncoding::Evex,..}|Op::VectorCrypto{evex:true,..}=>Some(CpuFeature::Avx512F),Op::FusedFloat{..}=>Some(CpuFeature::Fma),Op::AvxFloat{..}|Op::AvxZero{..}=>Some(CpuFeature::Avx),Op::AvxInteger{feature,..}|Op::EvexExtension{feature,..}=>Some(feature),Op::EvexFloat{..}|Op::EvexBroadcast{..}|Op::EvexInteger{..}|Op::MaskWord{..}=>Some(CpuFeature::Avx512F),_=>None}
     }
     /// Selected SSE/SSE2 encoding requirement, independent of the host CPU.
     pub fn sse_feature(&self)->Option<CpuFeature>{
@@ -595,6 +600,41 @@ fn evex(mode:Mode,pc:u64,b:&[u8],i:usize,address_override:bool)->Result<(usize,O
     let mask=match (k,zero){(0,false)=>WriteMask::None,(0,true)=>return Err(Local::Unsupported),(k,false)=>WriteMask::Merge(k),(k,true)=>WriteMask::Zero(k)};
     let v=((!p1>>3)&15)|(((!p2>>3)&1)<<4);
     let opcode=take(b,i+4,1)?[0];
+    // Scalar integer/half conversions, MAP5.F3.W0/W1. No writemask.
+    let half_integer=if map==5&&p1&3==2{match opcode{
+        0x2a=>Some((HalfIntegerKind::IntegerToHalf,true)),
+        0x7b=>Some((HalfIntegerKind::IntegerToHalf,false)),
+        0x2d=>Some((HalfIntegerKind::HalfToInteger,true)),
+        0x79=>Some((HalfIntegerKind::HalfToInteger,false)),
+        0x2c=>Some((HalfIntegerKind::HalfToIntegerTruncate,true)),
+        0x78=>Some((HalfIntegerKind::HalfToIntegerTruncate,false)),
+        _=>None
+    }}else{None};
+    if let Some((kind,signed))=half_integer{
+        if mask!=WriteMask::None{return Err(Local::Unsupported);}
+        let to_half=kind==HalfIntegerKind::IntegerToHalf;
+        if !to_half&&(v!=0||p0&0x10==0){return Err(Local::Unsupported);}
+        let width=if p1&0x80!=0{64}else{32};
+        let at=i+5;let raw=take(b,at,1)?[0];let ll=(p2>>5)&3;
+        let register=raw>>6==3;
+        // Canonical encoding excludes ignored X' on a GPR register source.
+        if to_half&&register&&p0&0x40==0{return Err(Local::Unsupported);}
+        let control=if broadcast{
+            if !register{return Err(Local::Unsupported);}
+            if kind==HalfIntegerKind::HalfToIntegerTruncate{
+                if ll!=0{return Err(Local::Unsupported);}HalfControl::Sae
+            }else{match ll{0=>HalfControl::NearestSae,1=>HalfControl::DownSae,2=>HalfControl::UpSae,_=>HalfControl::ZeroSae}}
+        }else{if ll!=0{return Err(Local::Unsupported);}HalfControl::Default};
+        let rex=0x40|((!p0>>5)&7);
+        let (end,reg,rm)=modrm(mode,pc,b,at,rex,address_override)?;
+        let destination=if to_half{ConversionOperand::Xmm(reg|(((!p0>>4)&1)<<4))}else{ConversionOperand::Gpr(reg)};
+        let source2=match rm{
+            Operand::Register(r)=>if to_half{ConversionOperand::Gpr(r)}else{ConversionOperand::Xmm(r|(((!p0>>6)&1)<<4))},
+            Operand::Memory(mut m)=>{if raw>>6==1{m.displacement*=if to_half{i64::from(width)/8}else{2};}ConversionOperand::Memory(m)},
+            _=>return Err(Local::Unsupported)
+        };
+        return Ok((end,Op::HalfInteger{kind,signed,width,destination,source1:if to_half{Some(v)}else{None},source2,control}));
+    }
     // Scalar conversions preserve the upper lanes from source1.
     let scalar_convert=match (map,opcode,p1&3,p1>>7){
         (6,0x13,0,0)=>Some(HalfConvertKind::HalfToSingle),
@@ -889,6 +929,7 @@ fn explicit_memory(op:Op)->bool{
         Op::BmiUnary{source,..}|Op::RotateRightImmediate{source,..}|Op::MultiplyUnsignedDouble{source,..}|Op::AddCarryChain{source,..}=>matches!(source,Operand::Memory(_)),
         Op::CryptoXmm{source,..}=>matches!(source,XmmOperand::Memory(_)),
         Op::EvexBroadcast{..}=>true,
+        Op::HalfInteger{source2,..}=>matches!(source2,ConversionOperand::Memory(_)),
         Op::ScalarConvertHalf{source2,..}|Op::ConvertHalf{source2,..}|Op::FusedHalf{source2,..}|Op::ControlledHalf{source2,..}|Op::PackedHalf{source2,..}|Op::Bf16{source2,..}|Op::DotProduct{source2,..}|Op::Galois{source2,..}|Op::VectorCrypto{source2,..}|Op::FusedFloat{source2,..}|Op::EvexInteger{source2,..}|Op::EvexExtension{source2,..}=>matches!(source2,VectorOperand::Memory(_)),
         Op::AvxFloat{destination,source2,..}|Op::AvxInteger{destination,source2,..}|Op::EvexFloat{destination,source2,..}=>matches!(destination,VectorOperand::Memory(_))||matches!(source2,VectorOperand::Memory(_)),
         Op::Sse{destination,source,..}|Op::PackedInteger{destination,source,..}|Op::HorizontalFloat{destination,source,..}|Op::ExtendedPacked{destination,source,..}|Op::RoundFloat{destination,source,..}=>matches!(destination,XmmOperand::Memory(_))||matches!(source,XmmOperand::Memory(_)),

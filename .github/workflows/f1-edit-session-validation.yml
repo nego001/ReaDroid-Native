@@ -3,7 +3,7 @@ name: F1 APK editor session integrity
 # Build/execute tests on emulators, but do NOT assemble/upload QA installers.
 on:
   push:
-    branches: [validation/f1-api35-dialog-diagnostics, validation/u4-5-vnni-android-reconciled, validation/universal-core-u4-5-x86-bf16, validation/universal-core-u4-5-x86-fp16, validation/universal-core-u4-5-x86-fp16-control, validation/universal-core-u4-5-x86-fp16-convert-fma, validation/universal-core-u4-5-x86-fp16-fp64]
+    branches: [validation/f1-api35-dialog-diagnostics, validation/u4-5-vnni-android-reconciled, validation/universal-core-u4-5-x86-bf16, validation/universal-core-u4-5-x86-fp16, validation/universal-core-u4-5-x86-fp16-control, validation/universal-core-u4-5-x86-fp16-convert-fma, validation/universal-core-u4-5-x86-fp16-fp64, validation/universal-core-u4-5-x86-fp16-integer]
   pull_request:
     branches: [feature/p7-negrecodroid-visual-foundation]
     paths:
