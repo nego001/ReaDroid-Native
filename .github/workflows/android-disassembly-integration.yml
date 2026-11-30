@@ -56,27 +56,14 @@ jobs:
           disk-size: 4096M
           disable-animations: true
           emulator-options: -no-window -no-audio -no-boot-anim -gpu ${{ matrix.api == 35 && 'software' || 'swiftshader_indirect' }}
-          script: |
-            set -eu
-            testclass=com.readroid.app.NativeDisassemblyInstrumentedTest
-            for phase in default-initial native-opt-in default-restored; do
-              echo "NDOP_ANDROID_PHASE=$phase"
-              if [ "$phase" = native-opt-in ]; then
-                gradle --no-daemon :app:connectedDebugAndroidTest "-PnegrodroidNativeDisassemblyDir=$NATIVE_DISASSEMBLY_DIR" -Pandroid.testInstrumentationRunnerArguments.nativeDisassemblyExpected=true "-Pandroid.testInstrumentationRunnerArguments.class=$testclass"
-                python3 engine/android-bridge/android/verify_disassembly_package.py app/build true
-              else
-                gradle --no-daemon :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.nativeDisassemblyExpected=false "-Pandroid.testInstrumentationRunnerArguments.class=$testclass"
-                python3 engine/android-bridge/android/verify_disassembly_package.py app/build false
-              fi
-              adb shell am force-stop com.readroid.app
-            done
-            echo "NDOP_ANDROID_DEFAULT_NATIVE_DEFAULT_PASS api=${{ matrix.api }}"
+          script: bash engine/android-bridge/android/test-disassembly-emulator.sh ${{ matrix.api }}
       - name: Preserve failed instrumentation diagnostics
         if: failure()
         uses: actions/upload-artifact@v4
         with:
           name: ndop-android-api-${{ matrix.api }}-attempt-${{ github.run_attempt }}
           path: |
+            disassembly-ci-diagnostics/
             app/build/outputs/androidTest-results/connected/
             app/build/reports/androidTests/connected/
           if-no-files-found: warn
