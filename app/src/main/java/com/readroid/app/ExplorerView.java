@@ -688,11 +688,12 @@ public final class ExplorerView {
             String lower=path.toLowerCase(Locale.ROOT);
             boolean elf = lower.endsWith(".so");
             boolean pe = lower.endsWith(".exe")||lower.endsWith(".dll");
-            String[] extended = java.util.Arrays.copyOf(choices, choices.length+2+(elf||pe?1:0));
+            String[] extended = java.util.Arrays.copyOf(choices, choices.length+3+(elf||pe?1:0));
             extended[choices.length] = "Explorar instruções (experimental)";
             if(elf)extended[choices.length+1]="Explorar regiões ELF (experimental)";
             if(pe)extended[choices.length+1]="Explorar regiões PE (experimental)";
-            extended[extended.length-1]="Analisar executável (detecção automática)";
+            extended[extended.length-2]="Analisar executável (detecção automática)";
+            extended[extended.length-1]="Explorar símbolos (experimental)";
             choices = extended;
         }
         final String[] menuChoices = choices;
@@ -710,6 +711,7 @@ public final class ExplorerView {
                 else if ("Explorar regiões ELF (experimental)".equals(action)) previewElfCatalog(menuSession,path);
                 else if ("Explorar regiões PE (experimental)".equals(action)) previewPeCatalog(menuSession,path);
                 else if ("Analisar executável (detecção automática)".equals(action)) previewExecutableCatalog(menuSession,path);
+                else if ("Explorar símbolos (experimental)".equals(action)) previewSymbolCatalog(menuSession,path);
                 else if ("Ver texto".equals(action)) preview(path);
                 else if ("Planejar edição".equals(action)) planEdit(path);
                 else if ("Detalhes técnicos".equals(action)) inspectEntry(path);
@@ -771,6 +773,24 @@ public final class ExplorerView {
         }catch(RuntimeException|Error failure){disassemblyWorker=null;DISASSEMBLY_BUSY.set(false);throw failure;}
     }
 
+    private void previewSymbolCatalog(EditSession session,String path){
+        runExecutableTask(session,()->NativeSymbolBackend.openEntry(session.source,path),symbols->
+            ownDisassemblyDialog(SymbolExplorerDialog.catalog(activity,symbols,()->currentDisassembly(session),
+                (owner,table,start)->previewSymbolPage(session,symbols,owner,table,start))));
+    }
+    private void previewSymbolPage(EditSession session,NativeSymbolBridge.Session symbols,android.app.AlertDialog owner,int table,long start){
+        java.util.function.BooleanSupplier active=()->disassemblyDialog==owner&&owner.isShowing();
+        if(!active.getAsBoolean()||!currentDisassembly(session)||DISASSEMBLY_BUSY.get())return;
+        runExecutableTask(session,()->symbols.page(table,start,SymbolExplorerDialog.PAGE_SIZE),page->
+            ownDisassemblyDialog(SymbolExplorerDialog.page(activity,symbols,table,page,()->currentDisassembly(session),
+                (from,nextTable,nextStart)->previewSymbolPage(session,symbols,from,nextTable,nextStart),
+                (from,selectedTable,selectedStart,selected)->{
+                    java.util.function.BooleanSupplier still=()->disassemblyDialog==from&&from.isShowing();
+                    if(!still.getAsBoolean()||!currentDisassembly(session)||DISASSEMBLY_BUSY.get())return;
+                    runExecutableTask(session,()->symbols.openCandidate(selectedTable,selectedStart,SymbolExplorerDialog.PAGE_SIZE,selected),
+                        pagination->showExecutablePagination(session,pagination),still);
+                })),active);
+    }
     private void previewExecutableCatalog(EditSession session,String path){
         runExecutableTask(session,()->NativeExecutableBackend.openEntry(session.source,path),catalog->
             ownDisassemblyDialog(ExecutableExplorerDialog.show(activity,catalog,()->currentDisassembly(session),
