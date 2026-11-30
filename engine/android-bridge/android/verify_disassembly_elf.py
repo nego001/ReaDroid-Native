@@ -45,6 +45,6 @@ assert "TEXTREL" not in dyn and "RPATH" not in dyn and "RUNPATH" not in dyn
 assert "BIND_NOW" in dyn or re.search(r"\(FLAGS_1\).*?\bNOW\b", dyn)
 symbols = subprocess.check_output([nm, "--dynamic", "--defined-only", "--extern-only", "--format=posix", str(path)], text=True)
 actual = {line.split()[0] for line in symbols.splitlines() if line.strip()}
-expected = {"Java_com_readroid_app_NativeInstructionBridge_abiVersion", "Java_com_readroid_app_NativeInstructionBridge_nativeDecode", "Java_com_readroid_app_NativeOperandBridge_abiVersion", "Java_com_readroid_app_NativeOperandBridge_nativeDecode"}
+expected = {"Java_com_readroid_app_NativeInstructionBridge_abiVersion", "Java_com_readroid_app_NativeInstructionBridge_nativeDecode", "Java_com_readroid_app_NativeOperandBridge_abiVersion", "Java_com_readroid_app_NativeOperandBridge_nativeDecode", "Java_com_readroid_app_NativeElfExplorerBridge_abiVersion", "Java_com_readroid_app_NativeElfExplorerBridge_nativeCatalog", "Java_com_readroid_app_NativeElfExplorerBridge_nativeWindow"}
 assert actual == expected, actual
 print("NDOP_ELF_CONTRACT_PASS", path.parent.name, "machine", machine, "loads", loads, "bytes", len(data), "sha256", hashlib.sha256(data).hexdigest(), "needed", sorted(needed))
