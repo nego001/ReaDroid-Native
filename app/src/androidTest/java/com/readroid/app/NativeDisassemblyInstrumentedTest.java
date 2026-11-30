@@ -836,6 +836,41 @@ public final class NativeDisassemblyInstrumentedTest {
             System.out.println("NDXR_ANDROID_REFERENCE_UI_PASS exact_window origin_navigation unchanged_apk rebind");
         }finally{apk.delete();}
     }
+    @Test public void referenceAuditDataTargetsAndPaging() throws Exception{
+        if(!BuildConfig.NATIVE_DISASSEMBLY_ENABLED)return;
+        System.loadLibrary("negrodroid_disassembly");
+        byte[] literal={0x00,0x00,0x00,0x58}; // A64 literal load to current PC.
+        NativeReferenceBridge.Session refs=NativeReferenceBridge.open(literal,5,0x1000);
+        InteractiveDisassemblyModel.View view=InteractiveDisassemblyModel.decode(literal,5,0x1000);
+        refs.verifyView(view);
+        NativeReferenceBridge.Page page=refs.page(3,0,0x1000,0,64);
+        assertEquals(1,page.total);assertEquals(4,page.references.get(0).kind);
+        byte[] dense=new byte[3501];java.nio.ByteBuffer bb=java.nio.ByteBuffer.wrap(dense).order(java.nio.ByteOrder.LITTLE_ENDIAN);
+        for(int i=0;i<700;i++){bb.put((byte)0xe9);bb.putInt(3500-(i+1)*5);}bb.put((byte)0xc3);
+        NativeReferenceBridge.Session many=NativeReferenceBridge.open(dense,2,0);
+        InteractiveDisassemblyModel.View denseView=InteractiveDisassemblyModel.decode(dense,2,0);
+        NativeReferenceBridge.Page second=many.page(3,0,3500,64,64);
+        assertEquals(700,second.total);assertEquals(64,second.references.get(0).id);assertEquals(128,second.next.getAsInt());
+        try(androidx.test.core.app.ActivityScenario<MainActivity> scenario=androidx.test.core.app.ActivityScenario.launch(MainActivity.class)){
+            scenario.onActivity(a->{
+                assertNull(ReferenceExplorerDialog.show(a,view,page,0,()->false,(d,m,s,k,n)->fail("stale query"),(d,row)->fail("stale navigate")));
+                android.app.AlertDialog d=ReferenceExplorerDialog.show(a,view,page,0,()->true,(owner,m,s,k,n)->fail("unexpected query"),(owner,row)->fail("data target navigation"));
+                android.widget.Button target=find(d.getWindow().getDecorView(),android.widget.Button.class,v->"Abrir destino".contentEquals(v.getText()));
+                assertNotNull(target);assertFalse(target.isEnabled());d.dismiss();
+                java.util.concurrent.atomic.AtomicInteger cursor=new java.util.concurrent.atomic.AtomicInteger(-1);
+                android.app.AlertDialog paged=ReferenceExplorerDialog.show(a,denseView,second,0,()->true,(owner,m,s,k,n)->{
+                    assertEquals(3,m);assertEquals(3500,k);cursor.set(n);
+                },(owner,row)->fail("unexpected navigate"));
+                android.widget.Button prev=find(paged.getWindow().getDecorView(),android.widget.Button.class,v->"Página anterior".contentEquals(v.getText()));
+                android.widget.Button next=find(paged.getWindow().getDecorView(),android.widget.Button.class,v->"Próxima página".contentEquals(v.getText()));
+                assertNotNull(prev);assertNotNull(next);prev.performClick();assertEquals(0,cursor.get());next.performClick();assertEquals(128,cursor.get());
+                paged.dismiss();next.performClick();assertEquals(128,cursor.get());
+                assertEquals(-1L,ReferenceExplorerDialog.hex("FFFFFFFFFFFFFFFF"));
+                try{ReferenceExplorerDialog.key(2,"4096");fail("invalid row");}catch(IllegalArgumentException expected){}
+            });
+        }
+        System.out.println("NDXR_ANDROID_AUDIT_PASS data_navigation_blocked paging stale_owner unsigned");
+    }
     @Test public void realBackendWithExplicitVariantExpectation(){
         String arg=InstrumentationRegistry.getArguments().getString("nativeDisassemblyExpected");
         assertNotNull(arg);boolean enabled=Boolean.parseBoolean(arg);
