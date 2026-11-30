@@ -773,6 +773,69 @@ public final class NativeDisassemblyInstrumentedTest {
         }
         System.out.println("NDCF_ANDROID_AUDIT_PASS empty_partial stale mismatch viewport");
     }
+    @Test public void referenceExplorerVerifiedWindow() throws Exception{
+        if(!BuildConfig.NATIVE_DISASSEMBLY_ENABLED)return;
+        java.io.File apk=java.io.File.createTempFile("reference_ui_",".apk",InstrumentationRegistry.getInstrumentation().getTargetContext().getCacheDir());
+        try{
+            byte[] raw=elfFixture();byte[] loop={(byte)0x90,(byte)0x90,0x75,(byte)0xfd,(byte)0x90,(byte)0xc3};
+            System.arraycopy(loop,0,raw,512,loop.length);
+            try(java.util.zip.ZipOutputStream z=new java.util.zip.ZipOutputStream(new java.io.FileOutputStream(apk))){
+                z.putNextEntry(new java.util.zip.ZipEntry("assets/reference.bin"));z.write(raw);z.closeEntry();
+            }
+            String before=ApkIntegrity.sha256(apk);
+            NativeExecutableBridge.Session executable=NativeExecutableBackend.openEntry(apk,"assets/reference.bin");
+            ExecutablePagination pagination=ExecutablePagination.open(executable,1,1,0,6,0);
+            NativeReferenceBridge.Page page=pagination.references().page(3,0,0x1001,0,64);
+            assertEquals(1,page.total);assertEquals(2,page.references.get(0).row);
+            assertEquals(1,pagination.historySize());assertEquals(0,pagination.current().relative);
+            try{NativeExecutableBackend.openEntry(apk,"assets/reference.bin").references(pagination.current());fail("foreign window");}catch(IllegalArgumentException expected){}
+            java.lang.reflect.Field field=ExplorerView.class.getDeclaredField("disassemblyDialog");field.setAccessible(true);
+            java.lang.reflect.Method preview=ExplorerView.class.getDeclaredMethod("previewExecutableCatalog",ExplorerView.EditSession.class,String.class);preview.setAccessible(true);
+            java.util.concurrent.atomic.AtomicReference<ExplorerView> explorer=new java.util.concurrent.atomic.AtomicReference<>();
+            try(androidx.test.core.app.ActivityScenario<MainActivity> scenario=androidx.test.core.app.ActivityScenario.launch(MainActivity.class)){
+                scenario.onActivity(a->{try{
+                    ExplorerView e=new ExplorerView(a,new android.widget.LinearLayout(a));e.setFiles(new org.json.JSONArray(),apk);explorer.set(e);
+                    preview.invoke(e,e.captureEditSession(),"assets/reference.bin");
+                }catch(Exception e){throw new AssertionError(e);}});
+                android.app.AlertDialog catalog=awaitDialog(scenario,explorer,field,null);
+                scenario.onActivity(a->{
+                    android.widget.EditText length=find(catalog.getWindow().getDecorView(),android.widget.EditText.class,v->String.valueOf(v.getHint()).startsWith("Bytes"));
+                    assertNotNull(length);length.setText("6");catalog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).performClick();
+                });
+                android.app.AlertDialog instructions=awaitDialog(scenario,explorer,field,catalog);
+                scenario.onActivity(a->{
+                    android.widget.Button button=find(instructions.getWindow().getDecorView(),android.widget.Button.class,v->"Referências cruzadas".contentEquals(v.getText()));
+                    assertNotNull(button);button.performClick();
+                });
+                android.app.AlertDialog refs=awaitDialog(scenario,explorer,field,instructions);
+                scenario.onActivity(a->{
+                    android.view.View root=refs.getWindow().getDecorView();
+                    assertNotNull(find(root,android.widget.TextView.class,v->"Nenhuma referência encontrada.".contentEquals(v.getText())));
+                    android.widget.Spinner mode=find(root,android.widget.Spinner.class,v->v.getCount()==6&&v.getItemAtPosition(0).equals("Endereço de origem"));
+                    android.widget.EditText key=find(root,android.widget.EditText.class,v->true);
+                    android.widget.Button search=find(root,android.widget.Button.class,v->"Consultar referências".contentEquals(v.getText()));
+                    assertNotNull(mode);assertNotNull(key);assertNotNull(search);
+                    mode.setSelection(2);key.setText("1001");search.performClick();
+                });
+                android.app.AlertDialog results=awaitDialog(scenario,explorer,field,refs);
+                scenario.onActivity(a->{
+                    android.view.View root=results.getWindow().getDecorView();
+                    assertNotNull(find(root,android.widget.TextView.class,v->String.valueOf(v.getText()).contains("1 resultados")));
+                    android.widget.Button origin=find(root,android.widget.Button.class,v->"Abrir origem".contentEquals(v.getText()));
+                    android.widget.Button target=find(root,android.widget.Button.class,v->"Abrir destino".contentEquals(v.getText()));
+                    assertNotNull(origin);assertNotNull(target);assertTrue(origin.isEnabled());assertTrue(target.isEnabled());origin.performClick();
+                });
+                android.app.AlertDialog restored=awaitDialog(scenario,explorer,field,results);
+                scenario.onActivity(a->{
+                    assertNotNull(find(restored.getWindow().getDecorView(),android.widget.TextView.class,v->String.valueOf(v.getText()).contains("0000000000001002 • Branch •")));
+                    assertNotNull(find(restored.getWindow().getDecorView(),android.widget.TextView.class,v->String.valueOf(v.getText()).contains("histórico 1/128")));
+                    explorer.get().setFiles(new org.json.JSONArray(),null);assertFalse(restored.isShowing());
+                });
+            }
+            assertEquals(before,ApkIntegrity.sha256(apk));
+            System.out.println("NDXR_ANDROID_REFERENCE_UI_PASS exact_window origin_navigation unchanged_apk rebind");
+        }finally{apk.delete();}
+    }
     @Test public void realBackendWithExplicitVariantExpectation(){
         String arg=InstrumentationRegistry.getArguments().getString("nativeDisassemblyExpected");
         assertNotNull(arg);boolean enabled=Boolean.parseBoolean(arg);
