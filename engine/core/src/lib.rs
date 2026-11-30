@@ -48,6 +48,7 @@ pub mod instruction_operands;
 pub mod instruction_operand_wire;
 pub mod control_transfer;
 pub mod basic_blocks;
+pub mod control_flow_graph;
 
 use std::fs::File;
 use std::io::{self, Read, Seek, SeekFrom};
