@@ -48,6 +48,21 @@ public final class NativeExecutableContract {
             check(Arrays.equals(Arrays.copyOfRange(packet,84,packet.length),Arrays.copyOfRange(oldPacket,elf?76:80,oldPacket.length)));
             try{s.catalog.regions.clear();throw new AssertionError("mutable catalog");}catch(UnsupportedOperationException expected){}
         }
+        // Section order differs from file/VA order; sorted overlap checks must
+        // accept disjoint extents without reordering the returned catalog.
+        byte[] c=(byte[])cat.invoke(null,(Object)fixture(NativePeExplorerContract.class));
+        byte[] two=new byte[100];System.arraycopy(c,0,two,0,60);
+        java.nio.ByteBuffer z=java.nio.ByteBuffer.wrap(two).order(java.nio.ByteOrder.LITTLE_ENDIAN);
+        z.putInt(12,2);z.putInt(16,0);
+        z.putLong(36,768);z.putLong(52,128);
+        z.putInt(60,1);z.putInt(72,0x800);z.putLong(76,512);z.putLong(84,0x140000800L);z.putLong(92,128);
+        NativeExecutableBridge.Catalog ordered=NativeExecutableBridge.parseCatalog(two,1024);
+        check(ordered.regions.get(0).section==0&&ordered.regions.get(1).section==1);
+        byte[] overlapFile=two.clone();java.nio.ByteBuffer.wrap(overlapFile).order(java.nio.ByteOrder.LITTLE_ENDIAN).putLong(76,800);
+        malformed(()->NativeExecutableBridge.parseCatalog(overlapFile,1024));
+        byte[] overlapVa=two.clone();java.nio.ByteBuffer vb=java.nio.ByteBuffer.wrap(overlapVa).order(java.nio.ByteOrder.LITTLE_ENDIAN);
+        vb.putInt(72,0x1040);vb.putLong(84,0x140001040L);
+        malformed(()->NativeExecutableBridge.parseCatalog(overlapVa,1024));
         invalid(()->NativeExecutableBridge.open(new byte[]{1,2,3,4}));
         System.out.println("NDUC_NDUW_HOST_JNI_PASS both_formats typed_coordinates immutable_snapshot legacy_parity strict_parser partial_stop");
     }
