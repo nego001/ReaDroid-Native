@@ -1,5 +1,6 @@
 //! Isolated C ABI for the JNI shim. The safe core remains forbid(unsafe_code).
 #![deny(unsafe_op_in_unsafe_fn)]
+mod instruction;
 use negrodroid_core::hex::{format,MAX_HEX_BYTES};
 use std::{panic::{catch_unwind,AssertUnwindSafe},slice,ptr};
 const MAX_OUTPUT:usize=86*256+1;
