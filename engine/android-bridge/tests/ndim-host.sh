@@ -19,10 +19,12 @@ javac -encoding UTF-8 -h "$work/headers" -d "$work/classes" \
   "$bridge/java/com/readroid/app/InstructionSearchModel.java" \
   "$bridge/tests/java/InstructionSearchContract.java" \
   "$bridge/java/com/readroid/app/NativeElfExplorerBridge.java" \
-  "$bridge/tests/java/NativeElfExplorerContract.java"
+  "$bridge/tests/java/NativeElfExplorerContract.java" \
+  "$bridge/java/com/readroid/app/NativePeExplorerBridge.java" \
+  "$bridge/tests/java/NativePeExplorerContract.java"
 cc -std=c11 -Wall -Wextra -Werror -fPIC -shared \
   -I"$JAVA_HOME/include" -I"$JAVA_HOME/include/linux" -I"$work/headers" \
-  "$bridge/src/jni_instruction.c" "$bridge/src/jni_operands.c" "$bridge/src/jni_elf_explorer.c" "$bridge/target/release/libnegrodroid_jni_bridge.a" \
+  "$bridge/src/jni_instruction.c" "$bridge/src/jni_operands.c" "$bridge/src/jni_elf_explorer.c" "$bridge/src/jni_pe_explorer.c" "$bridge/target/release/libnegrodroid_jni_bridge.a" \
   -ldl -lpthread -lm -o "$work/libnegrodroid_instruction_lab.so"
 java -Xcheck:jni -cp "$work/classes" com.readroid.app.NativeInstructionContract "$work/libnegrodroid_instruction_lab.so"
 java -Xcheck:jni -cp "$work/classes" com.readroid.app.DisassemblyViewerContract "$work/libnegrodroid_instruction_lab.so"
@@ -30,6 +32,7 @@ java -Xcheck:jni -cp "$work/classes" com.readroid.app.NativeOperandContract "$wo
 java -Xcheck:jni -cp "$work/classes" com.readroid.app.InteractiveDisassemblyContract "$work/libnegrodroid_instruction_lab.so"
 java -Xcheck:jni -cp "$work/classes" com.readroid.app.InstructionSearchContract "$work/libnegrodroid_instruction_lab.so"
 java -Xcheck:jni -cp "$work/classes" com.readroid.app.NativeElfExplorerContract "$work/libnegrodroid_instruction_lab.so"
+java -Xcheck:jni -cp "$work/classes" com.readroid.app.NativePeExplorerContract "$work/libnegrodroid_instruction_lab.so"
 # Ensure presentation names never drift from the frozen Rust registry.
 python3 - "$root" <<'PY'
 import pathlib, re, sys
