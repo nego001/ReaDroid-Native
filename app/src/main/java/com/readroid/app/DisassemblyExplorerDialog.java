@@ -1,0 +1,84 @@
+package com.readroid.app;
+
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.widget.ArrayAdapter;
+import android.widget.Button;
+import android.widget.EditText;
+import android.widget.LinearLayout;
+import android.widget.ListView;
+import android.widget.Spinner;
+import android.widget.TextView;
+import android.text.InputFilter;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.BooleanSupplier;
+
+/** Bounded debug-only entry-relative byte preview. No instruction execution. */
+final class DisassemblyExplorerDialog {
+    private DisassemblyExplorerDialog(){}
+    static void show(Activity activity,InteractiveDisassemblyModel.View page,long entrySize,int shown,BooleanSupplier current){
+        if(!current.getAsBoolean()||!BuildConfig.NATIVE_DISASSEMBLY_ENABLED)return;
+        LinearLayout root=new LinearLayout(activity);root.setOrientation(LinearLayout.VERTICAL);
+        root.setPadding(16,8,16,8);
+        TextView status=new TextView(activity);
+        status.setText("Somente leitura • "+page.consumed+"/"+shown+" bytes decodificados\n"
+            +"Entrada: "+entrySize+" bytes • "+page.stop+"\n"
+            +(entrySize>shown?"Prefixo parcial; CRC completo não verificado.":"Entrada completa; CRC verificado.")
+            +"\nOffsets da entrada; famílias, não assembly completo.");
+        root.addView(status);
+        Spinner mode=new Spinner(activity);
+        String[] modes={"Endereço (hex)","Offset","Família","Operando","Hexadecimal","Cobertura"};
+        mode.setAdapter(new ArrayAdapter<>(activity,android.R.layout.simple_spinner_dropdown_item,modes));
+        root.addView(mode);
+        EditText query=new EditText(activity);query.setSingleLine(true);query.setHint("Pesquisar na página");
+        query.setFilters(new InputFilter[]{new InputFilter.LengthFilter(256)});root.addView(query);
+        LinearLayout actions=new LinearLayout(activity);
+        Button search=new Button(activity);search.setText("Buscar");actions.addView(search,new LinearLayout.LayoutParams(0,-2,1));
+        Button reset=new Button(activity);reset.setText("Limpar");actions.addView(reset,new LinearLayout.LayoutParams(0,-2,1));
+        root.addView(actions);
+        TextView count=new TextView(activity);root.addView(count);
+        ListView list=new ListView(activity);
+        root.addView(list,new LinearLayout.LayoutParams(-1,NegrescoTheme.dp(activity,180)));
+        TextView detail=new TextView(activity);detail.setTextIsSelectable(true);detail.setTextSize(12);
+        android.widget.ScrollView scroll=new android.widget.ScrollView(activity);scroll.addView(detail);
+        root.addView(scroll,new LinearLayout.LayoutParams(-1,NegrescoTheme.dp(activity,90)));
+        LinearLayout nav=new LinearLayout(activity);
+        Button prev=new Button(activity);prev.setText("Anterior");nav.addView(prev,new LinearLayout.LayoutParams(0,-2,1));
+        Button next=new Button(activity);next.setText("Próxima");nav.addView(next,new LinearLayout.LayoutParams(0,-2,1));
+        root.addView(nav);
+        AlertDialog dialog=new AlertDialog.Builder(activity).setTitle("Explorador de instruções (experimental)").setView(root).setPositiveButton("Fechar",null).create();
+        final class Controller {
+            List<Integer> indices=new ArrayList<>();int selected=-1;
+            boolean valid(){if(current.getAsBoolean())return true;dialog.dismiss();return false;}
+            void select(int p){
+                if(!valid())return;
+                selected=p>=0&&p<indices.size()?p:-1;
+                prev.setEnabled(selected>0);next.setEnabled(selected>=0&&selected+1<indices.size());
+                if(selected<0){detail.setText("Nenhuma instrução selecionada.");return;}
+                InteractiveDisassemblyModel.Line row=page.lines.get(indices.get(selected));
+                detail.setText(row.addressText+" • "+row.family+" • "+row.coverage+"\n"+row.bytesText+"\n"+String.join("\n",row.operands));
+                list.setSelection(selected);
+            }
+            void display(List<Integer> result){
+                if(!valid())return;
+                indices=new ArrayList<>(result);
+                List<String> labels=new ArrayList<>(indices.size());
+                for(int i:indices){InteractiveDisassemblyModel.Line row=page.lines.get(i);
+                    labels.add(row.addressText+"  "+row.family+"\n"+row.bytesText);}
+                list.setAdapter(new ArrayAdapter<>(activity,android.R.layout.simple_list_item_1,labels));
+                count.setText(indices.size()+" de "+page.lines.size()+" instruções");
+                select(indices.isEmpty()?-1:0);
+            }
+            void all(){List<Integer> all=new ArrayList<>();for(int i=0;i<page.lines.size();i++)all.add(i);display(all);}
+        }
+        Controller c=new Controller();
+        list.setOnItemClickListener((parent,view,pos,id)->c.select(pos));
+        prev.setOnClickListener(v->c.select(c.selected-1));next.setOnClickListener(v->c.select(c.selected+1));
+        search.setOnClickListener(v->{if(!c.valid())return;
+            try{c.display(InstructionSearchModel.search(page,InstructionSearchModel.Mode.values()[mode.getSelectedItemPosition()],query.getText().toString()).indices);}
+            catch(IllegalArgumentException invalid){query.setError("Consulta inválida");}});
+        reset.setOnClickListener(v->{query.setText("");c.all();});
+        dialog.show();c.all();
+    }
+}
