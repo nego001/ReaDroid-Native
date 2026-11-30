@@ -25,6 +25,22 @@ public final class NativeDisassemblyInstrumentedTest {
         for(int i=0;i<2;i++)assertEquals(NativeDisassemblyBackend.Status.UNAVAILABLE,s.decode(new byte[]{(byte)0x90},2,0,true).status);
         assertEquals(1,f.init);assertEquals(0,f.decode);
     }
+    @Test public void boundedApkPrefixIsReadOnly() throws Exception {
+        java.io.File apk=java.io.File.createTempFile("ndop_prefix_",".apk",InstrumentationRegistry.getInstrumentation().getTargetContext().getCacheDir());
+        try {
+            byte[] input=new byte[4097];java.util.Arrays.fill(input,(byte)0x90);
+            try(java.util.zip.ZipOutputStream z=new java.util.zip.ZipOutputStream(new java.io.FileOutputStream(apk))){
+                z.putNextEntry(new java.util.zip.ZipEntry("assets/native.bin"));z.write(input);z.closeEntry();
+            }
+            String before=ApkIntegrity.sha256(apk);
+            ApkHexPreview.Prefix prefix=ApkHexPreview.readPrefix(apk,"assets/native.bin");
+            assertEquals(4097L,prefix.size);assertEquals(4096,prefix.bytes().length);
+            byte[] copy=prefix.bytes();copy[0]=0;assertEquals((byte)0x90,prefix.bytes()[0]);
+            assertEquals(before,ApkIntegrity.sha256(apk));
+            assertEquals(4096,ApkHexPreview.read(apk,"assets/native.bin").shown);
+            try{ApkHexPreview.readPrefix(apk,"../native.bin");fail("invalid entry path accepted");}catch(java.io.IOException expected){}
+        } finally {apk.delete();}
+    }
     @Test public void realBackendWithExplicitVariantExpectation(){
         String arg=InstrumentationRegistry.getArguments().getString("nativeDisassemblyExpected");
         assertNotNull(arg);boolean enabled=Boolean.parseBoolean(arg);
