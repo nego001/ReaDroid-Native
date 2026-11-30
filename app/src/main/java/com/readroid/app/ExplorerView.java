@@ -781,6 +781,9 @@ public final class ExplorerView {
             pagination->showExecutablePagination(session,pagination));
     }
     private void showExecutablePagination(EditSession session,ExecutablePagination pagination){
+        showExecutablePagination(session,pagination,0);
+    }
+    private void showExecutablePagination(EditSession session,ExecutablePagination pagination,int selectedRow){
         ownDisassemblyDialog(DisassemblyExplorerDialog.showExecutable(activity,pagination,()->currentDisassembly(session),(owner,forward)->{
             java.util.function.BooleanSupplier active=()->disassemblyDialog==owner&&owner.isShowing();
             if(!active.getAsBoolean()||!currentDisassembly(session)||DISASSEMBLY_BUSY.get())return;
@@ -788,6 +791,22 @@ public final class ExplorerView {
                 if(forward)pagination.next();else pagination.previous();
                 return pagination;
             },updated->showExecutablePagination(session,updated),active);
+        },(owner,mode,query)->{
+            java.util.function.BooleanSupplier active=()->disassemblyDialog==owner&&owner.isShowing();
+            if(!active.getAsBoolean()||!currentDisassembly(session)||DISASSEMBLY_BUSY.get())return;
+            runExecutableTask(session,()->pagination.search(mode,query),
+                result->showCrossWindowResults(session,pagination,result),active);
+        },selectedRow));
+    }
+    private void showCrossWindowResults(EditSession session,ExecutablePagination pagination,CrossWindowInstructionSearch.Result result){
+        ownDisassemblyDialog(CrossWindowSearchDialog.show(activity,result,()->currentDisassembly(session),(owner,match)->{
+            java.util.function.BooleanSupplier active=()->disassemblyDialog==owner&&owner.isShowing();
+            if(!active.getAsBoolean()||!currentDisassembly(session)||DISASSEMBLY_BUSY.get())return;
+            runExecutableTask(session,()->pagination.openMatch(match),
+                target->showExecutablePagination(session,target,match.rowIndex),active);
+        },owner->{
+            if(disassemblyDialog==owner&&owner.isShowing()&&currentDisassembly(session)&&!DISASSEMBLY_BUSY.get())
+                showExecutablePagination(session,pagination);
         }));
     }
     private void previewPeCatalog(EditSession session,String path){
