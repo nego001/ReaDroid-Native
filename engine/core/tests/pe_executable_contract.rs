@@ -94,3 +94,65 @@ fn open(b:&[u8])->p::Inspector<Cursor<&[u8]>>{p::Inspector::open(session(b,8192,
     assert_eq!(x.remaining_budget(),4);x.read(0,0,4,None).unwrap();assert_eq!(x.remaining_budget(),0);
     c.cancel();assert_eq!(x.read(0,4,1,None).unwrap_err().kind(),io::ErrorKind::Interrupted);
 }
+
+#[test]fn decoded_window_coordinates_and_wire_parity(){
+    for (plus,arch,base) in [(false,r::Architecture::X86,0x400000),(true,r::Architecture::X64,0x140000000)]{
+        let (mut b,_)=fixture(plus);b[512..1024].fill(0x90);
+        let mut x=open(&b);let w=x.decode_window(0,4,8,None).unwrap();
+        assert_eq!((w.architecture,w.section,w.relative,w.rva,w.address,w.file_offset),(arch,0,4,0x1004,base+0x1004,516));
+        assert_eq!((w.requested,w.consumed,w.rows,w.stop),(8,8,8,p::WindowStop::Complete));
+        assert_eq!((w.section_remaining,w.next_relative),(500,Some(12)));
+        assert_eq!(w.raw(),&b[516..524]);
+        assert_eq!(w.metadata(),negrodroid_core::instruction_metadata::encode(arch,base+0x1004,w.raw()).unwrap());
+        assert_eq!(w.operands(),negrodroid_core::instruction_operand_wire::encode(arch,base+0x1004,w.raw()).unwrap());
+    }
+}
+#[test]fn complete_section_end_does_not_advance(){
+    let (mut b,_)=fixture(true);b[512..].fill(0x90);
+    let mut x=open(&b);let w=x.decode_window(0,508,4,None).unwrap();
+    assert_eq!((w.section_remaining,w.next_relative),(0,None));
+}
+#[test]fn partial_truncated_and_unsupported_keep_unconsumed_bytes(){
+    for (tail,stop) in [(&[0x0f][..],p::WindowStop::Truncated),(&[0x66,0x66][..],p::WindowStop::Unsupported)]{
+        let (mut b,_)=fixture(true);b[512]=0x90;b[513..513+tail.len()].copy_from_slice(tail);
+        let mut x=open(&b);let w=x.decode_window(0,0,1+tail.len(),None).unwrap();
+        assert_eq!((w.stop,w.consumed,w.rows),(stop,1,1));
+        assert_eq!((w.section_remaining,w.next_relative),(511,None));
+        assert_eq!(w.raw(),&b[512..513+tail.len()]);
+    }
+}
+#[test]fn architecture_modes_and_explicit_arm_state(){
+    for (plus,machine,state,arch,raw) in [
+        (false,0x14c,None,r::Architecture::X86,&[0x90][..]),
+        (true,0x8664,None,r::Architecture::X64,&[0x90][..]),
+        (false,0x1c0,Some(r::ArmState::Arm),r::Architecture::A32,&[0,0xf0,0x20,0xe3][..]),
+        (false,0x1c0,Some(r::ArmState::Thumb),r::Architecture::Thumb,&[0,0xbf][..]),
+        (false,0x1c4,None,r::Architecture::Thumb,&[0,0xbf][..]),
+        (true,0xaa64,None,r::Architecture::A64,&[0x1f,0x20,3,0xd5][..])
+    ]{
+        let (mut b,_)=fixture(plus);w16(&mut b,PE+4,machine);b[512..512+raw.len()].copy_from_slice(raw);
+        let mut x=open(&b);let w=x.decode_window(0,0,raw.len(),state).unwrap();
+        assert_eq!((w.architecture,w.rows,w.stop),(arch,1,p::WindowStop::Complete));
+    }
+}
+#[test]fn arm_unknown_rows_are_not_converted_to_known_code(){
+    let (mut b,_)=fixture(true);w16(&mut b,PE+4,0xaa64);
+    b[512..520].copy_from_slice(&[0x1f,0x20,3,0xd5,255,255,255,255]);
+    let mut x=open(&b);let w=x.decode_window(0,0,8,None).unwrap();
+    assert_eq!((w.rows,w.consumed,w.stop),(2,8,p::WindowStop::Complete));
+    assert_eq!(&w.metadata()[40..42],&[0,0]);assert_eq!(w.operands()[41],1);
+}
+#[test]fn decode_charges_read_once_and_cancels(){
+    let (mut b,_)=fixture(true);b[512..].fill(0x90);let c=Cancellation::default();
+    let mut x=p::Inspector::open(session(&b,64+24+128+80+4,c.clone())).unwrap();
+    x.decode_window(0,0,4,None).unwrap();assert_eq!(x.remaining_budget(),0);
+    c.cancel();assert_eq!(x.decode_window(0,4,1,None).unwrap_err().kind(),io::ErrorKind::Interrupted);
+}
+#[test]fn invalid_region_state_and_alignment_do_not_read(){
+    let (mut b,_)=fixture(false);w16(&mut b,PE+4,0x1c0);
+    let mut x=open(&b);let before=x.remaining_budget();
+    assert!(x.decode_window(0,0,4,None).is_err());
+    assert!(x.decode_window(1,0,4,Some(r::ArmState::Arm)).is_err());
+    assert!(x.decode_window(0,2,4,Some(r::ArmState::Arm)).is_err());
+    assert_eq!(x.remaining_budget(),before);
+}
