@@ -885,6 +885,70 @@ public final class NativeDisassemblyInstrumentedTest {
         }
         System.out.println("NDXR_ANDROID_AUDIT_PASS data_navigation_blocked paging stale_owner unsigned");
     }
+    @Test public void dataFlowExplorerVerifiedNavigation() throws Exception{
+        if(!BuildConfig.NATIVE_DISASSEMBLY_ENABLED)return;
+        java.io.File apk=java.io.File.createTempFile("data_flow_ui_",".apk",InstrumentationRegistry.getInstrumentation().getTargetContext().getCacheDir());
+        try{
+            byte[] raw=elfFixture();byte[] code={(byte)0x89,(byte)0xd8,0x48,(byte)0x89,(byte)0xc1,(byte)0xc3};
+            System.arraycopy(code,0,raw,512,code.length);
+            try(java.util.zip.ZipOutputStream z=new java.util.zip.ZipOutputStream(new java.io.FileOutputStream(apk))){
+                z.putNextEntry(new java.util.zip.ZipEntry("assets/flow.bin"));z.write(raw);z.closeEntry();
+            }
+            String before=ApkIntegrity.sha256(apk);
+            NativeExecutableBridge.Session executable=NativeExecutableBackend.openEntry(apk,"assets/flow.bin");
+            ExecutablePagination pagination=ExecutablePagination.open(executable,1,1,0,6,0);
+            NativeDataFlowBridge.Session df=pagination.dataFlow();
+            assertEquals(1,df.page(4,1,0,64).total);
+            assertEquals(-1L,df.page(4,1,0,64).records.get(0).value(0));
+            assertEquals(1,pagination.historySize());
+            try{NativeExecutableBackend.openEntry(apk,"assets/flow.bin").dataFlow(pagination.current());fail("foreign window");}catch(IllegalArgumentException expected){}
+            java.lang.reflect.Field field=ExplorerView.class.getDeclaredField("disassemblyDialog");field.setAccessible(true);
+            java.lang.reflect.Method preview=ExplorerView.class.getDeclaredMethod("previewExecutableCatalog",ExplorerView.EditSession.class,String.class);preview.setAccessible(true);
+            java.util.concurrent.atomic.AtomicReference<ExplorerView> explorer=new java.util.concurrent.atomic.AtomicReference<>();
+            try(androidx.test.core.app.ActivityScenario<MainActivity> scenario=androidx.test.core.app.ActivityScenario.launch(MainActivity.class)){
+                scenario.onActivity(a->{try{
+                    ExplorerView e=new ExplorerView(a,new android.widget.LinearLayout(a));e.setFiles(new org.json.JSONArray(),apk);explorer.set(e);
+                    preview.invoke(e,e.captureEditSession(),"assets/flow.bin");
+                }catch(Exception e){throw new AssertionError(e);}});
+                android.app.AlertDialog catalog=awaitDialog(scenario,explorer,field,null);
+                scenario.onActivity(a->{
+                    android.widget.EditText length=find(catalog.getWindow().getDecorView(),android.widget.EditText.class,v->String.valueOf(v.getHint()).startsWith("Bytes"));
+                    assertNotNull(length);length.setText("6");catalog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).performClick();
+                });
+                android.app.AlertDialog instructions=awaitDialog(scenario,explorer,field,catalog);
+                scenario.onActivity(a->{
+                    android.view.View root=instructions.getWindow().getDecorView();
+                    android.widget.ListView list=find(root,android.widget.ListView.class,v->v.getAdapter()!=null&&v.getAdapter().getCount()==3);
+                    assertNotNull(list);list.performItemClick(list.getAdapter().getView(1,null,list),1,1);
+                    android.widget.Button button=find(root,android.widget.Button.class,v->"Explorar fluxo de dados".contentEquals(v.getText()));
+                    assertNotNull(button);button.performClick();
+                });
+                android.app.AlertDialog flow=awaitDialog(scenario,explorer,field,instructions);
+                scenario.onActivity(a->{
+                    android.view.View root=flow.getWindow().getDecorView();
+                    assertNotNull(find(root,android.widget.TextView.class,v->String.valueOf(v.getText()).contains("Acessos aos registradores • instrução #1")));
+                    android.widget.Button defs=find(root,android.widget.Button.class,v->"Ver definições propagadas".contentEquals(v.getText()));
+                    assertNotNull(defs);assertTrue(defs.isEnabled());defs.performClick();
+                });
+                android.app.AlertDialog definitions=awaitDialog(scenario,explorer,field,flow);
+                scenario.onActivity(a->{
+                    android.view.View root=definitions.getWindow().getDecorView();
+                    assertNotNull(find(root,android.widget.TextView.class,v->String.valueOf(v.getText()).contains("Definições propagadas • instrução #1")));
+                    assertNotNull(find(root,android.widget.TextView.class,v->String.valueOf(v.getText()).contains("RAX • Instrução #0")));
+                    android.widget.Button open=find(root,android.widget.Button.class,v->"Abrir instrução".contentEquals(v.getText()));
+                    assertNotNull(open);assertTrue(open.isEnabled());open.performClick();
+                });
+                android.app.AlertDialog restored=awaitDialog(scenario,explorer,field,definitions);
+                scenario.onActivity(a->{
+                    assertNotNull(find(restored.getWindow().getDecorView(),android.widget.TextView.class,v->String.valueOf(v.getText()).contains("0000000000001000 •")));
+                    assertNotNull(find(restored.getWindow().getDecorView(),android.widget.TextView.class,v->String.valueOf(v.getText()).contains("histórico 1/128")));
+                    explorer.get().setFiles(new org.json.JSONArray(),null);assertFalse(restored.isShowing());
+                });
+            }
+            assertEquals(before,ApkIntegrity.sha256(apk));
+            System.out.println("NDDF_ANDROID_UI_PASS verified_origin navigation unchanged_apk rebind");
+        }finally{apk.delete();}
+    }
     @Test public void functionExplorerVerifiedWindow() throws Exception{
         if(!BuildConfig.NATIVE_DISASSEMBLY_ENABLED)return;
         java.io.File apk=java.io.File.createTempFile("function_ui_",".apk",InstrumentationRegistry.getInstrumentation().getTargetContext().getCacheDir());
