@@ -31,6 +31,7 @@ final class ReferenceExplorerDialog {
         return Long.parseUnsignedLong(s,16);
     }
     static long key(int mode,String value){
+        if(mode<1||mode>6)throw new IllegalArgumentException("modo");
         if(mode>=5)return 0;
         if(mode==2){String s=value.trim();if(!s.matches("[0-9]{1,4}"))throw new IllegalArgumentException("linha");
             int n=Integer.parseInt(s);if(n>=4096)throw new IllegalArgumentException("linha");return n;}
@@ -40,6 +41,11 @@ final class ReferenceExplorerDialog {
         if(!BuildConfig.NATIVE_DISASSEMBLY_ENABLED||!current.getAsBoolean())return null;
         if(page.pc!=view.start||page.architecture!=view.architecture||page.consumed!=view.consumed||page.requested!=view.consumed+view.remaining||page.stop!=view.stop.ordinal())
             throw new IllegalArgumentException("reference window mismatch");
+        for(NativeReferenceBridge.Reference ref:page.references){
+            if(ref.row<0||ref.row>=view.lines.size())throw new IllegalArgumentException("reference row mismatch");
+            InteractiveDisassemblyModel.Line line=view.lines.get(ref.row);
+            if(ref.address!=line.address||ref.offset!=line.offset||ref.length!=line.length)throw new IllegalArgumentException("reference coordinates mismatch");
+        }
         LinearLayout root=new LinearLayout(activity);root.setOrientation(LinearLayout.VERTICAL);root.setPadding(16,8,16,8);
         TextView status=new TextView(activity);
         status.setText("Somente leitura • Referências da janela atual\n"+page.total+" resultados • "+page.allReferences+" referências explícitas na janela\n"
@@ -86,7 +92,8 @@ final class ReferenceExplorerDialog {
         java.util.function.IntConsumer choose=i->{
             if(!active.getAsBoolean()||i<0||i>=page.references.size())return;
             selected[0]=i;NativeReferenceBridge.Reference r=page.references.get(i);
-            detail.setText("#"+r.id+" • instrução "+r.row+" • "+kind(r.kind)+"\n"+target(r)+" • "+location(r.location)+"\nPredicado: "+r.predicate+" / "+r.value);
+            InteractiveDisassemblyModel.Line line=view.lines.get(r.row);
+            detail.setText("#"+r.id+" • instrução "+r.row+" • "+kind(r.kind)+"\n"+line.family+" • "+line.bytesText+"\n"+target(r)+" • "+location(r.location)+"\nPredicado: "+r.predicate+" / "+r.value);
             origin.setEnabled(true);destination.setEnabled(r.targetKind==1&&r.location==1&&r.kind<=2&&view.find(r.target).isPresent());
         };
         list.setOnItemClickListener((parent,v,i,id)->choose.accept(i));
