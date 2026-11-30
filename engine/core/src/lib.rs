@@ -34,6 +34,7 @@ pub mod a32_decode;
 pub mod thumb_decode;
 pub mod x86_decode;
 pub mod instruction_route;
+pub mod instruction_metadata;
 
 use std::fs::File;
 use std::io::{self, Read, Seek, SeekFrom};

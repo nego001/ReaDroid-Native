@@ -527,3 +527,7 @@ Eight canonical VEX.66.0F38 Gather mnemonics, 16 form-width pairs, X86/X64. VexG
 ## U4.5 architecture selection and typed routing (layer 84, staged)
 
 New safe instruction_route module consumes ELF/PE Checked verdicts for declared machine and validates supported class/endianness. Five explicit routes X86, X64, A32, Thumb, A64; ARM32 ELF and PE ARM require caller state, not entry-point guesses; PE Thumb/ARMNT declared Thumb; unknown/hybrid machines, unchecked headers, class conflicts and big-endian/BE8 cases rejected. Caller supplies authorized bytes and known instruction boundary; no code range mapping or auto switching. Native decoder results and errors retained, including partial x86 and Unknown ARM; no implicit Thumb IT context. Ten Core contracts (synthetic verdicts exercise selection, direct decoder comparisons exercise dispatch). NDIX v1 remains x86/x64-only, no new JNI or UI feature. No local Rust compilation or CI for layer 84; expected 3762 cumulative Core tests conditional on validation.
+
+## U4.5 stable instruction metadata projection (layer 85, staged)
+
+NDIM v1 projects the five typed routes to bounded little-endian pages with frozen architecture-scoped family IDs (174 recognized families, explicit Unknown 0 for ARM), logical addresses, exact bytes and stop. No Debug serialization, full mnemonic/operand schema or JNI/UI exposure. Ten Core contracts, expected 3792 total conditional on layers 84/85. See NDIM_V1.md. No new CI.
