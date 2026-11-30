@@ -762,7 +762,9 @@ public final class ExplorerView {
                                 if(!currentDisassembly(session)||owner.isInterrupted())return;
                                 if(decoded!=null&&decoded.status==NativeDisassemblyBackend.Status.AVAILABLE){
                                     if(disassemblyDialog!=null)disassemblyDialog.dismiss();
-                                    disassemblyDialog=DisassemblyExplorerDialog.show(activity,decoded.view,size,count,()->currentDisassembly(session));
+                                    android.app.AlertDialog opened=DisassemblyExplorerDialog.show(activity,decoded.view,size,count,()->currentDisassembly(session));
+                                    disassemblyDialog=opened;
+                                    if(opened!=null)opened.setOnDismissListener(d->{if(disassemblyDialog==opened)disassemblyDialog=null;});
                                 }else{
                                     new android.app.AlertDialog.Builder(activity).setTitle("Análise indisponível")
                                         .setMessage(decoded==null?"Não foi possível ler a entrada.":"Entrada vazia, alinhamento inválido ou motor indisponível: "+decoded.status)
