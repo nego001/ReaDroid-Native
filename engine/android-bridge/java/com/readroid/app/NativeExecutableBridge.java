@@ -47,6 +47,15 @@ final class NativeExecutableBridge {
             catalog=parseCatalog(nativeCatalog(snapshot),snapshot.length);
             require(catalog.format==sourceFormat(snapshot));
         }
+        NativeFunctionBridge.Session functions(Window window,long[] seeds){
+            if(window==null||!catalog.regions.contains(window.region))throw new IllegalArgumentException("foreign window");
+            int length=window.view.consumed+window.view.remaining;
+            if(length<1||length>4096||window.fileOffset<0||window.fileOffset>snapshot.length-length)
+                throw new IllegalArgumentException("invalid function extent");
+            byte[] raw=Arrays.copyOfRange(snapshot,(int)window.fileOffset,(int)window.fileOffset+length);
+            NativeFunctionBridge.Session result=NativeFunctionBridge.open(raw,window.view.architecture,window.view.start,seeds);
+            result.verifyView(window.view);return result;
+        }
         NativeReferenceBridge.Session references(Window window){
             if(window==null||!catalog.regions.contains(window.region))throw new IllegalArgumentException("foreign window");
             int length=window.view.consumed+window.view.remaining;
