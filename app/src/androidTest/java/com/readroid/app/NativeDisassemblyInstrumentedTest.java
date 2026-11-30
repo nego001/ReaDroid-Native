@@ -351,6 +351,91 @@ public final class NativeDisassemblyInstrumentedTest {
             assertEquals(before,ApkIntegrity.sha256(apk));
         }finally{apk.delete();}
     }
+    @Test public void universalUiFlowAndProjectRebind() throws Exception{
+        if(!BuildConfig.NATIVE_DISASSEMBLY_ENABLED)return;
+        java.io.File apk=java.io.File.createTempFile("universal_ui_",".apk",InstrumentationRegistry.getInstrumentation().getTargetContext().getCacheDir());
+        try{
+            try(java.util.zip.ZipOutputStream z=new java.util.zip.ZipOutputStream(new java.io.FileOutputStream(apk))){
+                z.putNextEntry(new java.util.zip.ZipEntry("assets/first.bin"));z.write(elfFixture());z.closeEntry();
+                z.putNextEntry(new java.util.zip.ZipEntry("assets/second.bin"));z.write(peFixture());z.closeEntry();
+            }
+            String before=ApkIntegrity.sha256(apk);
+            java.lang.reflect.Field field=ExplorerView.class.getDeclaredField("disassemblyDialog");field.setAccessible(true);
+            java.lang.reflect.Method preview=ExplorerView.class.getDeclaredMethod("previewExecutableCatalog",ExplorerView.EditSession.class,String.class);preview.setAccessible(true);
+            java.util.concurrent.atomic.AtomicReference<ExplorerView> explorer=new java.util.concurrent.atomic.AtomicReference<>();
+            try(androidx.test.core.app.ActivityScenario<MainActivity> scenario=androidx.test.core.app.ActivityScenario.launch(MainActivity.class)){
+                for(int format=1;format<=2;format++){
+                    final boolean elf=format==1;
+                    scenario.onActivity(a->{try{
+                        ExplorerView e=new ExplorerView(a,new android.widget.LinearLayout(a));e.setFiles(new org.json.JSONArray(),apk);explorer.set(e);
+                        preview.invoke(e,e.captureEditSession(),elf?"assets/first.bin":"assets/second.bin");
+                    }catch(Exception e){throw new AssertionError(e);}});
+                    android.app.AlertDialog catalog=awaitDialog(scenario,explorer,field,null);
+                    scenario.onActivity(a->{
+                        android.view.View root=catalog.getWindow().getDecorView();
+                        assertNotNull(find(root,android.widget.TextView.class,v->String.valueOf(v.getText()).contains(elf?"Arquitetura ELF:":"Arquitetura PE:")));
+                        android.widget.EditText offset=find(root,android.widget.EditText.class,v->String.valueOf(v.getHint()).startsWith("Offset relativo"));
+                        android.widget.EditText length=find(root,android.widget.EditText.class,v->String.valueOf(v.getHint()).startsWith("Bytes"));
+                        assertNotNull(offset);assertNotNull(length);
+                        offset.setText(elf?"31":"511");length.setText("2");
+                        catalog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).performClick();
+                        assertTrue(catalog.isShowing());assertNotNull(length.getError());
+                        offset.setText("4");length.setText("8");
+                        catalog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).performClick();
+                    });
+                    android.app.AlertDialog decoded=awaitDialog(scenario,explorer,field,catalog);
+                    scenario.onActivity(a->{
+                        android.view.View root=decoded.getWindow().getDecorView();
+                        assertNotNull(find(root,android.widget.TextView.class,v->String.valueOf(v.getText()).contains(elf?"VA: 0x1004":"VA preferencial: 0x140001004")));
+                        android.widget.TextView rva=find(root,android.widget.TextView.class,v->String.valueOf(v.getText()).contains("RVA: 0x1004"));
+                        if(elf)assertNull(rva);else assertNotNull(rva);
+                        android.widget.ListView list=find(root,android.widget.ListView.class,v->v.getAdapter()!=null&&v.getAdapter().getCount()==8);
+                        assertNotNull(list);
+                        android.widget.Spinner mode=find(root,android.widget.Spinner.class,v->v.getCount()==6);
+                        android.widget.EditText query=find(root,android.widget.EditText.class,v->"Pesquisar na página".contentEquals(v.getHint()));
+                        android.widget.Button search=find(root,android.widget.Button.class,v->"Buscar".contentEquals(v.getText()));
+                        assertNotNull(mode);assertNotNull(query);assertNotNull(search);
+                        mode.setSelection(0);query.setText(elf?"1005":"140001005");search.performClick();
+                        assertEquals(1,list.getAdapter().getCount());
+                        explorer.get().setFiles(new org.json.JSONArray(),null);assertFalse(decoded.isShowing());
+                        try{assertNull(field.get(explorer.get()));}catch(Exception e){throw new AssertionError(e);}
+                    });
+                }
+            }
+            assertEquals(before,ApkIntegrity.sha256(apk));
+            System.out.println("NDUC_ANDROID_UI_FLOW_PASS both_formats");
+        }finally{apk.delete();}
+    }
+    @Test public void universalOwnedSnapshotPerformanceSample() throws Exception{
+        if(!BuildConfig.NATIVE_DISASSEMBLY_ENABLED)return;
+        java.io.File apk=java.io.File.createTempFile("universal_perf_",".apk",InstrumentationRegistry.getInstrumentation().getTargetContext().getCacheDir());
+        try{
+            byte[] fixture=peFixture();
+            try(java.util.zip.ZipOutputStream z=new java.util.zip.ZipOutputStream(new java.io.FileOutputStream(apk))){
+                z.putNextEntry(new java.util.zip.ZipEntry("assets/large.bin"));z.write(fixture);
+                byte[] block=new byte[65536];int rest=8*1024*1024-fixture.length;
+                while(rest>0){int n=Math.min(rest,block.length);z.write(block,0,n);rest-=n;}z.closeEntry();
+            }
+            String before=ApkIntegrity.sha256(apk);
+            long[] open=new long[5],decode=new long[5];
+            android.os.Debug.MemoryInfo memoryBefore=new android.os.Debug.MemoryInfo();android.os.Debug.getMemoryInfo(memoryBefore);
+            for(int i=0;i<6;i++){
+                long start=android.os.SystemClock.elapsedRealtimeNanos();
+                NativeExecutableBridge.Session s=NativeExecutableBackend.openEntry(apk,"assets/large.bin");
+                long mid=android.os.SystemClock.elapsedRealtimeNanos();
+                NativeExecutableBridge.Window w=s.window(2,0,0,512,0);
+                long end=android.os.SystemClock.elapsedRealtimeNanos();
+                assertEquals(512,w.view.lines.size());assertFalse(w.next.isPresent());
+                if(i>0){open[i-1]=mid-start;decode[i-1]=end-mid;}
+            }
+            android.os.Debug.MemoryInfo memoryAfter=new android.os.Debug.MemoryInfo();android.os.Debug.getMemoryInfo(memoryAfter);
+            java.util.Arrays.sort(open);java.util.Arrays.sort(decode);
+            assertEquals(before,ApkIntegrity.sha256(apk));
+            android.util.Log.i("NegroDroidPerf","NDUC_ANDROID_PERF_SAMPLE api="+android.os.Build.VERSION.SDK_INT
+                +" snapshot_bytes=8388608 samples=5 warmup=1 catalog_median_ns="+open[2]+" decode_median_ns="+decode[2]
+                +" process_pss_before_kib="+memoryBefore.getTotalPss()+" process_pss_after_kib="+memoryAfter.getTotalPss());
+        }finally{apk.delete();}
+    }
     @Test public void realBackendWithExplicitVariantExpectation(){
         String arg=InstrumentationRegistry.getArguments().getString("nativeDisassemblyExpected");
         assertNotNull(arg);boolean enabled=Boolean.parseBoolean(arg);
