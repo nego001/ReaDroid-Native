@@ -99,9 +99,10 @@ pub struct DecodedWindow {
     /// A candidate continuation only after a complete decoded window.
     /// Does not certify a code boundary or ARM state beyond the window.
     pub next_relative:Option<u64>,
-    ndim:Vec<u8>,ndop:Vec<u8>,
+    ndim:Vec<u8>,ndop:Vec<u8>,raw:Vec<u8>,
 }
 impl DecodedWindow {
+    pub fn raw(&self)->&[u8]{&self.raw}
     pub fn metadata(&self)->&[u8]{&self.ndim}
     pub fn operands(&self)->&[u8]{&self.ndop}
 }
@@ -159,6 +160,6 @@ impl<R:Read+Seek> Inspector<R>{
         let next_relative=if stop==WindowStop::Complete&&w.remaining>0{Some(relative+length as u64)}else{None};
         self.session.cancellation.check()?;
         Ok(DecodedWindow{architecture:w.architecture,section,relative,file_offset:w.file_offset,address:w.address,
-            requested:length,consumed,rows,stop,section_remaining,next_relative,ndim,ndop})
+            requested:length,consumed,rows,stop,section_remaining,next_relative,ndim,ndop,raw:w.bytes})
     }
 }
