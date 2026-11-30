@@ -56,10 +56,15 @@ public final class NativeSymbolContract {
             for(int i=0;i<catalog.length;i++){byte[] shortPacket=Arrays.copyOf(catalog,i);malformed(()->NativeSymbolBridge.parseCatalog(shortPacket,original.length,session.executable));}
             byte[] packet=(byte[])page.invoke(null,original,f,table,start,1);
             for(int i=0;i<packet.length;i++){byte[] shortPacket=Arrays.copyOf(packet,i);malformed(()->NativeSymbolBridge.parsePage(shortPacket,session.executable,table,start,1));}
-            for(int i:new int[]{0,4,5,6,7,8,12,16,32,40,48,56,59,60,64,68,72,80,88,96}){
+            for(int i:new int[]{0,4,5,6,7,8,12,16,32,40,48,56,59,60,64,68,72,80,88}){
                 byte[] bad=packet.clone();bad[i]^=1;
                 malformed(()->NativeSymbolBridge.parsePage(bad,session.executable,table,start,1));
             }
+            byte[] invalidSize=packet.clone();ByteBuffer.wrap(invalidSize).order(ByteOrder.LITTLE_ENDIAN).putLong(96,Long.MAX_VALUE);
+            malformed(()->NativeSymbolBridge.parsePage(invalidSize,session.executable,table,start,1));
+            // A plausible alternate ELF extent is structurally valid, not authenticated metadata.
+            if(elf){byte[] plausible=packet.clone();ByteBuffer.wrap(plausible).order(ByteOrder.LITTLE_ENDIAN).putLong(96,5);
+                check(NativeSymbolBridge.parsePage(plausible,session.executable,table,start,1).entries.get(0).declaredSize.getAsLong()==5);}
         }
         System.out.println("NDSC_NDSP_HOST_JNI_PASS both_formats immutable_names mapped_coordinates strict_parser coff_cursor");
     }
