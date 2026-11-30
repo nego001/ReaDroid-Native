@@ -25,7 +25,9 @@ javac -encoding UTF-8 -h "$work/headers" -d "$work/classes" \
   "$bridge/java/com/readroid/app/NativeExecutableBridge.java" \
   "$bridge/tests/java/NativeExecutableContract.java" \
   "$bridge/java/com/readroid/app/ExecutablePagination.java" \
-  "$bridge/tests/java/ExecutablePaginationContract.java"
+  "$bridge/tests/java/ExecutablePaginationContract.java" \
+  "$bridge/java/com/readroid/app/CrossWindowInstructionSearch.java" \
+  "$bridge/tests/java/CrossWindowSearchContract.java"
 cc -std=c11 -Wall -Wextra -Werror -fPIC -shared \
   -I"$JAVA_HOME/include" -I"$JAVA_HOME/include/linux" -I"$work/headers" \
   "$bridge/src/jni_instruction.c" "$bridge/src/jni_operands.c" "$bridge/src/jni_elf_explorer.c" "$bridge/src/jni_pe_explorer.c" "$bridge/src/jni_unified_executable.c" "$bridge/target/release/libnegrodroid_jni_bridge.a" \
@@ -39,6 +41,7 @@ java -Xcheck:jni -cp "$work/classes" com.readroid.app.NativeElfExplorerContract 
 java -Xcheck:jni -cp "$work/classes" com.readroid.app.NativePeExplorerContract "$work/libnegrodroid_instruction_lab.so"
 java -Xcheck:jni -cp "$work/classes" com.readroid.app.NativeExecutableContract "$work/libnegrodroid_instruction_lab.so"
 java -Xcheck:jni -cp "$work/classes" com.readroid.app.ExecutablePaginationContract "$work/libnegrodroid_instruction_lab.so"
+java -Xcheck:jni -cp "$work/classes" com.readroid.app.CrossWindowSearchContract "$work/libnegrodroid_instruction_lab.so"
 # Ensure presentation names never drift from the frozen Rust registry.
 python3 - "$root" <<'PY'
 import pathlib, re, sys
