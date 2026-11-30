@@ -1,0 +1,8 @@
+{
+  global:
+    Java_com_readroid_app_NativeInstructionBridge_abiVersion;
+    Java_com_readroid_app_NativeInstructionBridge_nativeDecode;
+    Java_com_readroid_app_NativeOperandBridge_abiVersion;
+    Java_com_readroid_app_NativeOperandBridge_nativeDecode;
+  local: *;
+};
