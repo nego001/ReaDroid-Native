@@ -663,22 +663,37 @@ public final class NativeDisassemblyInstrumentedTest {
                 android.app.AlertDialog graph=awaitDialog(scenario,explorer,field,instructions);
                 scenario.onActivity(a->{
                     android.view.View root=graph.getWindow().getDecorView();
-                    assertNotNull(find(root,ControlFlowGraphDialog.Diagram.class,v->true));
+                    ControlFlowGraphDialog.Diagram diagram=find(root,ControlFlowGraphDialog.Diagram.class,v->true);
+                    assertNotNull(diagram);
+                    diagram.zoomBy(100,0,0);assertEquals(3f,diagram.zoomLevel(),0.001f);
+                    diagram.zoomBy(.001f,0,0);assertEquals(.5f,diagram.zoomLevel(),0.001f);
+                    diagram.resetViewport();assertEquals(1f,diagram.zoomLevel(),0.001f);
+                    float density=a.getResources().getDisplayMetrics().density;
+                    assertEquals(0,diagram.hit(30*density,20*density));
                     assertNotNull(find(root,android.widget.TextView.class,v->String.valueOf(v.getText()).contains("3 blocos • 4 conexões")));
                     android.widget.ListView list=find(root,android.widget.ListView.class,v->v.getAdapter()!=null&&v.getAdapter().getCount()==3);
                     assertNotNull(list);
                     android.widget.TextView row=(android.widget.TextView)list.getAdapter().getView(1,null,list);
                     assertTrue(row.getText().toString().contains("Salto → Bloco #1"));
-                    graph.getButton(android.app.AlertDialog.BUTTON_NEGATIVE).performClick();
+                    list.performItemClick(list.getAdapter().getView(1,null,list),1,1);
+                    assertEquals(1,diagram.selectedBlock());
+                    android.widget.Spinner edges=find(root,android.widget.Spinner.class,v->v.getCount()==2);
+                    android.widget.Button follow=find(root,android.widget.Button.class,v->"Seguir conexão interna".contentEquals(v.getText()));
+                    android.widget.Button inspect=find(root,android.widget.Button.class,v->"Abrir instrução do bloco".contentEquals(v.getText()));
+                    assertNotNull(edges);assertNotNull(follow);assertNotNull(inspect);
+                    edges.setSelection(1);follow.performClick();assertEquals(2,diagram.selectedBlock());
+                    inspect.performClick();
                 });
                 android.app.AlertDialog restored=awaitDialog(scenario,explorer,field,graph);
                 scenario.onActivity(a->{
                     assertNotNull(find(restored.getWindow().getDecorView(),android.widget.TextView.class,v->String.valueOf(v.getText()).contains("Janela: offset relativo 0")));
+                    assertNotNull(find(restored.getWindow().getDecorView(),android.widget.TextView.class,v->String.valueOf(v.getText()).contains("0000000000001004 • Nop •")));
                     explorer.get().setFiles(new org.json.JSONArray(),null);assertFalse(restored.isShowing());
                 });
             }
             assertEquals(before,ApkIntegrity.sha256(apk));
             System.out.println("NDCF_ANDROID_GRAPH_UI_PASS exact_window loop preserved_pagination rebind");
+            System.out.println("NDCF_ANDROID_GRAPH_NAVIGATION_PASS zoom_bounds exact_block internal_edge selected_instruction");
         }finally{apk.delete();}
     }
     @Test public void realBackendWithExplicitVariantExpectation(){
