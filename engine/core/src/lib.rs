@@ -59,6 +59,7 @@ pub mod function_call_graph;
 pub mod function_metadata_wire;
 pub mod register_access;
 pub mod register_alias;
+pub mod local_def_use;
 
 use std::fs::File;
 use std::io::{self, Read, Seek, SeekFrom};
