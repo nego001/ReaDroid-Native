@@ -836,9 +836,7 @@ public final class ExplorerView {
                 catch(NativeDataFlowBridge.BudgetExceeded limited){return java.util.Optional.<NativeDataFlowBridge.Page>empty();}
             },result->{
                 if(result.isPresent())showDataFlow(session,pagination,df,result.get(),originalRow);
-                else new android.app.AlertDialog.Builder(activity).setTitle("Limite da análise de dados")
-                    .setMessage("Esta consulta excedeu o orçamento computacional. As demais consultas continuam disponíveis.")
-                    .setPositiveButton("OK",null).show();
+                else DataFlowExplorerDialog.showBudgetNotice(owner);
             },active);
         },(owner,row)->{
             if(disassemblyDialog==owner&&owner.isShowing()&&currentDisassembly(session)&&!DISASSEMBLY_BUSY.get())
