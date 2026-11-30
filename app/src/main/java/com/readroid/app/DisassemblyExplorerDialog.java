@@ -40,7 +40,9 @@ final class DisassemblyExplorerDialog {
             +"\nFamílias, não assembly completo. Restante da seção: "+window.remaining+" B.";
         return showPage(activity,window.view,window.view.consumed+window.view.remaining,description,current);
     }
-    static AlertDialog showExecutable(Activity activity,NativeExecutableBridge.Window window,BooleanSupplier current){
+    interface PageNavigation {void move(AlertDialog owner,boolean forward);}
+    static AlertDialog showExecutable(Activity activity,ExecutablePagination pagination,BooleanSupplier current,PageNavigation navigation){
+        NativeExecutableBridge.Window window=pagination.current();
         boolean pe=window.region.format==NativeExecutableBridge.PE;
         String description=(pe?"PE":"ELF")+" • seção #"+window.region.section
             +(pe?" "+ExecutableExplorerDialog.sectionName(window.region.name()):"")+" • "+window.view.stop
@@ -49,9 +51,14 @@ final class DisassemblyExplorerDialog {
             +OperandPresentation.hex(window.view.start)
             +"\nOffset de pesquisa relativo à janela; CRC da entrada verificado."
             +"\nFamílias, não assembly completo. Restante da seção: "+window.remaining+" B.";
-        return showPage(activity,window.view,window.view.consumed+window.view.remaining,description,current);
+        description+="\nJanela: offset relativo "+window.relative+" • histórico "+pagination.historySize()+"/"+ExecutablePagination.MAX_HISTORY;
+        if(!pagination.canNext()&&window.remaining>0)description+="\nContinuação automática indisponível: limite incompleto ou desalinhado.";
+        return showPage(activity,window.view,window.view.consumed+window.view.remaining,description,current,navigation,pagination.canPrevious(),pagination.canNext());
     }
     private static AlertDialog showPage(Activity activity,InteractiveDisassemblyModel.View page,int shown,String description,BooleanSupplier current){
+        return showPage(activity,page,shown,description,current,null,false,false);
+    }
+    private static AlertDialog showPage(Activity activity,InteractiveDisassemblyModel.View page,int shown,String description,BooleanSupplier current,PageNavigation navigation,boolean canPrevious,boolean canNext){
         if(!current.getAsBoolean()||!BuildConfig.NATIVE_DISASSEMBLY_ENABLED)return null;
         LinearLayout root=new LinearLayout(activity);root.setOrientation(LinearLayout.VERTICAL);
         root.setPadding(16,8,16,8);
@@ -79,6 +86,13 @@ final class DisassemblyExplorerDialog {
         Button prev=new Button(activity);prev.setText("Anterior");nav.addView(prev,new LinearLayout.LayoutParams(0,-2,1));
         Button next=new Button(activity);next.setText("Próxima");nav.addView(next,new LinearLayout.LayoutParams(0,-2,1));
         root.addView(nav);
+        Button previousPage=new Button(activity),nextPage=new Button(activity);
+        if(navigation!=null){
+            LinearLayout pages=new LinearLayout(activity);
+            previousPage.setText("Janela anterior");nextPage.setText("Próxima janela");
+            previousPage.setEnabled(canPrevious);nextPage.setEnabled(canNext);
+            pages.addView(previousPage,new LinearLayout.LayoutParams(0,-2,1));pages.addView(nextPage,new LinearLayout.LayoutParams(0,-2,1));root.addView(pages);
+        }
         AlertDialog dialog=new AlertDialog.Builder(activity).setTitle("Explorador de instruções (experimental)").setView(root).setPositiveButton("Fechar",null).create();
         // Virtualized ListView rows avoid eagerly constructing thousands of text labels.
         final class Controller {
@@ -114,6 +128,10 @@ final class DisassemblyExplorerDialog {
             void all(){List<Integer> all=new ArrayList<>();for(int i=0;i<page.lines.size();i++)all.add(i);display(all);}
         }
         Controller c=new Controller();
+        if(navigation!=null){
+            previousPage.setOnClickListener(v->{if(c.valid()&&dialog.isShowing())navigation.move(dialog,false);});
+            nextPage.setOnClickListener(v->{if(c.valid()&&dialog.isShowing())navigation.move(dialog,true);});
+        }
         list.setOnItemClickListener((parent,view,pos,id)->c.select(pos));
         prev.setOnClickListener(v->c.select(c.selected-1));next.setOnClickListener(v->c.select(c.selected+1));
         search.setOnClickListener(v->{if(!c.valid())return;
