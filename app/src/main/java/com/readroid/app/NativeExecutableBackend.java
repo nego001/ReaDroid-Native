@@ -16,6 +16,13 @@ final class NativeExecutableBackend {
             failed=true;throw new IllegalStateException("Motor de executáveis indisponível",failure);
         }
     }
+    static NativeExecutableBridge.Session openEntry(java.io.File apk,String path)throws java.io.IOException{
+        initialize();
+        // The fresh CRC-verified array has no external alias; transfer ownership.
+        byte[] snapshot=ApkElfSnapshot.readVerified(apk,path,52);
+        if(Thread.currentThread().isInterrupted())throw new java.io.InterruptedIOException();
+        return NativeExecutableBridge.openOwned(snapshot);
+    }
     static NativeExecutableBridge.Session open(byte[] snapshot){
         initialize();
         return NativeExecutableBridge.open(snapshot);
