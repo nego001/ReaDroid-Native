@@ -1,0 +1,87 @@
+//! Conservative ELF executable-section selection, not proof of instruction
+//! boundaries or code validity. No fallback to entire executable segments.
+use crate::{ReadSession,elf_structure as elf,instruction_route as route};
+use std::io::{self,Read,Seek};
+pub const MAX_PAGE:usize=4096;
+#[derive(Debug,Clone,Copy,PartialEq,Eq)]
+pub struct Region {pub section:usize,pub file_offset:u64,pub address:u64,pub size:u64}
+#[derive(Debug,Clone,Copy,PartialEq,Eq)]
+pub enum Exclusion {NotCodeSection,NotMapped,AmbiguousMapping,NonExecutableMapping}
+#[derive(Debug,Clone,Copy,PartialEq,Eq)]
+pub struct Rejected {pub section:usize,pub reason:Exclusion}
+pub struct Inspector<R:Read+Seek>{
+    session:ReadSession<R>,
+    selection:route::Selection,
+    regions:Vec<Region>,
+    rejected:Vec<Rejected>,
+}
+#[derive(Debug,PartialEq,Eq)]
+pub struct Window {pub architecture:route::Architecture,pub section:usize,pub file_offset:u64,pub address:u64,pub bytes:Vec<u8>,pub remaining:u64}
+fn invalid(s:&'static str)->io::Error{io::Error::new(io::ErrorKind::InvalidInput,s)}
+fn unsupported(s:&'static str)->io::Error{io::Error::new(io::ErrorKind::Unsupported,s)}
+fn overlap(a:u64,an:u64,b:u64,bn:u64)->bool{
+    an!=0&&bn!=0&&a<b.saturating_add(bn)&&b<a.saturating_add(an)
+}
+fn classify(s:&elf::Section,image:&elf::Image)->Result<(),Exclusion>{
+    // Only nonempty allocated executable PROGBITS; compressed and NOBITS excluded.
+    if s.kind!=1||s.size==0||s.flags&6!=6||s.flags&0x800!=0{return Err(Exclusion::NotCodeSection)}
+    let mut matching=None;
+    for p in &image.segments{
+        if p.kind!=1||!overlap(s.address,s.size,p.vaddr,p.memory_size){continue}
+        if matching.is_some(){return Err(Exclusion::AmbiguousMapping)}
+        matching=Some(p);
+    }
+    let p=matching.ok_or(Exclusion::NotMapped)?;
+    let delta=s.address.checked_sub(p.vaddr).ok_or(Exclusion::NotMapped)?;
+    if delta.checked_add(s.size).is_none_or(|end|end>p.file_size)||
+        p.offset.checked_add(delta)!=Some(s.offset){return Err(Exclusion::NotMapped)}
+    if p.flags&1==0{return Err(Exclusion::NonExecutableMapping)}
+    Ok(())
+}
+impl<R:Read+Seek> Inspector<R>{
+    pub fn open(mut session:ReadSession<R>)->io::Result<Self>{
+        let verdict=elf::inspect(&mut session)?;
+        let selection=route::select_elf(&verdict).map_err(|_|unsupported("ELF architecture or structure unsupported"))?;
+        let elf::Verdict::Checked(image)=verdict else{return Err(unsupported("unverified ELF"))};
+        // ET_EXEC / ET_DYN only. Relocatable files need distinct address semantics.
+        if !matches!(image.kind,2|3){return Err(unsupported("ELF executable image required"))}
+        let mut regions=Vec::new();let mut rejected=Vec::new();
+        for (section,s) in image.sections.iter().enumerate(){
+            session.cancellation.check()?;
+            if s.flags&4==0{continue}
+            match classify(s,&image){
+                Ok(())=>regions.push(Region{section,file_offset:s.offset,address:s.address,size:s.size}),
+                Err(reason)=>rejected.push(Rejected{section,reason}),
+            }
+        }
+        // Reject conflicting candidate sections rather than picking a winner.
+        let mut clean=Vec::new();
+        for (i,r) in regions.iter().enumerate(){
+            session.cancellation.check()?;
+            if regions.iter().enumerate().any(|(j,q)|i!=j&&(overlap(r.address,r.size,q.address,q.size)||overlap(r.file_offset,r.size,q.file_offset,q.size))){
+                rejected.push(Rejected{section:r.section,reason:Exclusion::AmbiguousMapping});
+            }else{clean.push(*r);}
+        }
+        rejected.sort_by_key(|r|r.section);
+        Ok(Self{session,selection,regions:clean,rejected})
+    }
+    pub fn selection(&self)->route::Selection{self.selection}
+    pub fn regions(&self)->&[Region]{&self.regions}
+    pub fn rejected(&self)->&[Rejected]{&self.rejected}
+    pub fn remaining_budget(&self)->u64{self.session.remaining_budget()}
+    /// Exact requested extent; no silent rounding or cross-section reads.
+    /// Caller must independently establish an instruction boundary.
+    pub fn read(&mut self,section:usize,relative:u64,length:usize,state:Option<route::ArmState>)->io::Result<Window>{
+        self.session.cancellation.check()?;
+        let architecture=route::resolve(self.selection,state).map_err(|_|invalid("explicit ARM state required or conflicting state"))?;
+        let region=*self.regions.iter().find(|r|r.section==section).ok_or_else(||invalid("unverified executable region"))?;
+        if length==0||length>MAX_PAGE||relative.checked_add(length as u64).is_none_or(|end|end>region.size){return Err(invalid("executable window bounds"))}
+        let address=region.address.checked_add(relative).ok_or_else(||invalid("address overflow"))?;
+        let file_offset=region.file_offset.checked_add(relative).ok_or_else(||invalid("file offset overflow"))?;
+        let alignment=match architecture{route::Architecture::A32|route::Architecture::A64=>4,route::Architecture::Thumb=>2,_=>1};
+        if address%alignment!=0||length as u64%alignment!=0{return Err(invalid("instruction window alignment"))}
+        let bytes=self.session.read_window(file_offset,length)?.bytes;
+        self.session.cancellation.check()?;
+        Ok(Window{architecture,section,file_offset,address,bytes,remaining:region.size-relative-length as u64})
+    }
+}
