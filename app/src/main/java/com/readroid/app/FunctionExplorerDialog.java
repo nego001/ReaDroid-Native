@@ -46,6 +46,12 @@ final class FunctionExplorerDialog {
     static AlertDialog show(Activity activity,InteractiveDisassemblyModel.View view,NativeFunctionBridge.Page page,int originalRow,BooleanSupplier current,Query query,Navigate navigate){
         if(!BuildConfig.NATIVE_DISASSEMBLY_ENABLED||!current.getAsBoolean())return null;
         if(page.pc!=view.start||page.architecture!=view.architecture||page.consumed!=view.consumed||page.requested!=view.consumed+view.remaining||page.stop!=view.stop.ordinal())throw new IllegalArgumentException("function window mismatch");
+        for(NativeFunctionBridge.Record record:page.records){
+            int row=instruction(page.mode,record);
+            if(row>=0&&row>=view.lines.size())throw new IllegalArgumentException("function row mismatch");
+            if((page.mode==1||page.mode==2||page.mode==3)&&(row<0||view.lines.get(row).address!=record.address))
+                throw new IllegalArgumentException("function address mismatch");
+        }
         LinearLayout root=new LinearLayout(activity);root.setOrientation(LinearLayout.VERTICAL);root.setPadding(16,8,16,8);
         TextView status=new TextView(activity);
         status.setText("Somente leitura • análise local de candidatos\n"+page.functions+" funções candidatas • "+page.blocks+" blocos • "+page.sites+" chamadas\n"+page.components+" componentes • "+page.rejected+" rejeições • "+page.seedCount+" entradas explícitas\n"+page.consumed+"/"+page.requested+" bytes • "+view.stop+"\nNão comprova limites definitivos nem execução.");
@@ -66,6 +72,8 @@ final class FunctionExplorerDialog {
         LinearLayout pages=new LinearLayout(activity);Button prev=new Button(activity),next=new Button(activity);prev.setText("Página anterior");next.setText("Próxima página");prev.setEnabled(page.start>0);next.setEnabled(page.next.isPresent());pages.addView(prev,new LinearLayout.LayoutParams(0,-2,1));pages.addView(next,new LinearLayout.LayoutParams(0,-2,1));root.addView(pages);
         Button open=new Button(activity);open.setText("Abrir instrução");open.setEnabled(false);root.addView(open);
         Button members=new Button(activity);members.setText("Ver blocos da função");members.setEnabled(false);root.addView(members);
+        Button calls=new Button(activity);calls.setText("Ver chamadas de saída");calls.setEnabled(false);root.addView(calls);
+        Button evidence=new Button(activity);evidence.setText("Ver evidências");evidence.setEnabled(false);root.addView(evidence);
         ScrollView scroll=new ScrollView(activity);scroll.addView(root);
         AlertDialog dialog=new AlertDialog.Builder(activity).setTitle("Explorador de funções (experimental)").setView(scroll).setNegativeButton("Voltar às instruções",null).setPositiveButton("Fechar",null).create();
         BooleanSupplier active=()->current.getAsBoolean()&&dialog.isShowing();
@@ -75,7 +83,8 @@ final class FunctionExplorerDialog {
             NativeFunctionBridge.Record r=page.records.get(i);int row=instruction(page.mode,r);
             boolean valid=row>=0&&row<view.lines.size();
             detail.setText(label(page.mode,r)+(valid?"\n"+view.lines.get(row).family+" • "+view.lines.get(row).bytesText:""));
-            open.setEnabled(valid);members.setEnabled(page.mode==1||page.mode==4||page.mode==9||page.mode==10);
+            open.setEnabled(valid);boolean function=page.mode==1||page.mode==4||page.mode==9||page.mode==10;
+            members.setEnabled(function);calls.setEnabled(function);evidence.setEnabled(function);
         };
         list.setOnItemClickListener((p,v,i,k)->select.accept(i));
         search.setOnClickListener(v->{if(!active.getAsBoolean())return;int m=modes.getSelectedItemPosition()+1;try{query.open(dialog,m,owner(page,m,id.getText().toString()),0);}catch(IllegalArgumentException e){id.setError("ID inválido");}});
@@ -83,6 +92,8 @@ final class FunctionExplorerDialog {
         next.setOnClickListener(v->{if(active.getAsBoolean()&&page.next.isPresent())query.open(dialog,page.mode,page.owner,page.next.getAsInt());});
         open.setOnClickListener(v->{if(active.getAsBoolean()&&selected[0]>=0){int row=instruction(page.mode,page.records.get(selected[0]));if(row>=0&&row<view.lines.size())navigate.open(dialog,row);}});
         members.setOnClickListener(v->{if(active.getAsBoolean()&&selected[0]>=0&&(page.mode==1||page.mode==4||page.mode==9||page.mode==10))query.open(dialog,2,page.records.get(selected[0]).field(0),0);});
+        calls.setOnClickListener(v->{if(active.getAsBoolean()&&selected[0]>=0&&calls.isEnabled())query.open(dialog,8,page.records.get(selected[0]).field(0),0);});
+        evidence.setOnClickListener(v->{if(active.getAsBoolean()&&selected[0]>=0&&evidence.isEnabled())query.open(dialog,5,page.records.get(selected[0]).field(0),0);});
         dialog.show();dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setOnClickListener(v->{if(active.getAsBoolean())navigate.open(dialog,originalRow);});
         if(!page.records.isEmpty())select.accept(0);return dialog;
     }
