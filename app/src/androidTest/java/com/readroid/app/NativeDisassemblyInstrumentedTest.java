@@ -298,6 +298,28 @@ public final class NativeDisassemblyInstrumentedTest {
             assertEquals(before,ApkIntegrity.sha256(apk));
         }finally{apk.delete();}
     }
+    @Test public void executableSnapshotRejectsDuplicateZipNames() throws Exception {
+        java.io.File apk=java.io.File.createTempFile("pe_duplicate_",".apk",InstrumentationRegistry.getInstrumentation().getTargetContext().getCacheDir());
+        try{
+            try(java.util.zip.ZipOutputStream z=new java.util.zip.ZipOutputStream(new java.io.FileOutputStream(apk))){
+                for(String name:new String[]{"assets/a.dll","assets/b.dll"}){
+                    z.putNextEntry(new java.util.zip.ZipEntry(name));z.write(peFixture());z.closeEntry();
+                }
+            }
+            byte[] raw=java.nio.file.Files.readAllBytes(apk.toPath());
+            byte[] name="assets/b.dll".getBytes(java.nio.charset.StandardCharsets.US_ASCII);
+            int changed=0;
+            // Rewrite only the synthetic fixture's local and central filenames.
+            for(int i=0;i<=raw.length-name.length;i++){
+                boolean equal=true;for(int j=0;j<name.length;j++)if(raw[i+j]!=name[j]){equal=false;break;}
+                if(equal){raw[i+7]='a';changed++;i+=name.length-1;}
+            }
+            assertEquals(2,changed);java.nio.file.Files.write(apk.toPath(),raw);
+            String before=ApkIntegrity.sha256(apk);
+            try{ApkPeSnapshot.read(apk,"assets/a.dll");fail("duplicate entry accepted");}catch(java.io.IOException expected){}
+            assertEquals(before,ApkIntegrity.sha256(apk));
+        }finally{apk.delete();}
+    }
     @Test public void realBackendWithExplicitVariantExpectation(){
         String arg=InstrumentationRegistry.getArguments().getString("nativeDisassemblyExpected");
         assertNotNull(arg);boolean enabled=Boolean.parseBoolean(arg);
