@@ -10,7 +10,7 @@ work="$(cd "$work" && pwd)"
 [[ "$(grep '^Pkg.Revision' "$ndk/source.properties" | tr -d '[:space:]')" == "Pkg.Revision=27.2.12479018" ]]
 bin="$ndk/toolchains/llvm/prebuilt/linux-x86_64/bin"
 mkdir -p "$work/classes" "$work/headers"
-javac -encoding UTF-8 -h "$work/headers" -d "$work/classes" "$bridge/java/com/readroid/app/NativeInstructionBridge.java" "$bridge/java/com/readroid/app/NativeOperandBridge.java"
+javac -encoding UTF-8 -h "$work/headers" -d "$work/classes" "$bridge"/java/com/readroid/app/*.java
 export CARGO_TARGET_DIR="$work/target"
 cd "$bridge"
 cargo +1.85.1 fetch --locked
@@ -22,7 +22,7 @@ for spec in "arm64-v8a aarch64-linux-android aarch64-linux-android26-clang 183" 
     env "CARGO_TARGET_$(printf '%s' "$key")_LINKER=$compiler" \
         cargo +1.85.1 build --release --locked --offline --target "$target"
     "$compiler" -std=c11 -Wall -Wextra -Werror -O2 -fPIC -fstack-protector-strong -shared \
-        -I"$work/headers" "$bridge/src/jni_instruction.c" "$bridge/src/jni_operands.c" \
+        -I"$work/headers" "$bridge/src/jni_instruction.c" "$bridge/src/jni_operands.c" "$bridge/src/jni_elf_explorer.c" \
         "$work/target/$target/release/libnegrodroid_jni_bridge.a" \
         -Wl,--no-undefined -Wl,--gc-sections -Wl,--exclude-libs,ALL \
         -Wl,-z,relro,-z,now,-z,noexecstack,-z,max-page-size=16384 \
