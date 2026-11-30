@@ -140,7 +140,7 @@ public final class NativeDisassemblyInstrumentedTest {
             }catch(Exception e){throw new AssertionError(e);}});
             if(found.get()==null)android.os.SystemClock.sleep(50);
         }
-        assertNotNull("ELF dialog did not open",found.get());
+        assertNotNull("Executable dialog did not open",found.get());
         return found.get();
     }
     @Test public void elfVisualFlowRejectsInvalidWindowAndClosesOnRebind() throws Exception{
@@ -192,7 +192,7 @@ public final class NativeDisassemblyInstrumentedTest {
             System.out.println("NDEL_ANDROID_UI_FLOW_PASS");
         }finally{apk.delete();}
     }
-    @Test public void peSnapshotCatalogAndWindowOnAndroid() throws Exception {
+    private static byte[] peFixture(){
         byte[] raw=new byte[1024];
         java.nio.ByteBuffer b=java.nio.ByteBuffer.wrap(raw).order(java.nio.ByteOrder.LITTLE_ENDIAN);
         raw[0]='M';raw[1]='Z';b.putInt(60,128);b.putInt(128,0x4550);
@@ -203,6 +203,10 @@ public final class NativeDisassemblyInstrumentedTest {
         b.putInt(s+8,600);b.putInt(s+12,0x1000);b.putInt(s+16,512);b.putInt(s+20,512);b.putInt(s+36,0x60000020);
         s+=40;b.putInt(s+8,100);b.putInt(s+12,0x2000);b.putInt(s+36,0x60000020);
         java.util.Arrays.fill(raw,512,1024,(byte)0x90);
+        return raw;
+    }
+    @Test public void peSnapshotCatalogAndWindowOnAndroid() throws Exception {
+        byte[] raw=peFixture();
         java.io.File apk=java.io.File.createTempFile("pe_android_",".apk",InstrumentationRegistry.getInstrumentation().getTargetContext().getCacheDir());
         try{
             try(java.util.zip.ZipOutputStream z=new java.util.zip.ZipOutputStream(new java.io.FileOutputStream(apk))){
@@ -221,6 +225,76 @@ public final class NativeDisassemblyInstrumentedTest {
                 assertEquals(8,w.view.lines.size());assertEquals(12L,w.next.getAsLong());
                 assertEquals("Nop",w.view.lines.get(0).family);
             }
+            assertEquals(before,ApkIntegrity.sha256(apk));
+        }finally{apk.delete();}
+    }
+    @Test public void peVisualFlowRejectsInvalidWindowAndClosesOnRebind() throws Exception{
+        if(!BuildConfig.NATIVE_DISASSEMBLY_ENABLED)return;
+        java.io.File apk=java.io.File.createTempFile("pe_ui_",".apk",InstrumentationRegistry.getInstrumentation().getTargetContext().getCacheDir());
+        try{
+            try(java.util.zip.ZipOutputStream z=new java.util.zip.ZipOutputStream(new java.io.FileOutputStream(apk))){
+                z.putNextEntry(new java.util.zip.ZipEntry("assets/fixture.dll"));z.write(peFixture());z.closeEntry();
+            }
+            String before=ApkIntegrity.sha256(apk);
+            java.lang.reflect.Field field=ExplorerView.class.getDeclaredField("disassemblyDialog");field.setAccessible(true);
+            java.lang.reflect.Method preview=ExplorerView.class.getDeclaredMethod("previewPeCatalog",ExplorerView.EditSession.class,String.class);preview.setAccessible(true);
+            java.util.concurrent.atomic.AtomicReference<ExplorerView> explorer=new java.util.concurrent.atomic.AtomicReference<>();
+            try(androidx.test.core.app.ActivityScenario<MainActivity> scenario=androidx.test.core.app.ActivityScenario.launch(MainActivity.class)){
+                scenario.onActivity(a->{try{
+                    ExplorerView e=new ExplorerView(a,new android.widget.LinearLayout(a));e.setFiles(new org.json.JSONArray(),apk);explorer.set(e);
+                    preview.invoke(e,e.captureEditSession(),"assets/fixture.dll");
+                }catch(Exception e){throw new AssertionError(e);}});
+                android.app.AlertDialog catalog=awaitDialog(scenario,explorer,field,null);
+                scenario.onActivity(a->{
+                    android.view.View root=catalog.getWindow().getDecorView();
+                    android.widget.EditText offset=find(root,android.widget.EditText.class,v->String.valueOf(v.getHint()).startsWith("Offset relativo"));
+                    android.widget.EditText length=find(root,android.widget.EditText.class,v->String.valueOf(v.getHint()).startsWith("Bytes"));
+                    assertNotNull(offset);assertNotNull(length);
+                    offset.setText("511");length.setText("2");
+                    catalog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).performClick();
+                    assertTrue(catalog.isShowing());assertNotNull(length.getError());
+                    offset.setText("4");length.setText("8");
+                    catalog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).performClick();
+                });
+                android.app.AlertDialog decoded=awaitDialog(scenario,explorer,field,catalog);
+                scenario.onActivity(a->{
+                    android.view.View root=decoded.getWindow().getDecorView();
+                    assertNotNull(find(root,android.widget.TextView.class,v->String.valueOf(v.getText()).contains("VA preferencial: 0x140001004")));
+                    assertNotNull(find(root,android.widget.TextView.class,v->String.valueOf(v.getText()).contains("RVA: 0x1004")));
+                    assertNotNull(find(root,android.widget.TextView.class,v->String.valueOf(v.getText()).contains("Offset no arquivo: 0x204")));
+                    android.widget.ListView list=find(root,android.widget.ListView.class,v->v.getAdapter()!=null&&v.getAdapter().getCount()==8);
+                    assertNotNull(list);
+                    android.widget.Spinner mode=find(root,android.widget.Spinner.class,v->v.getCount()==6);
+                    android.widget.EditText query=find(root,android.widget.EditText.class,v->"Pesquisar na página".contentEquals(v.getHint()));
+                    android.widget.Button search=find(root,android.widget.Button.class,v->"Buscar".contentEquals(v.getText()));
+                    assertNotNull(mode);assertNotNull(query);assertNotNull(search);
+                    mode.setSelection(0);query.setText("140001005");search.performClick();
+                    assertEquals(1,list.getAdapter().getCount());
+                    explorer.get().setFiles(new org.json.JSONArray(),null);
+                    assertFalse(decoded.isShowing());
+                    try{assertNull(field.get(explorer.get()));}catch(Exception e){throw new AssertionError(e);}
+                });
+            }
+            assertEquals(before,ApkIntegrity.sha256(apk));
+            System.out.println("NDPL_ANDROID_UI_FLOW_PASS");
+        }finally{apk.delete();}
+    }
+    @Test public void peSnapshotRejectsWrongFormatAndOversize() throws Exception {
+        java.io.File apk=java.io.File.createTempFile("pe_bounds_",".apk",InstrumentationRegistry.getInstrumentation().getTargetContext().getCacheDir());
+        try{
+            try(java.util.zip.ZipOutputStream z=new java.util.zip.ZipOutputStream(new java.io.FileOutputStream(apk))){
+                z.putNextEntry(new java.util.zip.ZipEntry("assets/wrong.dll"));z.write(elfFixture());z.closeEntry();
+                z.putNextEntry(new java.util.zip.ZipEntry("assets/huge.dll"));
+                byte[] block=new byte[65536];for(int i=0;i<128;i++)z.write(block);z.write(0);z.closeEntry();
+                z.putNextEntry(new java.util.zip.ZipEntry("assets/valid.dll"));z.write(peFixture());z.closeEntry();
+            }
+            String before=ApkIntegrity.sha256(apk);
+            for(String path:new String[]{"assets/wrong.dll","assets/huge.dll","../valid.dll","assets/missing.dll"}){
+                try{ApkPeSnapshot.read(apk,path);fail("invalid PE snapshot accepted: "+path);}catch(java.io.IOException expected){}
+            }
+            assertArrayEquals(peFixture(),ApkPeSnapshot.read(apk,"assets/valid.dll"));
+            assertEquals("a??",PeExplorerDialog.sectionName(new byte[]{'a',10,(byte)255,0,'b'}));
+            assertEquals("(sem nome)",PeExplorerDialog.sectionName(new byte[8]));
             assertEquals(before,ApkIntegrity.sha256(apk));
         }finally{apk.delete();}
     }
