@@ -75,3 +75,67 @@ fn open(b:&[u8])->u::Inspector<Cursor<&[u8]>>{u::Inspector::open(session(b,8192,
     let b=elf_image();let c=Cancellation::default();c.cancel();
     match u::Inspector::open(session(&b,8192,c)){Err(e)=>assert_eq!(e.kind(),io::ErrorKind::Interrupted),Ok(_)=>panic!("cancelled open succeeded")}
 }
+
+fn wire_u32(b:&[u8],p:usize)->u32{u32::from_le_bytes(b[p..p+4].try_into().unwrap())}
+fn wire_u64(b:&[u8],p:usize)->u64{u64::from_le_bytes(b[p..p+8].try_into().unwrap())}
+#[test]fn universal_catalog_retains_typed_coordinates(){
+    use negrodroid_core::unified_executable_wire as w;
+    for (b,format,section,rva,va,size,name,reason) in [
+        (elf_image(),1,1,0,0x1000,32,[0;8],1),
+        (pe_image(),2,0,0x1000,0x140001000,512,*b".text\0\0\0",2)
+    ]{
+        let c=w::catalog(&b).unwrap();
+        assert_eq!(&c[..8],&[b'N',b'D',b'U',b'C',1,format,2,0]);
+        assert_eq!([8,12,16].map(|p|wire_u32(&c,p)),[1024,1,1]);
+        assert_eq!(wire_u32(&c,20),section);assert_eq!(&c[24..32],&name);
+        assert_eq!(wire_u32(&c,32),rva);assert_eq!([36,44,52].map(|p|wire_u64(&c,p)),[512,va,size]);
+        assert_eq!(wire_u32(&c,60),section+1);assert_eq!(&c[64..],&[reason,0,0,0]);assert_eq!(c.len(),68);
+    }
+}
+#[test]fn universal_window_exact_payload_and_legacy_parity(){
+    use negrodroid_core::{unified_executable_wire as w,elf_explorer_wire as ew,pe_explorer_wire as pw};
+    for (b,format,section,rva,va,remaining) in [(elf_image(),1,1,0,0x1004,20),(pe_image(),2,0,0x1004,0x140001004,500)]{
+        let c=w::window(&b,format,section,4,8,0).unwrap();
+        assert_eq!(&c[..12],&[b'N',b'D',b'U',b'W',1,format,2,0,1,0,0,0]);
+        assert_eq!([12,16].map(|p|wire_u32(&c,p)),[section,rva]);
+        assert_eq!([20,28,36,44,52].map(|p|wire_u64(&c,p)),[4,516,va,remaining,12]);
+        assert_eq!([60,64,68,72].map(|p|wire_u32(&c,p)),[8,8,8,8]);
+        let m=wire_u32(&c,76) as usize;let o=wire_u32(&c,80) as usize;
+        assert_eq!(c.len(),84+8+m+o);assert_eq!(&c[84..92],&b[516..524]);
+        let legacy=if format==1{ew::window(&b,section,4,8,0).unwrap()}else{pw::window(&b,section,4,8,0).unwrap()};
+        let header=if format==1{76}else{80};
+        assert_eq!(&c[84..],&legacy[header..]);
+    }
+}
+#[test]fn universal_partial_and_terminal_windows(){
+    use negrodroid_core::unified_executable_wire as w;
+    for (mut b,format,section,size) in [(elf_image(),1,1,32),(pe_image(),2,0,512)]{
+        b[513]=0x0f;let c=w::window(&b,format,section,0,2,0).unwrap();
+        assert_eq!(&c[6..12],&[2,2,0,0,0,0]);
+        assert_eq!(wire_u64(&c,44),size-1);assert_eq!(wire_u64(&c,52),0);
+        assert_eq!([60,64,68,72].map(|p|wire_u32(&c,p)),[2,1,1,2]);
+        let c=w::window(&b,format,section,size-4,4,0).unwrap();
+        assert_eq!(c[8],0);assert_eq!(wire_u64(&c,44),0);
+    }
+}
+#[test]fn universal_rejects_wrong_format_bounds_and_state(){
+    use negrodroid_core::unified_executable_wire as w;
+    let b=elf_image();
+    assert!(w::window(&b,2,1,0,1,0).is_err());
+    assert!(w::window(&b,0,1,0,1,0).is_err());
+    assert!(w::window(&b,1,2,0,1,0).is_err());
+    assert!(w::window(&b,1,1,31,2,0).is_err());
+    assert!(w::window(&b,1,1,0,4097,0).is_err());
+    assert!(w::window(&b,1,1,0,1,3).is_err());
+    assert!(w::catalog(&[]).is_err());assert!(w::catalog(&vec![0;w::MAX_SNAPSHOT+1]).is_err());
+    assert!(w::catalog(b"MZ\0\0").is_err());
+}
+#[test]fn universal_arm_state_and_snapshot_determinism(){
+    use negrodroid_core::unified_executable_wire as w;
+    let mut b=pe_image();put(&mut b,132,2,0xaa64);
+    b[512..516].copy_from_slice(&[0x1f,0x20,3,0xd5]);let before=b.clone();
+    assert_eq!(w::catalog(&b).unwrap()[6],5);
+    let c=w::window(&b,2,0,0,4,0).unwrap();assert_eq!(c[6],5);
+    assert_eq!(c,w::window(&b,2,0,0,4,0).unwrap());
+    assert!(w::window(&b,2,0,0,4,1).is_err());assert_eq!(b,before);
+}
