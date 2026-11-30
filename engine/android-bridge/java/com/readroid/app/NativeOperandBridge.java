@@ -124,11 +124,14 @@ final class NativeOperandBridge {
         byte[] snapshot=input.clone();
         Page p=decode(snapshot,arch,pc);
         NativeInstructionBridge.Page m=NativeInstructionBridge.decode(snapshot,arch,pc);
+        verify(p,m);
+        return p;
+    }
+    static void verify(Page p,NativeInstructionBridge.Page m){
         require(p.architecture==m.architecture&&p.stop==m.stop&&p.consumed==m.consumed&&p.rows.size()==m.rows.size());
         for(int i=0;i<p.rows.size();i++){
             Row r=p.rows.get(i);NativeInstructionBridge.Row n=m.rows.get(i);
             require(r.address==n.address&&r.length==n.bytes().length&&(r.state==1)==(n.family==0));
         }
-        return p;
     }
 }
