@@ -555,6 +555,77 @@ public final class NativeDisassemblyInstrumentedTest {
             System.out.println("NDUC_ANDROID_CROSS_WINDOW_SEARCH_UI_PASS");
         }finally{apk.delete();}
     }
+    private static byte[] elfSymbolFixture(){
+        byte[] raw=elfFixture();java.nio.ByteBuffer b=java.nio.ByteBuffer.wrap(raw).order(java.nio.ByteOrder.LITTLE_ENDIAN);
+        b.putShort(60,(short)4);
+        int s=304;b.putInt(s+4,3);b.putLong(s+24,768);b.putLong(s+32,16);b.putLong(s+48,1);
+        s=368;b.putInt(s+4,2);b.putLong(s+24,800);b.putLong(s+32,72);b.putInt(s+40,2);b.putInt(s+44,1);b.putLong(s+48,8);b.putLong(s+56,24);
+        byte[] names={0,'a','l','p','h','a',0,'b','e','t','a',0,0,0,0,0};
+        System.arraycopy(names,0,raw,768,names.length);
+        s=824;b.putInt(s,1);b.put(s+4,(byte)0x12);b.putShort(s+6,(short)1);b.putLong(s+8,0x1004);b.putLong(s+16,4);
+        s=848;b.putInt(s,7);b.put(s+4,(byte)0x12);b.putShort(s+6,(short)1);b.putLong(s+8,0x101f);b.putLong(s+16,2);
+        return raw;
+    }
+    private static byte[] peSymbolFixture(){
+        byte[] raw=java.util.Arrays.copyOf(peFixture(),1200);java.nio.ByteBuffer b=java.nio.ByteBuffer.wrap(raw).order(java.nio.ByteOrder.LITTLE_ENDIAN);
+        b.putInt(140,1024);b.putInt(144,3);
+        System.arraycopy(new byte[]{'a','l','p','h','a'},0,raw,1024,5);
+        b.putInt(1032,17);b.putShort(1036,(short)1);b.putShort(1038,(short)0x20);raw[1040]=2;raw[1041]=1;
+        java.util.Arrays.fill(raw,1042,1060,(byte)0xff);
+        System.arraycopy(new byte[]{'b','e','t','a'},0,raw,1060,4);
+        b.putInt(1068,512);b.putShort(1072,(short)1);b.putShort(1074,(short)0x20);raw[1076]=2;b.putInt(1078,4);return raw;
+    }
+    @Test public void declaredSymbolExplorerBothFormats() throws Exception{
+        java.io.File apk=java.io.File.createTempFile("symbol_ui_",".apk",InstrumentationRegistry.getInstrumentation().getTargetContext().getCacheDir());
+        try{
+            try(java.util.zip.ZipOutputStream z=new java.util.zip.ZipOutputStream(new java.io.FileOutputStream(apk))){
+                z.putNextEntry(new java.util.zip.ZipEntry("assets/elf.bin"));z.write(elfSymbolFixture());z.closeEntry();
+                z.putNextEntry(new java.util.zip.ZipEntry("assets/pe.bin"));z.write(peSymbolFixture());z.closeEntry();
+            }
+            String before=ApkIntegrity.sha256(apk);
+            if(!BuildConfig.NATIVE_DISASSEMBLY_ENABLED){
+                try{NativeSymbolBackend.openEntry(apk,"assets/elf.bin");fail("symbol backend enabled");}catch(IllegalStateException expected){}
+                return;
+            }
+            for(int f=1;f<=2;f++){
+                boolean elf=f==1;NativeSymbolBridge.Session s=NativeSymbolBackend.openEntry(apk,elf?"assets/elf.bin":"assets/pe.bin");
+                int table=elf?3:0;NativeSymbolBridge.Page p=s.page(table,0,64);
+                assertEquals(elf?3:2,p.entries.size());
+                NativeSymbolBridge.Entry e=p.entries.get(elf?1:0);assertTrue(e.candidate());assertEquals("alpha",SymbolExplorerDialog.name(e));
+                assertEquals(elf?0x1004L:0x140001011L,e.address);
+                assertFalse(p.entries.get(p.entries.size()-1).candidate());
+                assertEquals(e.address,s.openCandidate(table,0,64,elf?1:0).current().view.start);
+                try{s.openCandidate(table,0,64,p.entries.size()-1);fail("rejected candidate opened");}catch(IllegalArgumentException expected){}
+            }
+            java.lang.reflect.Field field=ExplorerView.class.getDeclaredField("disassemblyDialog");field.setAccessible(true);
+            java.lang.reflect.Method preview=ExplorerView.class.getDeclaredMethod("previewSymbolCatalog",ExplorerView.EditSession.class,String.class);preview.setAccessible(true);
+            java.util.concurrent.atomic.AtomicReference<ExplorerView> explorer=new java.util.concurrent.atomic.AtomicReference<>();
+            try(androidx.test.core.app.ActivityScenario<MainActivity> scenario=androidx.test.core.app.ActivityScenario.launch(MainActivity.class)){
+                scenario.onActivity(a->{try{
+                    ExplorerView e=new ExplorerView(a,new android.widget.LinearLayout(a));e.setFiles(new org.json.JSONArray(),apk);explorer.set(e);
+                    preview.invoke(e,e.captureEditSession(),"assets/elf.bin");
+                }catch(Exception e){throw new AssertionError(e);}});
+                android.app.AlertDialog catalog=awaitDialog(scenario,explorer,field,null);
+                scenario.onActivity(a->catalog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).performClick());
+                android.app.AlertDialog page=awaitDialog(scenario,explorer,field,catalog);
+                scenario.onActivity(a->{
+                    android.view.View root=page.getWindow().getDecorView();
+                    android.widget.ListView list=find(root,android.widget.ListView.class,v->v.getAdapter()!=null&&v.getAdapter().getCount()==3);
+                    assertNotNull(list);android.widget.Button open=page.getButton(android.app.AlertDialog.BUTTON_POSITIVE);
+                    assertFalse(open.isEnabled());
+                    list.performItemClick(list.getAdapter().getView(2,null,list),2,2);assertFalse(open.isEnabled());
+                    list.performItemClick(list.getAdapter().getView(1,null,list),1,1);assertTrue(open.isEnabled());open.performClick();
+                });
+                android.app.AlertDialog decoded=awaitDialog(scenario,explorer,field,page);
+                scenario.onActivity(a->{
+                    assertNotNull(find(decoded.getWindow().getDecorView(),android.widget.TextView.class,v->String.valueOf(v.getText()).contains("VA: 0x1004")));
+                    explorer.get().setFiles(new org.json.JSONArray(),null);assertFalse(decoded.isShowing());
+                });
+            }
+            assertEquals(before,ApkIntegrity.sha256(apk));
+            System.out.println("NDSC_ANDROID_SYMBOL_UI_PASS both_formats rejected_candidate rebind");
+        }finally{apk.delete();}
+    }
     @Test public void realBackendWithExplicitVariantExpectation(){
         String arg=InstrumentationRegistry.getArguments().getString("nativeDisassemblyExpected");
         assertNotNull(arg);boolean enabled=Boolean.parseBoolean(arg);
