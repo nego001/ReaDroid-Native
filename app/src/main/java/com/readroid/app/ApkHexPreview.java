@@ -29,7 +29,14 @@ final class ApkHexPreview {
 
     private ApkHexPreview() {}
 
-    static Result read(File apk, String path) throws IOException {
+    static final class Prefix {
+        final long size;
+        private final byte[] bytes;
+        private Prefix(long size,byte[] bytes){this.size=size;this.bytes=bytes;}
+        byte[] bytes(){return bytes.clone();}
+    }
+
+    static Prefix readPrefix(File apk, String path) throws IOException {
         if (apk == null || path == null || path.isEmpty() || path.startsWith("/")
                 || path.contains("\\") || path.contains("../") || path.equals("..")
                 || path.endsWith("/.."))
@@ -59,14 +66,20 @@ final class ApkHexPreview {
             }
             if (Thread.currentThread().isInterrupted())
                 throw new java.io.InterruptedIOException("Prévia interrompida");
+            return new Prefix(size,bytes);
+        }
+    }
+
+    static Result read(File apk,String path) throws IOException {
+            Prefix prefix=readPrefix(apk,path);
+            byte[] bytes=prefix.bytes();
             NativeHexBackend.Selection selected;
             try (NativeHexSession session = NativeHexSession.open()) {
                 selected = session.format(bytes, format(bytes), BuildConfig.NATIVE_HEX_ENABLED);
             }
             if (Thread.currentThread().isInterrupted())
                 throw new java.io.InterruptedIOException("Prévia interrompida");
-            return new Result(size, bytes.length, selected.dump, selected.nativeUsed);
-        }
+            return new Result(prefix.size, bytes.length, selected.dump, selected.nativeUsed);
     }
 
     private static void appendHex(StringBuilder out, int value, int digits) {
