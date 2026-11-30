@@ -42,7 +42,7 @@ final class DataFlowExplorerDialog {
     static int instruction(NativeDataFlowBridge.Page p,NativeDataFlowBridge.Record r){
         if(p.mode==1)return r.owner;
         if(p.mode==10)return r.kind;
-        if(p.mode>=3&&p.mode<=5&&r.detail>=2)return r.extra;
+        if(p.mode>=3&&p.mode<=5)return r.detail>=2?r.extra:-1;
         return blockMode(p.mode)?-1:r.owner;
     }
     static String label(NativeDataFlowBridge.Page p,NativeDataFlowBridge.Record r,InteractiveDisassemblyModel.View view){
@@ -91,6 +91,7 @@ final class DataFlowExplorerDialog {
         Button access=new Button(activity);access.setText("Ver acessos da instrução");access.setEnabled(false);root.addView(access);
         Button defs=new Button(activity);defs.setText("Ver definições propagadas");defs.setEnabled(false);root.addView(defs);
         Button live=new Button(activity);live.setText("Ver vivacidade antes");live.setEnabled(false);root.addView(live);
+        Button block=new Button(activity);block.setText("Ver vivacidade na entrada do bloco");block.setEnabled(false);root.addView(block);
         ScrollView scroll=new ScrollView(activity);scroll.addView(root);
         AlertDialog dialog=new AlertDialog.Builder(activity).setTitle("Explorador de fluxo de dados (experimental)").setView(scroll).setNegativeButton("Voltar às instruções",null).setPositiveButton("Fechar",null).create();
         BooleanSupplier active=()->current.getAsBoolean()&&dialog.isShowing();
@@ -101,6 +102,7 @@ final class DataFlowExplorerDialog {
             boolean valid=row>=0&&row<view.lines.size();
             detail.setText(label(page,r,view)+(valid?"\n"+view.lines.get(row).addressText+" • "+view.lines.get(row).family+" • "+view.lines.get(row).bytesText:""));
             open.setEnabled(valid);access.setEnabled(valid);defs.setEnabled(valid);live.setEnabled(valid);
+            block.setEnabled(page.mode==10||page.mode>=3&&page.mode<=5&&r.detail==1);
         };
         list.setOnItemClickListener((p,v,i,k)->select.accept(i));
         search.setOnClickListener(v->{if(!active.getAsBoolean())return;int m=modes.getSelectedItemPosition()+1;try{query.open(dialog,m,owner(page,m,id.getText().toString()),0);}catch(IllegalArgumentException e){id.setError("ID inválido");}});
@@ -110,6 +112,10 @@ final class DataFlowExplorerDialog {
         access.setOnClickListener(v->{if(active.getAsBoolean()&&selected[0]>=0&&access.isEnabled())query.open(dialog,2,instruction(page,page.records.get(selected[0])),0);});
         defs.setOnClickListener(v->{if(active.getAsBoolean()&&selected[0]>=0&&defs.isEnabled())query.open(dialog,4,instruction(page,page.records.get(selected[0])),0);});
         live.setOnClickListener(v->{if(active.getAsBoolean()&&selected[0]>=0&&live.isEnabled())query.open(dialog,6,instruction(page,page.records.get(selected[0])),0);});
+        block.setOnClickListener(v->{if(active.getAsBoolean()&&selected[0]>=0&&block.isEnabled()){
+            NativeDataFlowBridge.Record r=page.records.get(selected[0]);
+            query.open(dialog,8,page.mode==10?r.owner:r.extra,0);
+        }});
         dialog.show();dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setOnClickListener(v->{if(active.getAsBoolean())navigate.open(dialog,originalRow);});
         if(!page.records.isEmpty())select.accept(0);return dialog;
     }
