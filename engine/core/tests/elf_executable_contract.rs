@@ -138,3 +138,56 @@ fn open(b:&[u8])->e::Inspector<Cursor<&[u8]>>{e::Inspector::open(session(b,30000
     assert!(x.decode_window(1,2,4,Some(r::ArmState::Arm)).is_err());
     assert_eq!(x.remaining_budget(),budget);
 }
+
+fn wire_u32(b:&[u8],p:usize)->u32{u32::from_le_bytes(b[p..p+4].try_into().unwrap())}
+fn wire_u64(b:&[u8],p:usize)->u64{u64::from_le_bytes(b[p..p+8].try_into().unwrap())}
+#[test]fn catalog_wire_is_explicit_and_bounded(){
+    use negrodroid_core::elf_explorer_wire as w;
+    let b=image(8,62);let c=w::catalog(&b).unwrap();
+    assert_eq!(&c[..8],b"NDEL\x01\x02\x00\x00");
+    assert_eq!((wire_u32(&c,8),wire_u32(&c,12),wire_u32(&c,16)),(1024,1,1));
+    assert_eq!((wire_u32(&c,20),wire_u64(&c,24),wire_u64(&c,32),wire_u64(&c,40)),(1,512,0x1000,32));
+    assert_eq!(wire_u32(&c,48),3);assert_eq!(&c[52..],&[1,0,0,0]);
+    assert_eq!(c.len(),56);
+}
+#[test]fn window_wire_retains_raw_snapshot_and_both_protocols(){
+    use negrodroid_core::elf_explorer_wire as w;
+    let b=image(8,62);let c=w::window(&b,1,4,8,0).unwrap();
+    assert_eq!(&c[..8],b"NDEW\x01\x02\x00\x01");
+    assert_eq!(wire_u32(&c,8),1);
+    assert_eq!([12,20,28,36,44].map(|p|wire_u64(&c,p)),[4,516,0x1004,20,12]);
+    assert_eq!([52,56,60,64].map(|p|wire_u32(&c,p)),[8,8,8,8]);
+    let m=wire_u32(&c,68) as usize;let o=wire_u32(&c,72) as usize;
+    assert_eq!(c.len(),76+8+m+o);assert_eq!(&c[76..84],&b[516..524]);
+    assert_eq!(&c[84..84+m],negrodroid_core::instruction_metadata::encode(r::Architecture::X64,0x1004,&b[516..524]).unwrap());
+    assert_eq!(&c[84+m..],negrodroid_core::instruction_operand_wire::encode(r::Architecture::X64,0x1004,&b[516..524]).unwrap());
+}
+#[test]fn partial_wire_never_claims_continuation(){
+    use negrodroid_core::elf_explorer_wire as w;
+    let mut b=image(8,62);b[512..514].copy_from_slice(&[0x90,0x0f]);
+    let c=w::window(&b,1,0,2,0).unwrap();
+    assert_eq!(&c[..8],b"NDEW\x01\x02\x02\x00");
+    assert_eq!(wire_u64(&c,36),31);assert_eq!(wire_u64(&c,44),0);
+    assert_eq!([52,56,60,64].map(|p|wire_u32(&c,p)),[2,1,1,2]);
+}
+#[test]fn wire_rejects_invalid_source_and_requests(){
+    use negrodroid_core::elf_explorer_wire as w;
+    let b=image(8,62);
+    assert!(w::catalog(&[]).is_err());
+    assert!(w::catalog(&vec![0;w::MAX_SNAPSHOT+1]).is_err());
+    assert!(w::window(&b,2,0,1,0).is_err());
+    assert!(w::window(&b,1,31,2,0).is_err());
+    assert!(w::window(&b,1,0,4097,0).is_err());
+    assert!(w::window(&b,1,0,1,3).is_err());
+    let arm=image(4,40);
+    assert_eq!(w::catalog(&arm).unwrap()[5],6);
+    assert!(w::window(&arm,1,0,4,0).is_err());
+}
+#[test]fn final_window_and_snapshot_are_deterministic(){
+    use negrodroid_core::elf_explorer_wire as w;
+    let b=image(8,62);let before=b.clone();
+    let a=w::window(&b,1,24,8,0).unwrap();
+    assert_eq!(a[7],0);assert_eq!(wire_u64(&a,36),0);
+    assert_eq!(a,w::window(&b,1,24,8,0).unwrap());
+    assert_eq!(b,before);
+}
