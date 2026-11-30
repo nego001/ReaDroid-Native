@@ -43,14 +43,16 @@ fn x86(i:&x::Instruction,wide:bool,e:&mut Effects)->Coverage{
         ExtendMove{destination_width,source_width,destination,source,..}=>{e.xo(source,source_width,addr,true,false);e.write(xr(destination,destination_width));},
         Multiply{width,destination,source}=>{e.xo(source,width,addr,true,false);e.rw(xr(destination,width));},
         MultiplyImmediate{width,destination,source,..}=>{e.xo(source,width,addr,true,false);e.write(xr(destination,width));},
-        IncDec{register,..}=>e.rw(xr(register,32)),
+        IncDec{register,..}=>{if i.bytes.contains(&0x66){return Coverage::NotProjected}e.rw(xr(register,32))},
         PushPop{pop,register,width}=>{e.rw(sp);let r=xr(register,width);if pop{e.write(r)}else{e.read(r)}},
         Return=>e.rw(sp),
         Branch{call,..}=>{if call{e.rw(sp)}},
         Unary{kind,width,operand}=>match kind{
             x::UnaryKind::Inc|x::UnaryKind::Dec|x::UnaryKind::Not|x::UnaryKind::Neg=>e.xo(operand,width,addr,true,true),
-            x::UnaryKind::Call|x::UnaryKind::Push=>{e.xo(operand,width,addr,true,false);e.rw(sp);},
-            x::UnaryKind::Jump=>e.xo(operand,width,addr,true,false),
+            x::UnaryKind::Push=>{e.xo(operand,width,addr,true,false);e.rw(sp);},
+            // The current CFG does not model these indirect transfers. Fail closed
+            // before exposing them to local or future inter-block data flow.
+            x::UnaryKind::Call|x::UnaryKind::Jump=>return Coverage::NotProjected,
             _=>return Coverage::NotProjected,
         },
         _=>return Coverage::NotProjected,
