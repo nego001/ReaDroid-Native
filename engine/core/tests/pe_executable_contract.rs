@@ -156,3 +156,64 @@ fn open(b:&[u8])->p::Inspector<Cursor<&[u8]>>{p::Inspector::open(session(b,8192,
     assert!(x.decode_window(0,2,4,Some(r::ArmState::Arm)).is_err());
     assert_eq!(x.remaining_budget(),before);
 }
+
+fn wire_u32(b:&[u8],p:usize)->u32{u32::from_le_bytes(b[p..p+4].try_into().unwrap())}
+fn wire_u64(b:&[u8],p:usize)->u64{u64::from_le_bytes(b[p..p+8].try_into().unwrap())}
+#[test]fn pe_catalog_wire_coordinates_and_raw_name(){
+    use negrodroid_core::pe_explorer_wire as w;
+    for (plus,arch,base) in [(false,1,0x400000),(true,2,0x140000000)]{
+        let (mut b,t)=fixture(plus);w32(&mut b,t+76,0x60000020);
+        let c=w::catalog(&b).unwrap();
+        assert_eq!(&c[..8],&[b'N',b'D',b'P',b'L',1,arch,0,0]);
+        assert_eq!([8,12,16].map(|p|wire_u32(&c,p)),[1024,1,1]);
+        assert_eq!(wire_u32(&c,20),0);assert_eq!(&c[24..32],b".text\0\0\0");
+        assert_eq!(wire_u32(&c,32),0x1000);
+        assert_eq!([36,44,52].map(|p|wire_u64(&c,p)),[512,base+0x1000,512]);
+        assert_eq!(wire_u32(&c,60),1);assert_eq!(&c[64..],&[2,0,0,0]);
+        assert_eq!(c.len(),68);
+    }
+}
+#[test]fn pe_window_wire_exact_payload_and_coordinates(){
+    use negrodroid_core::pe_explorer_wire as w;
+    let (mut b,_)=fixture(true);b[512..].fill(0x90);
+    let c=w::window(&b,0,4,8,0).unwrap();
+    assert_eq!(&c[..8],b"NDPW\x01\x02\x00\x01");
+    assert_eq!([8,12].map(|p|wire_u32(&c,p)),[0,0x1004]);
+    assert_eq!([16,24,32,40,48].map(|p|wire_u64(&c,p)),[4,516,0x140001004,500,12]);
+    assert_eq!([56,60,64,68].map(|p|wire_u32(&c,p)),[8,8,8,8]);
+    let m=wire_u32(&c,72) as usize;let o=wire_u32(&c,76) as usize;
+    assert_eq!(c.len(),80+8+m+o);assert_eq!(&c[80..88],&b[516..524]);
+    assert_eq!(&c[88..88+m],negrodroid_core::instruction_metadata::encode(r::Architecture::X64,0x140001004,&b[516..524]).unwrap());
+    assert_eq!(&c[88+m..],negrodroid_core::instruction_operand_wire::encode(r::Architecture::X64,0x140001004,&b[516..524]).unwrap());
+}
+#[test]fn pe_wire_partial_and_terminal_windows(){
+    use negrodroid_core::pe_explorer_wire as w;
+    let (mut b,_)=fixture(true);b[512..].fill(0x90);b[513]=0x0f;
+    let c=w::window(&b,0,0,2,0).unwrap();
+    assert_eq!(&c[..8],b"NDPW\x01\x02\x02\x00");
+    assert_eq!(wire_u64(&c,40),511);assert_eq!(wire_u64(&c,48),0);
+    assert_eq!([56,60,64,68].map(|p|wire_u32(&c,p)),[2,1,1,2]);
+    let c=w::window(&b,0,508,4,0).unwrap();
+    assert_eq!(c[7],0);assert_eq!(wire_u64(&c,40),0);
+}
+#[test]fn pe_wire_rejects_wrong_format_and_invalid_requests(){
+    use negrodroid_core::pe_explorer_wire as w;
+    let (b,_)=fixture(true);
+    assert!(w::catalog(&[]).is_err());assert!(w::catalog(&vec![0;w::MAX_SNAPSHOT+1]).is_err());
+    assert!(w::catalog(b"\x7fELF").is_err());
+    for (section,off,len,state) in [(1,0,1,0),(0,511,2,0),(0,0,4097,0),(0,0,1,3),(0,0,1,1)]{
+        assert!(w::window(&b,section,off,len,state).is_err());
+    }
+}
+#[test]fn pe_wire_explicit_arm_and_determinism(){
+    use negrodroid_core::pe_explorer_wire as w;
+    let (mut b,_)=fixture(false);w16(&mut b,PE+4,0x1c0);
+    b[512..516].copy_from_slice(&[0,0xf0,0x20,0xe3]);let before=b.clone();
+    assert_eq!(w::catalog(&b).unwrap()[5],6);
+    assert!(w::window(&b,0,0,4,0).is_err());
+    let a=w::window(&b,0,0,4,1).unwrap();assert_eq!(a[5],3);
+    assert_eq!(a,w::window(&b,0,0,4,1).unwrap());assert_eq!(b,before);
+    w16(&mut b,PE+4,0x1c4);b[512..514].copy_from_slice(&[0,0xbf]);
+    assert_eq!(w::catalog(&b).unwrap()[5],4);
+    assert_eq!(w::window(&b,0,0,2,0).unwrap()[5],4);
+}
