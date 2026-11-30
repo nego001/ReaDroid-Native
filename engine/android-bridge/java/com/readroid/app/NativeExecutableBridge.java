@@ -52,7 +52,8 @@ final class NativeExecutableBridge {
             int length=window.view.consumed+window.view.remaining;
             if(length<1||length>4096||window.fileOffset<0||window.fileOffset>snapshot.length-length)
                 throw new IllegalArgumentException("invalid reference extent");
-            return NativeReferenceBridge.open(Arrays.copyOfRange(snapshot,(int)window.fileOffset,(int)window.fileOffset+length),window.view.architecture,window.view.start);
+            NativeReferenceBridge.Session refs=NativeReferenceBridge.open(Arrays.copyOfRange(snapshot,(int)window.fileOffset,(int)window.fileOffset+length),window.view.architecture,window.view.start);
+            refs.verifyView(window.view);return refs;
         }
         NativeControlFlowBridge.Graph graph(Window window){
             if(window==null||!catalog.regions.contains(window.region))throw new IllegalArgumentException("foreign window");
