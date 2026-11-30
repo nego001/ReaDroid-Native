@@ -9,10 +9,9 @@ import android.widget.*;
 import java.util.function.BooleanSupplier;
 
 /** Local, bounded graph preview. Each node is a candidate basic block.
- *  Large graphs use a complete virtualized list rather than a giant canvas.
+ *  Fixed viewport; full virtualized list remains authoritative.
  */
 final class ControlFlowGraphDialog {
-    static final int MAX_DRAWN_BLOCKS=48;
     interface Back {void back(AlertDialog owner,int row);}
     private ControlFlowGraphDialog(){}
     static String kind(int k){return new String[]{"Sequencial","Salto","Chamada","Possível retorno","Condição não tomada","Retorno","Trap","Desconhecido"}[k];}
@@ -33,6 +32,11 @@ final class ControlFlowGraphDialog {
     static final class Diagram extends View {
         private final NativeControlFlowBridge.Graph graph;
         private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Path edgePath=new Path();
+        private final GraphViewport viewport;
+        private final int[] visibleEdges=new int[GraphViewport.EDGE_DRAW_BUDGET];
+        private final String[] titles,subtitles;
+        private int lastDrawnNodes,lastDrawnEdges,lastHiddenEdges;
         private final float dp;
         private final int foreground,background;
         private float zoom=1f,panX=0,panY=0,lastX,lastY,downX,downY;
@@ -42,6 +46,7 @@ final class ControlFlowGraphDialog {
         private final android.view.ScaleGestureDetector scaler;
         Diagram(Context c,NativeControlFlowBridge.Graph g){
             super(c);graph=g;dp=c.getResources().getDisplayMetrics().density;
+            viewport=new GraphViewport(g);titles=new String[g.blocks.size()];subtitles=new String[g.blocks.size()];
             android.util.TypedValue value=new android.util.TypedValue();
             boolean found=c.getTheme().resolveAttribute(android.R.attr.textColorPrimary,value,true);
             foreground=found?value.resourceId!=0?c.getResources().getColorStateList(value.resourceId,c.getTheme()).getDefaultColor():value.data:Color.GRAY;
@@ -55,6 +60,10 @@ final class ControlFlowGraphDialog {
         @Override protected void onMeasure(int w,int h){
             setMeasuredDimension(MeasureSpec.getSize(w),MeasureSpec.getSize(h));
         }
+        int drawnNodes(){return lastDrawnNodes;}
+        int drawnEdges(){return lastDrawnEdges;}
+        int hiddenEdges(){return lastHiddenEdges;}
+        @Override protected void onSizeChanged(int w,int h,int oldw,int oldh){super.onSizeChanged(w,h,oldw,oldh);clamp();}
         private float right(){return Math.max(120*dp,getWidth()-60*dp);}
         private void clamp(){
             float contentWidth=Math.max(getWidth(),right()+36*dp),contentHeight=(16+graph.blocks.size()*76)*dp;
@@ -111,13 +120,18 @@ final class ControlFlowGraphDialog {
             float x=20*dp,right=right();
             float mid=(x+right)/2;
             paint.setStrokeWidth(1.5f*dp);
-            for(NativeControlFlowBridge.Edge e:graph.edges){
-                if(e.destination!=0)continue;
+            float top=-panY/(zoom*dp),bottom=(getHeight()-panY)/(zoom*dp);
+            int first=viewport.first(top),end=viewport.end(bottom);
+            lastDrawnNodes=Math.max(0,end-first);
+            int crossing=viewport.edges(top,bottom,visibleEdges);
+            lastDrawnEdges=Math.min(crossing,visibleEdges.length);lastHiddenEdges=crossing-lastDrawnEdges;
+            for(int edgeIndex=0;edgeIndex<lastDrawnEdges;edgeIndex++){
+                NativeControlFlowBridge.Edge e=graph.edges.get(visibleEdges[edgeIndex]);
                 int to=(int)e.payload;
                 float y1=(12+e.from*76+48)*dp,y2=(12+to*76)*dp;
                 paint.setColor(e.kind==4?0xffd97706:0xff4389df);
                 paint.setStyle(Paint.Style.STROKE);
-                Path p=new Path();
+                Path p=edgePath;p.rewind();
                 if(to==e.from+1){p.moveTo(mid,y1);p.lineTo(mid,y2);}
                 else{
                     float lane=right+(12+(e.from%3)*8)*dp;
@@ -128,18 +142,23 @@ final class ControlFlowGraphDialog {
                 if(to==e.from+1){canvas.drawLine(mid-4*dp,y2-5*dp,mid,y2,paint);canvas.drawLine(mid+4*dp,y2-5*dp,mid,y2,paint);}
                 else{canvas.drawLine(right+5*dp,y2+12*dp,right,y2+16*dp,paint);canvas.drawLine(right+5*dp,y2+20*dp,right,y2+16*dp,paint);}
             }
-            for(int i=0;i<graph.blocks.size();i++){
+            for(int i=first;i<end;i++){
                 NativeControlFlowBridge.Block b=graph.blocks.get(i);float y=(12+i*76)*dp;
                 paint.setStyle(Paint.Style.FILL);paint.setColor(background);
                 canvas.drawRoundRect(x,y,right,y+48*dp,6*dp,6*dp,paint);
                 paint.setStyle(Paint.Style.STROKE);paint.setColor(i==selected?0xff4389df:foreground);
                 canvas.drawRoundRect(x,y,right,y+48*dp,6*dp,6*dp,paint);
                 paint.setStyle(Paint.Style.FILL);paint.setColor(foreground);paint.setTextSize(12*dp);
-                canvas.drawText("#"+i+"  "+OperandPresentation.hex(b.address),x+7*dp,y+17*dp,paint);
+                if(titles[i]==null){titles[i]="#"+i+"  "+OperandPresentation.hex(b.address);subtitles[i]=b.rowCount+" instruções • "+b.length+" B";}
+                canvas.drawText(titles[i],x+7*dp,y+17*dp,paint);
                 paint.setTextSize(11*dp);
-                canvas.drawText(b.rowCount+" instruções • "+b.length+" B",x+7*dp,y+34*dp,paint);
+                canvas.drawText(subtitles[i],x+7*dp,y+34*dp,paint);
             }
             canvas.restore();
+            if(lastHiddenEdges>0){
+                paint.setStyle(Paint.Style.FILL);paint.setColor(0xff704700);canvas.drawRect(0,getHeight()-22*dp,getWidth(),getHeight(),paint);
+                paint.setColor(Color.WHITE);paint.setTextSize(11*dp);canvas.drawText("+"+lastHiddenEdges+" conexões na lista",6*dp,getHeight()-7*dp,paint);
+            }
         }
     }
     static AlertDialog show(Activity activity,NativeControlFlowBridge.Graph graph,InteractiveDisassemblyModel.View page,int originalRow,BooleanSupplier current,Back back){
@@ -150,7 +169,7 @@ final class ControlFlowGraphDialog {
             graph.consumed+"/"+graph.requested+" bytes decodificados • "+DisassemblyViewerModel.Stop.values()[graph.stop]+
             "\nFluxo candidato da janela; não comprova execução. Retornos de chamadas são possíveis, não garantidos.");
         root.addView(status);
-        final Diagram diagram=(!graph.blocks.isEmpty()&&graph.blocks.size()<=MAX_DRAWN_BLOCKS)?new Diagram(activity,graph):null;
+        final Diagram diagram=!graph.blocks.isEmpty()?new Diagram(activity,graph):null;
         if(diagram!=null){
             LinearLayout controls=new LinearLayout(activity);
             for(String label:new String[]{"−","+","Redefinir"}){
@@ -158,8 +177,6 @@ final class ControlFlowGraphDialog {
                 button.setOnClickListener(v->{if(label.equals("Redefinir"))diagram.resetViewport();else diagram.zoomBy(label.equals("+")?1.25f:.8f,diagram.getWidth()/2f,diagram.getHeight()/2f);});
             }
             root.addView(controls);root.addView(diagram,new LinearLayout.LayoutParams(-1,NegrescoTheme.dp(activity,180)));
-        }else if(graph.blocks.size()>MAX_DRAWN_BLOCKS){
-            TextView note=new TextView(activity);note.setText("Grafo extenso: lista completa de blocos e conexões.");root.addView(note);
         }
         ListView list=new ListView(activity);
         list.setAdapter(new BaseAdapter(){
