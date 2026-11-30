@@ -88,7 +88,7 @@ final class ControlFlowGraphDialog {
             float x=event.getX(),y=event.getY();
             switch(event.getActionMasked()){
                 case android.view.MotionEvent.ACTION_DOWN:
-                    downX=lastX=x;downY=lastY=y;moved=false;return true;
+                    getParent().requestDisallowInterceptTouchEvent(true);downX=lastX=x;downY=lastY=y;moved=false;return true;
                 case android.view.MotionEvent.ACTION_POINTER_DOWN:moved=true;return true;
                 case android.view.MotionEvent.ACTION_POINTER_UP:moved=true;lastX=x;lastY=y;return true;
                 case android.view.MotionEvent.ACTION_MOVE:
@@ -98,9 +98,10 @@ final class ControlFlowGraphDialog {
                     }
                     lastX=x;lastY=y;return true;
                 case android.view.MotionEvent.ACTION_UP:
+                    getParent().requestDisallowInterceptTouchEvent(false);
                     if(!moved){int i=hit(x,y);if(i>=0&&selection!=null)selection.accept(i);performClick();}
                     return true;
-                case android.view.MotionEvent.ACTION_CANCEL:moved=true;return true;
+                case android.view.MotionEvent.ACTION_CANCEL:getParent().requestDisallowInterceptTouchEvent(false);moved=true;return true;
                 default:return true;
             }
         }
@@ -207,7 +208,8 @@ final class ControlFlowGraphDialog {
                 NativeControlFlowBridge.Edge e=graph.outgoing(i).get(j);if(e.destination==0)choose.accept((int)e.payload);
             }
         });
-        AlertDialog dialog=new AlertDialog.Builder(activity).setTitle("Grafo de fluxo (experimental)").setView(root)
+        ScrollView container=new ScrollView(activity);container.setFillViewport(true);container.addView(root);
+        AlertDialog dialog=new AlertDialog.Builder(activity).setTitle("Grafo de fluxo (experimental)").setView(container)
             .setNegativeButton("Voltar às instruções",null).setPositiveButton("Fechar",null).create();
         dialog.show();
         dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setOnClickListener(v->{if(current.getAsBoolean()&&dialog.isShowing())back.back(dialog,originalRow);else dialog.dismiss();});
