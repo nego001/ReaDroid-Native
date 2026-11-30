@@ -9,6 +9,11 @@ pub enum Register {
 }
 #[derive(Debug,Clone,Copy,PartialEq,Eq)]
 pub enum Operand {
+    X86Vector{index:u8,bits:u16,mask:x::WriteMask},
+    X86VectorMemory{address:x::Memory,address_bits:u8,bits:u16,segment:Option<x::Segment>,mask:x::WriteMask,broadcast:bool},
+    Arm64Fp{index:u8,bits:u8},
+    Arm64Vector{index:u8,bits:u8,element_bits:u8},
+    X86VectorControl(x::VectorFpControl),
     Target(Target),
     Arm32Shifted{register:u8,shift:a::Shift},
     Arm32RegisterShifted{register:u8,shift:a::ShiftKind,amount_register:u8},
@@ -63,6 +68,29 @@ fn zr(index:u8,wide:bool,stack:bool)->Operand{reg(Register::Arm64(zreg(index,wid
 fn am(base:u8,offset:Arm32Offset,bits:u8,index:IndexMode)->Operand{Operand::Arm32Memory{base,offset,bits,index}}
 fn ai(base:u8,displacement:i32,bits:u8,index:IndexMode)->Operand{am(base,Arm32Offset::Immediate(displacement),bits,index)}
 fn tm_bits(kind:t::MemKind)->u8{match kind{t::MemKind::Word=>32,t::MemKind::Half|t::MemKind::SignedHalf=>16,t::MemKind::Byte|t::MemKind::SignedByte=>8}}
+fn vb(width:x::VectorWidth)->u16{match width{x::VectorWidth::Bits128=>128,x::VectorWidth::Bits256=>256,x::VectorWidth::Bits512=>512}}
+fn vr(index:u8,bits:u16,mask:x::WriteMask)->Operand{Operand::X86Vector{index,bits,mask}}
+fn vmem(i:&x::Instruction,address:x::Memory,bits:u16,mask:x::WriteMask,broadcast:bool)->Operand{
+    Operand::X86VectorMemory{address,address_bits:i.address_width,bits,segment:i.segment_override,mask,broadcast}
+}
+fn vo(i:&x::Instruction,o:x::VectorOperand,register_bits:u16,memory_bits:u16,mask:x::WriteMask,broadcast:bool)->Operand{
+    match o{x::VectorOperand::Register(index)=>vr(index,register_bits,mask),x::VectorOperand::Memory(m)=>vmem(i,m,memory_bits,mask,broadcast)}
+}
+fn xmm(i:&x::Instruction,o:x::XmmOperand,memory_bits:u16)->Operand{
+    match o{x::XmmOperand::Register(index)=>vr(index,128,x::WriteMask::None),x::XmmOperand::Memory(m)=>vmem(i,m,memory_bits,x::WriteMask::None,false)}
+}
+fn float_memory(format:x::FloatFormat,bits:u16)->u16{match format{x::FloatFormat::ScalarSingle=>32,x::FloatFormat::ScalarDouble=>64,_=>bits}}
+fn vector_float(i:&x::Instruction,format:x::FloatFormat,width:x::VectorWidth,destination:x::VectorOperand,source1:Option<u8>,source2:x::VectorOperand,mask:x::WriteMask)->Vec<Operand>{
+    let bits=vb(width);let mem=float_memory(format,bits);let none=x::WriteMask::None;
+    let mut v=vec![vo(i,destination,bits,mem,mask,false)];
+    v.extend(source1.map(|r|vr(r,bits,none)));v.push(vo(i,source2,bits,mem,none,false));v
+}
+fn vector_binary(i:&x::Instruction,width:x::VectorWidth,lane_bits:u8,destination:u8,source1:u8,source2:x::VectorOperand,mask:x::WriteMask,broadcast:bool)->Vec<Operand>{
+    let bits=vb(width);let none=x::WriteMask::None;
+    vec![vr(destination,bits,mask),vr(source1,bits,none),vo(i,source2,bits,if broadcast{u16::from(lane_bits)}else{bits},none,broadcast)]
+}
+fn fp(index:u8,format:z::FpFormat)->Operand{Operand::Arm64Fp{index,bits:match format{z::FpFormat::Single=>32,z::FpFormat::Double=>64}}}
+fn av(index:u8,bits:u8,element_bits:u8)->Operand{Operand::Arm64Vector{index,bits,element_bits}}
 fn x86(i:&x::Instruction)->Projection{
     use x::Op::*;
     let v=match i.op{
@@ -78,6 +106,22 @@ fn x86(i:&x::Instruction)->Projection{
         ConditionalMove{width,destination,source,..}=>vec![xr(destination,width),xo(i,source,width)],
         SetCondition{destination,..}=>vec![xo(i,destination,8)],
         Branch{target,..}=>vec![Operand::Target(xt(target))],
+        Sse{format,destination,source,..}=>vec![xmm(i,destination,float_memory(format,128)),xmm(i,source,float_memory(format,128))],
+        PackedInteger{destination,source,..}|ExtendedPacked{destination,source,..}=>vec![xmm(i,destination,128),xmm(i,source,128)],
+        HorizontalFloat{format,destination,source,..}=>vec![xmm(i,destination,float_memory(format,128)),xmm(i,source,float_memory(format,128))],
+        AvxFloat{format,width,destination,source1,source2,..}=>vector_float(i,format,width,destination,source1,source2,x::WriteMask::None),
+        EvexFloat{format,width,destination,source1,source2,mask,..}=>vector_float(i,format,width,destination,source1,source2,mask),
+        EvexInteger{width,lane_bits,destination,source1,source2,mask,broadcast,..}=>vector_binary(i,width,lane_bits,destination,source1,source2,mask,broadcast),
+        VectorLogical{width,lane_bits,destination,source1,source2,mask,broadcast,..}=>vector_binary(i,width,lane_bits,destination,source1,source2,mask,broadcast),
+        VectorArithmetic{width,lane_bits,destination,source1,source2,mask,broadcast,control,..}=>{
+            let mut v=vector_binary(i,width,lane_bits,destination,source1,source2,mask,broadcast);
+            if control!=x::VectorFpControl::Default{v.push(Operand::X86VectorControl(control));}v
+        },
+        VectorFpConvert{widening:_,scalar:false,destination_width,source_width,destination,source1:None,source2:x::VectorOperand::Register(source),mask,control,broadcast:false,..}=>{
+            let mut v=vec![vr(destination,vb(destination_width),mask),vr(source,vb(source_width),x::WriteMask::None)];
+            if control!=x::VectorFpControl::Default{v.push(Operand::X86VectorControl(control));}v
+        },
+        AvxZero{..}|Fence{..}=>vec![],
         _=>return Projection::NotProjected,
     };Projection::Explicit(v)
 }
@@ -163,6 +207,10 @@ fn a64(i:z::Instruction)->Projection{
         LiteralLoad{width,signed,register,target}=>vec![zr(register,width==8||signed,false),Operand::LiteralMemory{target:zt(target),bits:width*8}],
         MemoryImmediate{width,scaled,base,register,displacement,..}=>vec![zr(register,width==8,false),Operand::Arm64Memory{base:zreg(base,true,true),displacement,bits:width*8,scaled,pair:false}],
         MemoryPair{width,base,first,second,displacement,..}=>vec![zr(first,width==8,false),zr(second,width==8,false),Operand::Arm64Memory{base:zreg(base,true,true),displacement,bits:width*8,scaled:true,pair:true}],
+        FpBinary{format,destination,left,right,..}=>vec![fp(destination,format),fp(left,format),fp(right,format)],
+        FpUnary{format,destination,source,..}=>vec![fp(destination,format),fp(source,format)],
+        VectorArithmetic{vector_bits,element_bits,destination,left,right,..}=>vec![av(destination,vector_bits,element_bits),av(left,vector_bits,element_bits),av(right,vector_bits,element_bits)],
+        VectorLogical{vector_bits,destination,left,right,..}=>vec![av(destination,vector_bits,8),av(left,vector_bits,8),av(right,vector_bits,8)],
         _=>return Projection::NotProjected,
     };Projection::Explicit(v)
 }
