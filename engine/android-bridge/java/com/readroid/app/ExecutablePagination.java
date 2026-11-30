@@ -42,6 +42,26 @@ final class ExecutablePagination {
         return w;
     }
     synchronized NativeExecutableBridge.Window current(){return current;}
+    synchronized CrossWindowInstructionSearch.Result search(InstructionSearchModel.Mode mode,String query){
+        checkCancelled();
+        return CrossWindowInstructionSearch.search(session,format,section,current.relative,
+            current.view.consumed+current.view.remaining,state,mode,query,
+            CrossWindowInstructionSearch.MAX_WINDOWS,CrossWindowInstructionSearch.MAX_BYTES,CrossWindowInstructionSearch.MAX_MATCHES);
+    }
+    synchronized ExecutablePagination openMatch(CrossWindowInstructionSearch.Match match){
+        checkCancelled();
+        if(match==null)throw new IllegalArgumentException("missing match");
+        ExecutablePagination target=open(session,format,section,match.windowOffset,match.windowLength,state);
+        NativeExecutableBridge.Window w=target.current();
+        if(match.rowIndex<0||match.rowIndex>=w.view.lines.size())throw new IllegalStateException("invalid match row");
+        InteractiveDisassemblyModel.Line row=w.view.lines.get(match.rowIndex);
+        if(row.address!=match.address||w.relative+row.offset!=match.sectionOffset||
+            w.fileOffset+row.offset!=match.fileOffset||row.length!=match.length||
+            !row.family.equals(match.family)||!row.bytesText.equals(match.bytes))
+            throw new IllegalStateException("match changed");
+        checkCancelled();
+        return target;
+    }
     synchronized boolean canPrevious(){return index>0;}
     synchronized OptionalLong nextOffset(){
         if(!current.next.isPresent())return OptionalLong.empty();
