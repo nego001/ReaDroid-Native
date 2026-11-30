@@ -26,6 +26,31 @@ public final class NativeFunctionContract {
             byte[] changed=packet.clone();changed[i]^=(byte)0x80;
             bad(()->NativeFunctionBridge.parse(changed,raw.length,pc,seeds,meta,operands,1,0,0,128));
         }
+        byte[] site=(byte[])nativePage.invoke(null,raw,2,pc,seeds,3,0,0,128);
+        byte[] badRow=site.clone();badRow[76]=1; // RET is not a call.
+        java.nio.ByteBuffer.wrap(badRow).order(java.nio.ByteOrder.LITTLE_ENDIAN).putLong(104,pc+5);
+        bad(()->NativeFunctionBridge.parse(badRow,raw.length,pc,seeds,meta,operands,3,0,0,128));
+        byte[] badPredicate=site.clone();badPredicate[92]=1;
+        bad(()->NativeFunctionBridge.parse(badPredicate,raw.length,pc,seeds,meta,operands,3,0,0,128));
+        byte[] badCount=packet.clone();badCount[32]=0;
+        bad(()->NativeFunctionBridge.parse(badCount,raw.length,pc,seeds,meta,operands,1,0,0,128));
+        byte[] ext={(byte)0xe8,0x20,0,0,0,(byte)0xc3};
+        long[] zero={0};
+        byte[] outside=(byte[])nativePage.invoke(null,ext,2,0L,zero,3,0,0,128);
+        outside[112]=38; // structurally external but not the encoded target.
+        NativeInstructionBridge.Page em=NativeInstructionBridge.decode(ext,2,0);
+        NativeOperandBridge.Page eo=NativeOperandBridge.decode(ext,2,0);
+        bad(()->NativeFunctionBridge.parse(outside,ext.length,0,zero,em,eo,3,0,0,128));
+        byte[][] calls={{0,0,0,0x1b,0,0,(byte)0xa0,(byte)0xe1,0,0,(byte)0xa0,(byte)0xe1},{0,(byte)0xf0,0,(byte)0xf8,0,(byte)0xbf},{1,0,0,(byte)0x94,(byte)0xc0,3,0x5f,(byte)0xd6}};
+        for(int i=0;i<calls.length;i++){
+            NativeFunctionBridge.Page cp=NativeFunctionBridge.open(calls[i],i+3,0,zero).page(3,0,0,128);
+            check(cp.total==1&&cp.records.get(0).field(4)==0);
+        }
+        session.verifyView(InteractiveDisassemblyModel.decode(raw,2,pc));
+        final NativeFunctionBridge.Session identity=session;
+        byte[] diff=raw.clone();diff[1]=0;
+        bad(()->identity.verifyView(InteractiveDisassemblyModel.decode(diff,2,pc)));
+        System.out.println("NDFN_FUNCTION_AUDIT_PASS call_opcode predicate target exact_window");
         raw[0]=0;seeds[0]=pc+1;check(session.page(1,0,0,128).functions==2);
         Thread.currentThread().interrupt();try{try{session.page(1,0,0,1);throw new AssertionError("cancel");}catch(java.util.concurrent.CancellationException expected){}}finally{Thread.interrupted();}
         byte[] chain=new byte[3601];for(int i=0;i<600;i++){chain[i*6]=(byte)0xe8;chain[i*6+1]=1;chain[i*6+5]=(byte)0xc3;}chain[3600]=(byte)0xc3;
