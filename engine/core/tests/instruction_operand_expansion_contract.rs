@@ -46,6 +46,6 @@ fn mem(base:u8,n:i32,bits:u8,index:I)->O{O::Arm32Memory{base,offset:Off::Immedia
     assert_eq!(word(A::A64,0x8b02043f),P::Explicit(vec![O::Register(R::Arm64(z::Register::Zero{wide:true})),zreg(1,true),O::Arm64Shifted{register:z::Register::General{wide:true,index:2},shift:z::Shift::Lsl,amount:1}]));
 }
 #[test]fn projection_does_not_guess_vector_operands(){
-    assert_eq!(p(A::X64,0,&[0x66,0x0f,0xef,0xc0]),P::NotProjected);
+    assert_eq!(p(A::X64,0,&[0x62,0xf2,0x7d,0x4b,0x92,0x4c,0xa0,0x7f]),P::NotProjected);
     assert_eq!(word(A::A64,0xffffffff),P::Unknown);
 }
