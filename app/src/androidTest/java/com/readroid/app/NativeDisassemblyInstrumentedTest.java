@@ -503,6 +503,58 @@ public final class NativeDisassemblyInstrumentedTest {
             System.out.println("NDUC_ANDROID_PAGINATION_UI_PASS both_formats partial_stop previous rebind");
         }finally{apk.delete();}
     }
+    @Test public void crossWindowSearchUiOpensExactMatch() throws Exception{
+        if(!BuildConfig.NATIVE_DISASSEMBLY_ENABLED)return;
+        java.io.File apk=java.io.File.createTempFile("cross_search_ui_",".apk",InstrumentationRegistry.getInstrumentation().getTargetContext().getCacheDir());
+        try{
+            try(java.util.zip.ZipOutputStream z=new java.util.zip.ZipOutputStream(new java.io.FileOutputStream(apk))){
+                z.putNextEntry(new java.util.zip.ZipEntry("assets/fixture.bin"));z.write(elfFixture());z.closeEntry();
+            }
+            String before=ApkIntegrity.sha256(apk);
+            java.lang.reflect.Field field=ExplorerView.class.getDeclaredField("disassemblyDialog");field.setAccessible(true);
+            java.lang.reflect.Method preview=ExplorerView.class.getDeclaredMethod("previewExecutableCatalog",ExplorerView.EditSession.class,String.class);preview.setAccessible(true);
+            java.util.concurrent.atomic.AtomicReference<ExplorerView> explorer=new java.util.concurrent.atomic.AtomicReference<>();
+            try(androidx.test.core.app.ActivityScenario<MainActivity> scenario=androidx.test.core.app.ActivityScenario.launch(MainActivity.class)){
+                scenario.onActivity(a->{try{
+                    ExplorerView e=new ExplorerView(a,new android.widget.LinearLayout(a));e.setFiles(new org.json.JSONArray(),apk);explorer.set(e);
+                    preview.invoke(e,e.captureEditSession(),"assets/fixture.bin");
+                }catch(Exception e){throw new AssertionError(e);}});
+                android.app.AlertDialog catalog=awaitDialog(scenario,explorer,field,null);
+                scenario.onActivity(a->{
+                    android.view.View root=catalog.getWindow().getDecorView();
+                    android.widget.EditText length=find(root,android.widget.EditText.class,v->String.valueOf(v.getHint()).startsWith("Bytes"));
+                    assertNotNull(length);length.setText("8");
+                    catalog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).performClick();
+                });
+                android.app.AlertDialog first=awaitDialog(scenario,explorer,field,catalog);
+                scenario.onActivity(a->{
+                    android.view.View root=first.getWindow().getDecorView();
+                    android.widget.Spinner mode=find(root,android.widget.Spinner.class,v->v.getCount()==6);
+                    android.widget.EditText query=find(root,android.widget.EditText.class,v->"Pesquisar na página".contentEquals(v.getHint()));
+                    android.widget.Button search=find(root,android.widget.Button.class,v->"Buscar entre janelas".contentEquals(v.getText()));
+                    assertNotNull(mode);assertNotNull(query);assertNotNull(search);
+                    mode.setSelection(1);query.setText("17");search.performClick();
+                });
+                android.app.AlertDialog results=awaitDialog(scenario,explorer,field,first);
+                scenario.onActivity(a->{
+                    android.view.View root=results.getWindow().getDecorView();
+                    assertNotNull(find(root,android.widget.TextView.class,v->String.valueOf(v.getText()).contains("1 resultados")));
+                    assertNotNull(find(root,android.widget.TextView.class,v->String.valueOf(v.getText()).contains("Fim da seção")));
+                    android.widget.ListView list=find(root,android.widget.ListView.class,v->v.getAdapter()!=null&&v.getAdapter().getCount()==1);
+                    assertNotNull(list);list.performItemClick(list.getAdapter().getView(0,null,list),0,0);
+                });
+                android.app.AlertDialog target=awaitDialog(scenario,explorer,field,results);
+                scenario.onActivity(a->{
+                    android.view.View root=target.getWindow().getDecorView();
+                    assertNotNull(find(root,android.widget.TextView.class,v->String.valueOf(v.getText()).contains("Janela: offset relativo 16")));
+                    assertNotNull(find(root,android.widget.TextView.class,v->String.valueOf(v.getText()).contains("0000000000001011 • Nop •")));
+                    explorer.get().setFiles(new org.json.JSONArray(),null);assertFalse(target.isShowing());
+                });
+            }
+            assertEquals(before,ApkIntegrity.sha256(apk));
+            System.out.println("NDUC_ANDROID_CROSS_WINDOW_SEARCH_UI_PASS");
+        }finally{apk.delete();}
+    }
     @Test public void realBackendWithExplicitVariantExpectation(){
         String arg=InstrumentationRegistry.getArguments().getString("nativeDisassemblyExpected");
         assertNotNull(arg);boolean enabled=Boolean.parseBoolean(arg);
