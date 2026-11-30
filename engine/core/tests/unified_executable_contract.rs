@@ -207,3 +207,54 @@ fn pe_with_symbols()->Vec<u8>{
     assert!(n::Inspector::open(&[],Cancellation::default()).is_err());
     assert!(n::Inspector::open(&vec![0;n::MAX_INPUT+1],Cancellation::default()).is_err());
 }
+
+#[test]fn symbol_wire_catalog_identity(){
+    use negrodroid_core::symbol_navigation_wire as w;
+    let b=elf_with_symbols();let c=w::catalog(&b).unwrap();
+    assert_eq!(&c[..8],b"NDSC\x01\x01\x02\0");
+    assert_eq!([8,12,16].map(|p|wire_u32(&c,p)),[b.len() as u32,1,4]);
+    assert_eq!(&c[20..],&[0,0,0,0]);
+    let mut b=b;put(&mut b,436,4,11);
+    assert_eq!(&w::catalog(&b).unwrap()[20..],&[1,0,0,0]);
+    let b=pe_image();let c=w::catalog(&b).unwrap();
+    assert_eq!(&c[..8],b"NDSC\x01\x02\x02\0");
+    assert_eq!(wire_u32(&c,12),1);assert_eq!(&c[16..],&[0;8]);
+    let b=elf_image();assert_eq!(w::catalog(&b).unwrap().len(),16);
+}
+#[test]fn symbol_wire_elf_candidate_and_rejected(){
+    use negrodroid_core::symbol_navigation_wire as w;
+    let b=elf_with_symbols();let c=w::page(&b,1,4,1,1).unwrap();
+    assert_eq!(&c[..8],b"NDSP\x01\x01\x01\0");
+    assert_eq!([8,12].map(|p|wire_u32(&c,p)),[4,1]);
+    assert_eq!([16,24,32].map(|p|wire_u64(&c,p)),[1,4,2]);
+    assert_eq!([40,48].map(|p|wire_u64(&c,p)),[1,0x1004]);
+    assert_eq!(&c[56..60],&[0,1,1,0]);
+    assert_eq!([60,64,68].map(|p|wire_u32(&c,p)),[5,1,0]);
+    assert_eq!([72,80,88,96].map(|p|wire_u64(&c,p)),[4,516,0x1004,4]);
+    assert_eq!(&c[104..],b"alpha");
+    let c=w::page(&b,1,4,2,1).unwrap();assert_eq!(&c[56..60],&[5,1,0,0]);assert!(c[64..104].iter().all(|&v|v==0));assert_eq!(&c[104..],b"beta");
+    let c=w::page(&b,1,4,3,1).unwrap();assert_eq!(c[6],0);assert_eq!(c[58],0);assert_eq!(wire_u64(&c,96),0);
+}
+#[test]fn symbol_wire_coff_proven_cursor_and_coordinates(){
+    use negrodroid_core::symbol_navigation_wire as w;
+    let b=pe_with_symbols();let c=w::page(&b,2,0,0,1).unwrap();
+    assert_eq!(&c[..8],b"NDSP\x01\x02\x01\0");
+    assert_eq!([16,24,32].map(|p|wire_u64(&c,p)),[0,4,2]);
+    assert_eq!(&c[56..60],&[0,1,0,0]);assert_eq!(wire_u32(&c,64),0);assert_eq!(wire_u32(&c,68),0x1011);
+    assert_eq!([72,80,88,96].map(|p|wire_u64(&c,p)),[17,529,0x140001011,0]);
+    assert_eq!(&c[104..],b"alpha");
+    assert!(w::page(&b,2,0,1,1).is_err());
+    let c=w::page(&b,2,0,2,2).unwrap();assert_eq!(c[6],0);assert_eq!(wire_u32(&c,12),2);assert_eq!(c[56],4);
+    let c=w::page(&b,2,0,4,1).unwrap();assert_eq!(c.len(),40);assert_eq!(wire_u32(&c,12),0);
+    assert!(w::page(&b,2,0,5,1).is_err());
+}
+#[test]fn symbol_wire_bounds_and_raw_name_preservation(){
+    use negrodroid_core::symbol_navigation_wire as w;
+    let mut b=elf_with_symbols();b[769]=0xff;
+    let c=w::page(&b,1,4,1,1).unwrap();assert_eq!(&c[104..],&[0xff,b'l',b'p',b'h',b'a']);
+    assert!(w::page(&b,2,0,0,1).is_err());assert!(w::page(&b,1,4,0,129).is_err());
+    assert!(w::page(&b,1,4,0,0).is_err());assert!(w::page(&b,1,1,0,1).is_err());
+    let b=pe_image();assert!(w::page(&b,2,0,w::MAX_COFF_CURSOR+1,1).is_err());
+    assert!(w::page(&b,2,1,0,1).is_err());assert_eq!(w::page(&b,2,0,0,128).unwrap().len(),40);
+    assert!(w::catalog(&[]).is_err());
+}
