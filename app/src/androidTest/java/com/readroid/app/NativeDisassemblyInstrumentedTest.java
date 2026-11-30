@@ -696,6 +696,39 @@ public final class NativeDisassemblyInstrumentedTest {
             System.out.println("NDCF_ANDROID_GRAPH_NAVIGATION_PASS zoom_bounds exact_block internal_edge selected_instruction");
         }finally{apk.delete();}
     }
+    @Test public void controlFlowLargeGraphViewport() throws Exception{
+        if(!BuildConfig.NATIVE_DISASSEMBLY_ENABLED)return;
+        System.loadLibrary("negrodroid_disassembly");
+        byte[] raw=new byte[4096];java.util.Arrays.fill(raw,(byte)0xc3);
+        NativeControlFlowBridge.Graph graph=NativeControlFlowBridge.decode(raw,2,0);
+        assertEquals(4096,graph.blocks.size());
+        byte[] branches=new byte[3501];java.nio.ByteBuffer bb=java.nio.ByteBuffer.wrap(branches).order(java.nio.ByteOrder.LITTLE_ENDIAN);
+        for(int i=0;i<700;i++){bb.put((byte)0xe9);bb.putInt(3500-(i+1)*5);}bb.put((byte)0xc3);
+        NativeControlFlowBridge.Graph dense=NativeControlFlowBridge.decode(branches,2,0);
+        try(androidx.test.core.app.ActivityScenario<MainActivity> scenario=androidx.test.core.app.ActivityScenario.launch(MainActivity.class)){
+            scenario.onActivity(a->{
+                int w=NegrescoTheme.dp(a,320),h=NegrescoTheme.dp(a,180);
+                android.graphics.Bitmap bitmap=android.graphics.Bitmap.createBitmap(w,h,android.graphics.Bitmap.Config.ARGB_8888);
+                try{
+                    android.graphics.Canvas canvas=new android.graphics.Canvas(bitmap);
+                    ControlFlowGraphDialog.Diagram diagram=new ControlFlowGraphDialog.Diagram(a,graph);
+                    diagram.measure(android.view.View.MeasureSpec.makeMeasureSpec(w,android.view.View.MeasureSpec.EXACTLY),android.view.View.MeasureSpec.makeMeasureSpec(h,android.view.View.MeasureSpec.EXACTLY));
+                    diagram.layout(0,0,w,h);diagram.draw(canvas);
+                    assertEquals(3,diagram.drawnNodes());assertEquals(0,diagram.drawnEdges());
+                    diagram.selectBlock(4095,true);diagram.draw(canvas);
+                    assertEquals(4095,diagram.selectedBlock());assertTrue(diagram.drawnNodes()<=4);
+                    float density=a.getResources().getDisplayMetrics().density;
+                    assertEquals(4095,diagram.hit(30*density,130*density));
+                    ControlFlowGraphDialog.Diagram crossing=new ControlFlowGraphDialog.Diagram(a,dense);
+                    crossing.measure(android.view.View.MeasureSpec.makeMeasureSpec(w,android.view.View.MeasureSpec.EXACTLY),android.view.View.MeasureSpec.makeMeasureSpec(h,android.view.View.MeasureSpec.EXACTLY));
+                    crossing.layout(0,0,w,h);crossing.selectBlock(700,true);crossing.draw(canvas);
+                    assertEquals(192,crossing.drawnEdges());assertEquals(508,crossing.hiddenEdges());
+                    assertTrue(crossing.drawnNodes()<=4);
+                }finally{bitmap.recycle();}
+            });
+        }
+        System.out.println("NDCF_ANDROID_VIEWPORT_PASS nodes=4096 drawn_edges=192 hidden_edges=508");
+    }
     @Test public void realBackendWithExplicitVariantExpectation(){
         String arg=InstrumentationRegistry.getArguments().getString("nativeDisassemblyExpected");
         assertNotNull(arg);boolean enabled=Boolean.parseBoolean(arg);
