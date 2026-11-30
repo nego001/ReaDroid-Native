@@ -139,3 +139,71 @@ fn wire_u64(b:&[u8],p:usize)->u64{u64::from_le_bytes(b[p..p+8].try_into().unwrap
     assert_eq!(c,w::window(&b,2,0,0,4,0).unwrap());
     assert!(w::window(&b,2,0,0,4,1).is_err());assert_eq!(b,before);
 }
+
+fn elf_with_symbols()->Vec<u8>{
+    let mut b=elf_image();put(&mut b,60,2,5);
+    for (at,n,v) in [(372,4,3),(392,8,768),(400,8,16),(416,8,1),
+        (436,4,2),(456,8,800),(464,8,96),(472,4,3),(476,4,1),(480,8,8),(488,8,24)]{put(&mut b,at,n,v);}
+    b[768..784].copy_from_slice(b"\0alpha\0beta\0xyz\0");
+    for (i,name,value,size,kind,section) in [(1,1,0x1004,4,0x12,1),(2,7,0x101f,2,0x12,1),(3,12,0x1008,0,0x12,1)]{
+        let at=800+i*24;put(&mut b,at,4,name);b[at+4]=kind;put(&mut b,at+6,2,section);put(&mut b,at+8,8,value);put(&mut b,at+16,8,size);
+    }
+    b
+}
+fn pe_with_symbols()->Vec<u8>{
+    let mut b=pe_image();b.resize(1200,0);put(&mut b,140,4,1024);put(&mut b,144,4,4);
+    for (i,name,value,section,kind,aux) in [(0,*b"alpha\0\0\0",17,1,0x20,1),(2,*b"beta\0\0\0\0",512,1,0x20,0),(3,*b"other\0\0\0",0,2,0x20,0)]{
+        let at=1024+i*18;b[at..at+8].copy_from_slice(&name);put(&mut b,at+8,4,value);put(&mut b,at+12,2,section);put(&mut b,at+14,2,kind);b[at+16]=2;b[at+17]=aux;
+    }
+    b[1042..1060].fill(0xff);put(&mut b,1096,4,4);b
+}
+#[test]fn elf_symbol_navigation_preserves_extent_and_source(){
+    use negrodroid_core::symbol_navigation as n;
+    let b=elf_with_symbols();let mut x=n::Inspector::open(&b,Cancellation::default()).unwrap();
+    assert_eq!(x.elf_tables().unwrap(),vec![n::ElfTable{section:4,dynamic:false}]);
+    let p=x.elf_page(4,0,2).unwrap();assert_eq!(p.total,4);assert_eq!(p.next,Some(2));
+    assert_eq!(p.entries[0].mapping,n::Mapping::Rejected(n::Exclusion::NotFunction));
+    assert_eq!(p.entries[1].name,n::Name::Bytes(b"alpha".to_vec()));
+    assert_eq!(p.entries[1].source,n::Source::Elf{table:4,index:1});
+    assert_eq!(p.entries[1].mapping,n::Mapping::Candidate(n::Location{section:u::SectionId::Elf(1),relative:4,file_offset:516,coordinates:u::Coordinates::Elf{virtual_address:0x1004},declared_size:Some(4)}));
+    let p=x.elf_page(4,2,2).unwrap();assert_eq!(p.next,None);
+    assert_eq!(p.entries[0].mapping,n::Mapping::Rejected(n::Exclusion::ExtentOutsideRegion));
+    assert!(matches!(p.entries[1].mapping,n::Mapping::Candidate(n::Location{declared_size:None,..})));
+    assert!(x.coff_next(1).is_err());
+}
+#[test]fn coff_symbol_navigation_preserves_record_and_preferred_address(){
+    use negrodroid_core::symbol_navigation as n;
+    let b=pe_with_symbols();let mut x=n::Inspector::open(&b,Cancellation::default()).unwrap();
+    assert!(x.elf_tables().is_err());let p=x.coff_next(1).unwrap();assert_eq!(p.total,4);assert_eq!(p.next,Some(2));
+    assert_eq!(p.entries[0].source,n::Source::Coff{record:0});
+    assert_eq!(p.entries[0].mapping,n::Mapping::Candidate(n::Location{section:u::SectionId::Pe(0),relative:17,file_offset:529,coordinates:u::Coordinates::Pe{rva:0x1011,preferred_va:0x140001011},declared_size:None}));
+    let p=x.coff_next(2).unwrap();assert_eq!(p.next,None);
+    assert_eq!(p.entries[0].mapping,n::Mapping::Rejected(n::Exclusion::OutsideRegion));
+    assert_eq!(p.entries[1].mapping,n::Mapping::Rejected(n::Exclusion::NonExecutableSection));
+}
+#[test]fn symbol_navigation_distinguishes_stripped_and_malformed(){
+    use negrodroid_core::symbol_navigation as n;
+    let b=pe_image();let mut x=n::Inspector::open(&b,Cancellation::default()).unwrap();
+    assert!(x.coff_next(1).unwrap().entries.is_empty());
+    let b=elf_image();let x=n::Inspector::open(&b,Cancellation::default()).unwrap();assert!(x.elf_tables().unwrap().is_empty());
+    let mut b=pe_with_symbols();put(&mut b,144,4,u32::MAX as u64);
+    assert!(n::Inspector::open(&b,Cancellation::default()).is_err());
+}
+#[test]fn symbol_navigation_special_non_function_and_alignment(){
+    use negrodroid_core::symbol_navigation as n;
+    let mut b=pe_with_symbols();put(&mut b,132,2,0xaa64);
+    let mut x=n::Inspector::open(&b,Cancellation::default()).unwrap();
+    assert_eq!(x.coff_next(1).unwrap().entries[0].mapping,n::Mapping::Rejected(n::Exclusion::Unaligned));
+    put(&mut b,1036,2,0);let mut x=n::Inspector::open(&b,Cancellation::default()).unwrap();
+    assert_eq!(x.coff_next(1).unwrap().entries[0].mapping,n::Mapping::Rejected(n::Exclusion::UndefinedOrSpecial));
+    put(&mut b,1038,2,0);let mut x=n::Inspector::open(&b,Cancellation::default()).unwrap();
+    assert_eq!(x.coff_next(1).unwrap().entries[0].mapping,n::Mapping::Rejected(n::Exclusion::NotFunction));
+}
+#[test]fn symbol_navigation_cancellation_and_limits(){
+    use negrodroid_core::symbol_navigation as n;
+    let b=pe_with_symbols();let c=Cancellation::default();let mut x=n::Inspector::open(&b,c.clone()).unwrap();
+    assert!(x.coff_next(n::MAX_PAGE+1).is_err());c.cancel();
+    assert_eq!(x.coff_next(1).unwrap_err().kind(),io::ErrorKind::Interrupted);
+    assert!(n::Inspector::open(&[],Cancellation::default()).is_err());
+    assert!(n::Inspector::open(&vec![0;n::MAX_INPUT+1],Cancellation::default()).is_err());
+}
