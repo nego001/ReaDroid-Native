@@ -26,6 +26,7 @@ pub mod edit_history;
 pub mod pe_structure;
 pub mod elf_structure;
 pub mod elf_executable;
+pub mod elf_explorer_wire;
 pub mod dex_structure;
 pub mod elf_symbols;
 pub mod pe_symbols;
