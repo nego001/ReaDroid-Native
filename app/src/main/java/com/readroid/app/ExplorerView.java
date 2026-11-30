@@ -685,10 +685,13 @@ public final class ExplorerView {
                     "Detalhes técnicos", "Copiar caminho"}
                 : new String[]{"Ver texto", "Ver hexadecimal", "Detalhes técnicos", "Copiar caminho"};
         if (BuildConfig.NATIVE_DISASSEMBLY_ENABLED) {
-            boolean elf = path.toLowerCase(Locale.ROOT).endsWith(".so");
-            String[] extended = java.util.Arrays.copyOf(choices, choices.length+(elf?2:1));
+            String lower=path.toLowerCase(Locale.ROOT);
+            boolean elf = lower.endsWith(".so");
+            boolean pe = lower.endsWith(".exe")||lower.endsWith(".dll");
+            String[] extended = java.util.Arrays.copyOf(choices, choices.length+1+(elf||pe?1:0));
             extended[choices.length] = "Explorar instruções (experimental)";
             if(elf)extended[choices.length+1]="Explorar regiões ELF (experimental)";
+            if(pe)extended[choices.length+1]="Explorar regiões PE (experimental)";
             choices = extended;
         }
         final String[] menuChoices = choices;
@@ -704,6 +707,7 @@ public final class ExplorerView {
                 else if ("Ver hexadecimal".equals(action)) previewHex(menuSession, path);
                 else if ("Explorar instruções (experimental)".equals(action)) chooseDisassembly(menuSession,path);
                 else if ("Explorar regiões ELF (experimental)".equals(action)) previewElfCatalog(menuSession,path);
+                else if ("Explorar regiões PE (experimental)".equals(action)) previewPeCatalog(menuSession,path);
                 else if ("Ver texto".equals(action)) preview(path);
                 else if ("Planejar edição".equals(action)) planEdit(path);
                 else if ("Detalhes técnicos".equals(action)) inspectEntry(path);
@@ -733,7 +737,7 @@ public final class ExplorerView {
         if(opened!=null)opened.setOnDismissListener(d->{if(disassemblyDialog==opened)disassemblyDialog=null;});
     }
 
-    private <T> void runElfTask(EditSession session,java.util.concurrent.Callable<T> task,java.util.function.Consumer<T> deliver){
+    private <T> void runExecutableTask(EditSession session,java.util.concurrent.Callable<T> task,java.util.function.Consumer<T> deliver){
         if(!BuildConfig.NATIVE_DISASSEMBLY_ENABLED||!currentDisassembly(session))return;
         if(!DISASSEMBLY_BUSY.compareAndSet(false,true)){
             new android.app.AlertDialog.Builder(activity).setMessage("Uma análise de instruções já está em andamento.").setPositiveButton("OK",null).show();
@@ -751,25 +755,34 @@ public final class ExplorerView {
                                 if(!currentDisassembly(session)||owner.isInterrupted())return;
                                 if(result!=null)deliver.accept(result);
                                 else ownDisassemblyDialog(new android.app.AlertDialog.Builder(activity)
-                                    .setTitle("Análise ELF indisponível").setMessage("Entrada inválida, não suportada ou acima do limite de 8 MiB.")
+                                    .setTitle("Análise de executável indisponível").setMessage("Entrada inválida, não suportada ou acima do limite de 8 MiB.")
                                     .setPositiveButton("Fechar",null).show());
                             }finally{if(disassemblyWorker==owner)disassemblyWorker=null;DISASSEMBLY_BUSY.set(false);}
                         });
                     }catch(RuntimeException|Error failure){DISASSEMBLY_BUSY.set(false);throw failure;}
                 }
-            },"apk-elf-preview");
+            },"apk-executable-preview");
             disassemblyWorker=worker;worker.start();
         }catch(RuntimeException|Error failure){disassemblyWorker=null;DISASSEMBLY_BUSY.set(false);throw failure;}
     }
 
+    private void previewPeCatalog(EditSession session,String path){
+        runExecutableTask(session,()->NativePeBackend.open(ApkPeSnapshot.read(session.source,path)),catalog->
+            ownDisassemblyDialog(PeExplorerDialog.show(activity,catalog,()->currentDisassembly(session),
+                (pe,section,offset,length,state)->previewPeWindow(session,pe,section,offset,length,state))));
+    }
+    private void previewPeWindow(EditSession session,NativePeExplorerBridge.Session pe,int section,long relative,int length,int state){
+        runExecutableTask(session,()->pe.window(section,relative,length,state),window->
+            ownDisassemblyDialog(DisassemblyExplorerDialog.showPe(activity,window,()->currentDisassembly(session))));
+    }
     private void previewElfCatalog(EditSession session,String path){
-        runElfTask(session,()->NativeElfBackend.open(ApkElfSnapshot.read(session.source,path)),catalog->
+        runExecutableTask(session,()->NativeElfBackend.open(ApkElfSnapshot.read(session.source,path)),catalog->
             ownDisassemblyDialog(ElfExplorerDialog.show(activity,catalog,()->currentDisassembly(session),
                 (elf,section,offset,length,state)->previewElfWindow(session,elf,section,offset,length,state))));
     }
 
     private void previewElfWindow(EditSession session,NativeElfExplorerBridge.Session elf,int section,long relative,int length,int state){
-        runElfTask(session,()->elf.window(section,relative,length,state),window->
+        runExecutableTask(session,()->elf.window(section,relative,length,state),window->
             ownDisassemblyDialog(DisassemblyExplorerDialog.showElf(activity,window,()->currentDisassembly(session))));
     }
 
