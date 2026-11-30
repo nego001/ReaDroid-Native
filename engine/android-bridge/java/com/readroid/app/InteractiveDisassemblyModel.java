@@ -54,6 +54,9 @@ final class InteractiveDisassemblyModel {
             return find(start+offset);
         }
     }
+    static View fromWire(byte[] raw,int arch,long pc,byte[] ndim,byte[] ndop){
+        return new View(NativeInstructionBridge.parse(ndim,raw,arch,pc),NativeOperandBridge.parse(ndop,raw,arch,pc),pc,raw.length);
+    }
     static View decode(byte[] input,int arch,long pc){
         if(input==null||input.length==0||input.length>NativeOperandBridge.MAX_INPUT)
             throw new IllegalArgumentException("invalid viewer request");
