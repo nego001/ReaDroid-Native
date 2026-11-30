@@ -27,11 +27,14 @@ public final class GraphViewportContract {
         float top=12+699*76,bottom=60+700*76;
         check(v.edges(top,bottom,out)==700);
         for(int i=0;i<out.length;i++)check(out[i]==i);
+        check(v.edges(top,bottom,699,out)==700&&out[0]==699);
+        check(v.edges(top,bottom,700,out)==700&&out[0]==0);
         check(v.edges(0,60,out)==1&&out[0]==0);
         check(v.edges(12+500*76,60+500*76,out)==501);
         check(v.edges(12+701*76,60+701*76,out)==0);
         check(v.first(top)==699&&v.end(bottom)==701);
         try{v.edges(2,1,out);throw new AssertionError("reversed viewport");}catch(IllegalArgumentException expected){}
+        try{v.edges(top,bottom,701,out);throw new AssertionError("invalid selected block");}catch(IllegalArgumentException expected){}
         System.out.println("NDCF_VIEWPORT_HOST_PASS maximum_nodes crossing_edges explicit_budget exact_visible_range");
     }
 }
