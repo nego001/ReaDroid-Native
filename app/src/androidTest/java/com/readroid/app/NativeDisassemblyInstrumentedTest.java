@@ -933,6 +933,40 @@ public final class NativeDisassemblyInstrumentedTest {
             System.out.println("NDFN_ANDROID_FUNCTION_UI_PASS exact_window membership navigation unchanged_apk rebind");
         }finally{apk.delete();}
     }
+    @Test public void functionAuditSharedOwnershipAndStaleActions() throws Exception{
+        if(!BuildConfig.NATIVE_DISASSEMBLY_ENABLED)return;
+        System.loadLibrary("negrodroid_disassembly");
+        byte[] raw={(byte)0xeb,4,(byte)0xeb,2,(byte)0xc3,(byte)0x90,(byte)0xe8,1,0,0,0,(byte)0xc3,(byte)0xc3};
+        InteractiveDisassemblyModel.View view=InteractiveDisassemblyModel.decode(raw,2,0);
+        NativeFunctionBridge.Session fn=NativeFunctionBridge.open(raw,2,0,new long[]{0,2});
+        fn.verifyView(view);
+        NativeFunctionBridge.Page functions=fn.page(1,0,0,64),owners=fn.page(4,0,0,64);
+        assertEquals(3,functions.total);assertEquals(2,owners.total);
+        assertEquals(0,owners.records.get(0).field(0));assertEquals(1,owners.records.get(1).field(0));
+        assertEquals(2,fn.page(8,0,0,64).records.get(0).field(1));
+        assertEquals(2,fn.page(8,1,0,64).records.get(0).field(1));
+        try(androidx.test.core.app.ActivityScenario<MainActivity> scenario=androidx.test.core.app.ActivityScenario.launch(MainActivity.class)){
+            scenario.onActivity(a->{
+                assertNull(FunctionExplorerDialog.show(a,view,functions,0,()->false,(d,m,id,n)->fail("stale query"),(d,row)->fail("stale navigation")));
+                java.util.concurrent.atomic.AtomicInteger mode=new java.util.concurrent.atomic.AtomicInteger(-1);
+                java.util.concurrent.atomic.AtomicInteger owner=new java.util.concurrent.atomic.AtomicInteger(-1);
+                android.app.AlertDialog dialog=FunctionExplorerDialog.show(a,view,owners,0,()->true,(d,m,id,n)->{mode.set(m);owner.set(id);assertEquals(0,n);},(d,row)->fail("owner has no direct row"));
+                android.view.View root=dialog.getWindow().getDecorView();
+                android.widget.ListView list=find(root,android.widget.ListView.class,v->v.getAdapter()!=null&&v.getAdapter().getCount()==2);
+                assertNotNull(list);list.performItemClick(list.getAdapter().getView(1,null,list),1,1);
+                android.widget.Button calls=find(root,android.widget.Button.class,v->"Ver chamadas de saída".contentEquals(v.getText()));
+                android.widget.Button evidence=find(root,android.widget.Button.class,v->"Ver evidências".contentEquals(v.getText()));
+                android.widget.Button open=find(root,android.widget.Button.class,v->"Abrir instrução".contentEquals(v.getText()));
+                assertNotNull(calls);assertNotNull(evidence);assertNotNull(open);assertFalse(open.isEnabled());
+                calls.performClick();assertEquals(8,mode.get());assertEquals(1,owner.get());
+                evidence.performClick();assertEquals(5,mode.get());assertEquals(1,owner.get());
+                dialog.dismiss();calls.performClick();assertEquals(5,mode.get());
+                try{FunctionExplorerDialog.owner(functions,2,"3");fail("invalid owner");}catch(IllegalArgumentException expected){}
+                assertEquals(2,FunctionExplorerDialog.owner(functions,2,"2"));
+            });
+        }
+        System.out.println("NDFN_ANDROID_FUNCTION_AUDIT_PASS shared_ownership direct_queries stale_owner");
+    }
     @Test public void realBackendWithExplicitVariantExpectation(){
         String arg=InstrumentationRegistry.getArguments().getString("nativeDisassemblyExpected");
         assertNotNull(arg);boolean enabled=Boolean.parseBoolean(arg);
