@@ -43,7 +43,8 @@ fn imm(value:u64,raw:u64,encoded_bits:u8,shift:u8)->O{O::Immediate{value,raw,enc
     assert_eq!(row(A::A64,&[255;4]),P::Unknown);
     assert_eq!(row(A::A32,&[255;4]),P::Unknown);
     assert_eq!(row(A::X64,&[0x90]),P::Explicit(vec![]));
-    assert_eq!(row(A::X64,&[0xeb,0]),P::NotProjected);
+    assert_eq!(row(A::X64,&[0xeb,0]),P::Explicit(vec![O::Target(o::Target::Address(2))]));
+    assert_eq!(row(A::X64,&[0x66,0x0f,0xef,0xc0]),P::NotProjected);
 }
 #[test]fn partial_and_rejected_windows(){
     let p=o::decode(A::X64,0,&[0x90,0x0f]).unwrap();
