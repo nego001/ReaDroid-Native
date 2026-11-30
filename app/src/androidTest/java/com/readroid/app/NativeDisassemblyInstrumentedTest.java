@@ -626,6 +626,61 @@ public final class NativeDisassemblyInstrumentedTest {
             System.out.println("NDSC_ANDROID_SYMBOL_UI_PASS both_formats rejected_candidate rebind");
         }finally{apk.delete();}
     }
+    @Test public void controlFlowGraphFromVerifiedWindow() throws Exception{
+        if(!BuildConfig.NATIVE_DISASSEMBLY_ENABLED)return;
+        java.io.File apk=java.io.File.createTempFile("graph_ui_",".apk",InstrumentationRegistry.getInstrumentation().getTargetContext().getCacheDir());
+        try{
+            byte[] raw=elfFixture();byte[] loop={(byte)0x90,(byte)0x90,0x75,(byte)0xfd,(byte)0x90,(byte)0xc3};
+            System.arraycopy(loop,0,raw,512,loop.length);
+            try(java.util.zip.ZipOutputStream z=new java.util.zip.ZipOutputStream(new java.io.FileOutputStream(apk))){
+                z.putNextEntry(new java.util.zip.ZipEntry("assets/graph.bin"));z.write(raw);z.closeEntry();
+            }
+            String before=ApkIntegrity.sha256(apk);
+            NativeExecutableBridge.Session executable=NativeExecutableBackend.openEntry(apk,"assets/graph.bin");
+            ExecutablePagination pagination=ExecutablePagination.open(executable,1,1,0,6,0);
+            NativeControlFlowBridge.Graph g=pagination.graph();
+            assertEquals(3,g.blocks.size());assertEquals(4,g.edges.size());assertEquals(1,g.outgoing(1).get(0).payload);
+            assertEquals(0,pagination.current().relative);assertEquals(1,pagination.historySize());
+            try{NativeExecutableBackend.openEntry(apk,"assets/graph.bin").graph(pagination.current());fail("foreign graph window");}catch(IllegalArgumentException expected){}
+            java.lang.reflect.Field field=ExplorerView.class.getDeclaredField("disassemblyDialog");field.setAccessible(true);
+            java.lang.reflect.Method preview=ExplorerView.class.getDeclaredMethod("previewExecutableCatalog",ExplorerView.EditSession.class,String.class);preview.setAccessible(true);
+            java.util.concurrent.atomic.AtomicReference<ExplorerView> explorer=new java.util.concurrent.atomic.AtomicReference<>();
+            try(androidx.test.core.app.ActivityScenario<MainActivity> scenario=androidx.test.core.app.ActivityScenario.launch(MainActivity.class)){
+                scenario.onActivity(a->{try{
+                    ExplorerView e=new ExplorerView(a,new android.widget.LinearLayout(a));e.setFiles(new org.json.JSONArray(),apk);explorer.set(e);
+                    preview.invoke(e,e.captureEditSession(),"assets/graph.bin");
+                }catch(Exception e){throw new AssertionError(e);}});
+                android.app.AlertDialog catalog=awaitDialog(scenario,explorer,field,null);
+                scenario.onActivity(a->{
+                    android.widget.EditText length=find(catalog.getWindow().getDecorView(),android.widget.EditText.class,v->String.valueOf(v.getHint()).startsWith("Bytes"));
+                    assertNotNull(length);length.setText("6");catalog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).performClick();
+                });
+                android.app.AlertDialog instructions=awaitDialog(scenario,explorer,field,catalog);
+                scenario.onActivity(a->{
+                    android.widget.Button graph=find(instructions.getWindow().getDecorView(),android.widget.Button.class,v->"Grafo de fluxo".contentEquals(v.getText()));
+                    assertNotNull(graph);graph.performClick();
+                });
+                android.app.AlertDialog graph=awaitDialog(scenario,explorer,field,instructions);
+                scenario.onActivity(a->{
+                    android.view.View root=graph.getWindow().getDecorView();
+                    assertNotNull(find(root,ControlFlowGraphDialog.Diagram.class,v->true));
+                    assertNotNull(find(root,android.widget.TextView.class,v->String.valueOf(v.getText()).contains("3 blocos • 4 conexões")));
+                    android.widget.ListView list=find(root,android.widget.ListView.class,v->v.getAdapter()!=null&&v.getAdapter().getCount()==3);
+                    assertNotNull(list);
+                    android.widget.TextView row=(android.widget.TextView)list.getAdapter().getView(1,null,list);
+                    assertTrue(row.getText().toString().contains("Salto → Bloco #1"));
+                    graph.getButton(android.app.AlertDialog.BUTTON_NEGATIVE).performClick();
+                });
+                android.app.AlertDialog restored=awaitDialog(scenario,explorer,field,graph);
+                scenario.onActivity(a->{
+                    assertNotNull(find(restored.getWindow().getDecorView(),android.widget.TextView.class,v->String.valueOf(v.getText()).contains("Janela: offset relativo 0")));
+                    explorer.get().setFiles(new org.json.JSONArray(),null);assertFalse(restored.isShowing());
+                });
+            }
+            assertEquals(before,ApkIntegrity.sha256(apk));
+            System.out.println("NDCF_ANDROID_GRAPH_UI_PASS exact_window loop preserved_pagination rebind");
+        }finally{apk.delete();}
+    }
     @Test public void realBackendWithExplicitVariantExpectation(){
         String arg=InstrumentationRegistry.getArguments().getString("nativeDisassemblyExpected");
         assertNotNull(arg);boolean enabled=Boolean.parseBoolean(arg);
