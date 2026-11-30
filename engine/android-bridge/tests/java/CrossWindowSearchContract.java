@@ -44,6 +44,14 @@ public final class CrossWindowSearchContract {
             ExecutablePagination p=ExecutablePagination.open(s,f,section,0,8,0);
             CrossWindowInstructionSearch.search(s,f,section,0,8,0,InstructionSearchModel.Mode.FAMILY,"nop",64,4096,512);
             check(p.current().relative==0&&p.historySize()==1);
+            CrossWindowInstructionSearch.Result hits=p.search(InstructionSearchModel.Mode.OFFSET,"17");
+            check(hits.matches.size()==1&&hits.matches.get(0).rowIndex==1);
+            ExecutablePagination target=p.openMatch(hits.matches.get(0));
+            check(target.current().relative==16&&target.historySize()==1);
+            check(target.current().view.lines.get(1).address==va+17);
+            check(p.current().relative==0&&p.historySize()==1);
+            p.next();
+            check(p.search(InstructionSearchModel.Mode.OFFSET,"1").matches.isEmpty());
             Thread.currentThread().interrupt();
             try{CrossWindowInstructionSearch.search(s,f,section,0,8,0,InstructionSearchModel.Mode.FAMILY,"nop",64,4096,512);throw new AssertionError("cancel ignored");}
             catch(CancellationException expected){}finally{Thread.interrupted();}
