@@ -13,7 +13,7 @@ import java.util.function.BooleanSupplier;
  */
 final class ControlFlowGraphDialog {
     static final int MAX_DRAWN_BLOCKS=48;
-    interface Back {void back(AlertDialog owner);}
+    interface Back {void back(AlertDialog owner,int row);}
     private ControlFlowGraphDialog(){}
     static String kind(int k){return new String[]{"Sequencial","Salto","Chamada","Possível retorno","Condição não tomada","Retorno","Trap","Desconhecido"}[k];}
     static String destination(NativeControlFlowBridge.Edge e){
@@ -35,20 +35,79 @@ final class ControlFlowGraphDialog {
         private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
         private final float dp;
         private final int foreground,background;
+        private float zoom=1f,panX=0,panY=0,lastX,lastY,downX,downY;
+        private int selected=-1;
+        private boolean moved;
+        private java.util.function.IntConsumer selection;
+        private final android.view.ScaleGestureDetector scaler;
         Diagram(Context c,NativeControlFlowBridge.Graph g){
             super(c);graph=g;dp=c.getResources().getDisplayMetrics().density;
             android.util.TypedValue value=new android.util.TypedValue();
             boolean found=c.getTheme().resolveAttribute(android.R.attr.textColorPrimary,value,true);
             foreground=found?value.resourceId!=0?c.getResources().getColorStateList(value.resourceId,c.getTheme()).getDefaultColor():value.data:Color.GRAY;
             background=Color.argb(20,Color.red(foreground),Color.green(foreground),Color.blue(foreground));
+            scaler=new android.view.ScaleGestureDetector(c,new android.view.ScaleGestureDetector.SimpleOnScaleGestureListener(){
+                @Override public boolean onScale(android.view.ScaleGestureDetector d){zoomBy(d.getScaleFactor(),d.getFocusX(),d.getFocusY());moved=true;return true;}
+            });
+            setClickable(true);
             setContentDescription("Diagrama de fluxo: "+g.blocks.size()+" blocos, "+g.edges.size()+" conexões. Lista textual disponível abaixo.");
         }
         @Override protected void onMeasure(int w,int h){
-            setMeasuredDimension(MeasureSpec.getSize(w),(int)((16+graph.blocks.size()*76)*dp));
+            setMeasuredDimension(MeasureSpec.getSize(w),MeasureSpec.getSize(h));
+        }
+        private float right(){return Math.max(120*dp,getWidth()-60*dp);}
+        private void clamp(){
+            float contentWidth=Math.max(getWidth(),right()+36*dp),contentHeight=(16+graph.blocks.size()*76)*dp;
+            panX=Math.max(Math.min(0,getWidth()-contentWidth*zoom),Math.min(0,panX));
+            panY=Math.max(Math.min(0,getHeight()-contentHeight*zoom),Math.min(0,panY));
+        }
+        void zoomBy(float factor,float x,float y){
+            if(!Float.isFinite(factor)||factor<=0)return;
+            float old=zoom;zoom=Math.max(.5f,Math.min(3f,zoom*factor));
+            panX=x-(x-panX)*zoom/old;panY=y-(y-panY)*zoom/old;clamp();invalidate();
+        }
+        void resetViewport(){zoom=1;panX=panY=0;invalidate();}
+        float zoomLevel(){return zoom;}
+        int selectedBlock(){return selected;}
+        void selectBlock(int i,boolean reveal){
+            if(i<0||i>=graph.blocks.size())return;
+            selected=i;
+            if(reveal){panY=getHeight()/2f-(36+i*76)*dp*zoom;clamp();}
+            invalidate();
+        }
+        void onSelect(java.util.function.IntConsumer callback){selection=callback;}
+        int hit(float x,float y){
+            float gx=(x-panX)/zoom,gy=(y-panY)/zoom;
+            if(gx<20*dp||gx>right()||gy<12*dp)return -1;
+            int i=(int)((gy/dp-12)/76);
+            return i>=0&&i<graph.blocks.size()&&gy<=(12+i*76+48)*dp?i:-1;
+        }
+        @Override public boolean performClick(){super.performClick();return true;}
+        @Override public boolean onTouchEvent(android.view.MotionEvent event){
+            scaler.onTouchEvent(event);
+            float x=event.getX(),y=event.getY();
+            switch(event.getActionMasked()){
+                case android.view.MotionEvent.ACTION_DOWN:
+                    downX=lastX=x;downY=lastY=y;moved=false;return true;
+                case android.view.MotionEvent.ACTION_POINTER_DOWN:moved=true;return true;
+                case android.view.MotionEvent.ACTION_POINTER_UP:moved=true;lastX=x;lastY=y;return true;
+                case android.view.MotionEvent.ACTION_MOVE:
+                    if(!scaler.isInProgress()&&event.getPointerCount()==1){
+                        if(Math.abs(x-downX)+Math.abs(y-downY)>8*dp)moved=true;
+                        if(moved){panX+=x-lastX;panY+=y-lastY;clamp();invalidate();}
+                    }
+                    lastX=x;lastY=y;return true;
+                case android.view.MotionEvent.ACTION_UP:
+                    if(!moved){int i=hit(x,y);if(i>=0&&selection!=null)selection.accept(i);performClick();}
+                    return true;
+                case android.view.MotionEvent.ACTION_CANCEL:moved=true;return true;
+                default:return true;
+            }
         }
         @Override protected void onDraw(Canvas canvas){
             super.onDraw(canvas);
-            float x=20*dp,right=Math.max(x+100*dp,getWidth()-60*dp);
+            canvas.save();canvas.translate(panX,panY);canvas.scale(zoom,zoom);
+            float x=20*dp,right=right();
             float mid=(x+right)/2;
             paint.setStrokeWidth(1.5f*dp);
             for(NativeControlFlowBridge.Edge e:graph.edges){
@@ -72,16 +131,17 @@ final class ControlFlowGraphDialog {
                 NativeControlFlowBridge.Block b=graph.blocks.get(i);float y=(12+i*76)*dp;
                 paint.setStyle(Paint.Style.FILL);paint.setColor(background);
                 canvas.drawRoundRect(x,y,right,y+48*dp,6*dp,6*dp,paint);
-                paint.setStyle(Paint.Style.STROKE);paint.setColor(foreground);
+                paint.setStyle(Paint.Style.STROKE);paint.setColor(i==selected?0xff4389df:foreground);
                 canvas.drawRoundRect(x,y,right,y+48*dp,6*dp,6*dp,paint);
-                paint.setStyle(Paint.Style.FILL);paint.setTextSize(12*dp);
+                paint.setStyle(Paint.Style.FILL);paint.setColor(foreground);paint.setTextSize(12*dp);
                 canvas.drawText("#"+i+"  "+OperandPresentation.hex(b.address),x+7*dp,y+17*dp,paint);
                 paint.setTextSize(11*dp);
                 canvas.drawText(b.rowCount+" instruções • "+b.length+" B",x+7*dp,y+34*dp,paint);
             }
+            canvas.restore();
         }
     }
-    static AlertDialog show(Activity activity,NativeControlFlowBridge.Graph graph,BooleanSupplier current,Back back){
+    static AlertDialog show(Activity activity,NativeControlFlowBridge.Graph graph,InteractiveDisassemblyModel.View page,int originalRow,BooleanSupplier current,Back back){
         if(!current.getAsBoolean()||!BuildConfig.NATIVE_DISASSEMBLY_ENABLED)return null;
         LinearLayout root=new LinearLayout(activity);root.setOrientation(LinearLayout.VERTICAL);root.setPadding(16,8,16,8);
         TextView status=new TextView(activity);
@@ -89,9 +149,14 @@ final class ControlFlowGraphDialog {
             graph.consumed+"/"+graph.requested+" bytes decodificados • "+DisassemblyViewerModel.Stop.values()[graph.stop]+
             "\nFluxo candidato da janela; não comprova execução. Retornos de chamadas são possíveis, não garantidos.");
         root.addView(status);
-        if(!graph.blocks.isEmpty()&&graph.blocks.size()<=MAX_DRAWN_BLOCKS){
-            ScrollView diagram=new ScrollView(activity);diagram.addView(new Diagram(activity,graph));
-            root.addView(diagram,new LinearLayout.LayoutParams(-1,NegrescoTheme.dp(activity,200)));
+        final Diagram diagram=(!graph.blocks.isEmpty()&&graph.blocks.size()<=MAX_DRAWN_BLOCKS)?new Diagram(activity,graph):null;
+        if(diagram!=null){
+            LinearLayout controls=new LinearLayout(activity);
+            for(String label:new String[]{"−","+","Redefinir"}){
+                Button button=new Button(activity);button.setText(label);controls.addView(button,new LinearLayout.LayoutParams(0,-2,1));
+                button.setOnClickListener(v->{if(label.equals("Redefinir"))diagram.resetViewport();else diagram.zoomBy(label.equals("+")?1.25f:.8f,diagram.getWidth()/2f,diagram.getHeight()/2f);});
+            }
+            root.addView(controls);root.addView(diagram,new LinearLayout.LayoutParams(-1,NegrescoTheme.dp(activity,180)));
         }else if(graph.blocks.size()>MAX_DRAWN_BLOCKS){
             TextView note=new TextView(activity);note.setText("Grafo extenso: lista completa de blocos e conexões.");root.addView(note);
         }
@@ -109,11 +174,45 @@ final class ControlFlowGraphDialog {
                 row.setPadding(10,8,10,8);row.setText(label.toString());return row;
             }
         });
-        root.addView(list,new LinearLayout.LayoutParams(-1,NegrescoTheme.dp(activity,180)));
+        root.addView(list,new LinearLayout.LayoutParams(-1,NegrescoTheme.dp(activity,120)));
+        TextView detail=new TextView(activity);detail.setTextSize(12);detail.setTextIsSelectable(true);
+        ScrollView details=new ScrollView(activity);details.addView(detail);root.addView(details,new LinearLayout.LayoutParams(-1,NegrescoTheme.dp(activity,70)));
+        int[] selected={-1};
+        Button inspect=new Button(activity);inspect.setText("Abrir instrução do bloco");inspect.setEnabled(false);root.addView(inspect);
+        Button follow=new Button(activity);follow.setText("Seguir conexão interna");follow.setEnabled(false);
+        Spinner edges=new Spinner(activity);root.addView(edges);root.addView(follow);
+        java.util.function.IntConsumer choose=i->{
+            if(!current.getAsBoolean()||i<0||i>=graph.blocks.size())return;
+            selected[0]=i;NativeControlFlowBridge.Block block=graph.blocks.get(i);
+            list.setSelection(i);if(diagram!=null)diagram.selectBlock(i,true);
+            InteractiveDisassemblyModel.Line first=page.lines.get(block.firstRow);
+            detail.setText("Bloco #"+i+" • "+first.addressText+"\n"+first.family+" • "+first.bytesText+"\n"+block.rowCount+" instruções • "+block.length+" bytes");
+            java.util.List<String> labels=new java.util.ArrayList<>();
+            for(NativeControlFlowBridge.Edge e:graph.outgoing(i))labels.add(kind(e.kind)+" → "+destination(e));
+            edges.setAdapter(new ArrayAdapter<>(activity,android.R.layout.simple_spinner_dropdown_item,labels));
+            inspect.setEnabled(true);
+            follow.setEnabled(!graph.outgoing(i).isEmpty()&&graph.outgoing(i).get(0).destination==0);
+        };
+        edges.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){
+            public void onNothingSelected(android.widget.AdapterView<?> a){follow.setEnabled(false);}
+            public void onItemSelected(android.widget.AdapterView<?> a,View v,int position,long id){
+                int i=selected[0];follow.setEnabled(i>=0&&position>=0&&position<graph.outgoing(i).size()&&graph.outgoing(i).get(position).destination==0);
+            }
+        });
+        list.setOnItemClickListener((parent,v,i,id)->choose.accept(i));
+        if(diagram!=null)diagram.onSelect(choose);
+        follow.setOnClickListener(v->{
+            int i=selected[0],j=edges.getSelectedItemPosition();
+            if(current.getAsBoolean()&&i>=0&&j>=0&&j<graph.outgoing(i).size()){
+                NativeControlFlowBridge.Edge e=graph.outgoing(i).get(j);if(e.destination==0)choose.accept((int)e.payload);
+            }
+        });
         AlertDialog dialog=new AlertDialog.Builder(activity).setTitle("Grafo de fluxo (experimental)").setView(root)
             .setNegativeButton("Voltar às instruções",null).setPositiveButton("Fechar",null).create();
         dialog.show();
-        dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setOnClickListener(v->{if(current.getAsBoolean()&&dialog.isShowing())back.back(dialog);else dialog.dismiss();});
+        dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setOnClickListener(v->{if(current.getAsBoolean()&&dialog.isShowing())back.back(dialog,originalRow);else dialog.dismiss();});
+        inspect.setOnClickListener(v->{if(current.getAsBoolean()&&dialog.isShowing()&&selected[0]>=0)back.back(dialog,graph.blocks.get(selected[0]).firstRow);});
+        for(int i=0;i<graph.blocks.size();i++){NativeControlFlowBridge.Block block=graph.blocks.get(i);if(originalRow>=block.firstRow&&originalRow<block.firstRow+block.rowCount){choose.accept(i);break;}}
         return dialog;
     }
 }
