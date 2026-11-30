@@ -82,6 +82,40 @@ public final class NativeDisassemblyInstrumentedTest {
             System.out.println("NDOP_ANDROID_PROJECT_REBIND_PASS");
         }finally{apk.delete();}
     }
+    @Test public void elfSnapshotCatalogAndWindowOnAndroid() throws Exception {
+        byte[] raw=new byte[1024];
+        java.nio.ByteBuffer b=java.nio.ByteBuffer.wrap(raw).order(java.nio.ByteOrder.LITTLE_ENDIAN);
+        raw[0]=0x7f;raw[1]='E';raw[2]='L';raw[3]='F';raw[4]=2;raw[5]=1;raw[6]=1;
+        b.putShort(16,(short)3);b.putShort(18,(short)62);b.putInt(20,1);
+        b.putLong(24,0x1000);b.putLong(32,64);b.putLong(40,176);
+        b.putShort(52,(short)64);b.putShort(54,(short)56);b.putShort(56,(short)2);
+        b.putShort(58,(short)64);b.putShort(60,(short)2);
+        b.putInt(64,1);b.putInt(68,5);b.putLong(72,512);b.putLong(80,0x1000);
+        b.putLong(96,128);b.putLong(104,192);b.putLong(112,512);
+        int section=240;b.putInt(section+4,1);b.putLong(section+8,6);b.putLong(section+16,0x1000);
+        b.putLong(section+24,512);b.putLong(section+32,32);b.putLong(section+48,4);
+        java.util.Arrays.fill(raw,512,544,(byte)0x90);
+        java.io.File apk=java.io.File.createTempFile("elf_android_",".apk",InstrumentationRegistry.getInstrumentation().getTargetContext().getCacheDir());
+        try{
+            try(java.util.zip.ZipOutputStream z=new java.util.zip.ZipOutputStream(new java.io.FileOutputStream(apk))){
+                z.putNextEntry(new java.util.zip.ZipEntry("lib/x86_64/libfixture.so"));z.write(raw);z.closeEntry();
+            }
+            String before=ApkIntegrity.sha256(apk);
+            byte[] snapshot=ApkElfSnapshot.read(apk,"lib/x86_64/libfixture.so");
+            assertArrayEquals(raw,snapshot);
+            if(!BuildConfig.NATIVE_DISASSEMBLY_ENABLED){
+                try{NativeElfBackend.open(snapshot);fail("disabled backend loaded");}catch(IllegalStateException expected){}
+            }else{
+                NativeElfExplorerBridge.Session session=NativeElfBackend.open(snapshot);
+                assertEquals(2,session.catalog.architecture);assertEquals(1,session.catalog.regions.size());
+                NativeElfExplorerBridge.Window w=session.window(1,4,8,0);
+                assertEquals(516L,w.fileOffset);assertEquals(0x1004L,w.view.start);
+                assertEquals(8,w.view.lines.size());assertEquals(12L,w.next.getAsLong());
+                assertEquals("Nop",w.view.lines.get(0).family);
+            }
+            assertEquals(before,ApkIntegrity.sha256(apk));
+        }finally{apk.delete();}
+    }
     @Test public void realBackendWithExplicitVariantExpectation(){
         String arg=InstrumentationRegistry.getArguments().getString("nativeDisassemblyExpected");
         assertNotNull(arg);boolean enabled=Boolean.parseBoolean(arg);
