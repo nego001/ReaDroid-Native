@@ -410,13 +410,27 @@ public final class NativeDisassemblyInstrumentedTest {
         if(!BuildConfig.NATIVE_DISASSEMBLY_ENABLED)return;
         java.io.File apk=java.io.File.createTempFile("universal_perf_",".apk",InstrumentationRegistry.getInstrumentation().getTargetContext().getCacheDir());
         try{
-            byte[] fixture=peFixture();
+            assertEquals(2*1024*1024,ApkElfSnapshot.snapshotLimit(16L*1024*1024));
+            assertEquals(8*1024*1024,ApkElfSnapshot.snapshotLimit(64L*1024*1024));
+            assertEquals(8*1024*1024,ApkElfSnapshot.snapshotLimit(256L*1024*1024));
+            int budget=ApkElfSnapshot.snapshotLimit();
+            byte[] fixture=peFixture();assertTrue(budget>=fixture.length);
             try(java.util.zip.ZipOutputStream z=new java.util.zip.ZipOutputStream(new java.io.FileOutputStream(apk))){
+                byte[] block=new byte[65536];
                 z.putNextEntry(new java.util.zip.ZipEntry("assets/large.bin"));z.write(fixture);
-                byte[] block=new byte[65536];int rest=8*1024*1024-fixture.length;
+                int rest=budget-fixture.length;
                 while(rest>0){int n=Math.min(rest,block.length);z.write(block,0,n);rest-=n;}z.closeEntry();
+                if(budget<8*1024*1024){
+                    z.putNextEntry(new java.util.zip.ZipEntry("assets/over-budget.bin"));z.write(fixture);
+                    rest=8*1024*1024-fixture.length;
+                    while(rest>0){int n=Math.min(rest,block.length);z.write(block,0,n);rest-=n;}z.closeEntry();
+                }
             }
             String before=ApkIntegrity.sha256(apk);
+            if(budget<8*1024*1024){
+                try{NativeExecutableBackend.openEntry(apk,"assets/over-budget.bin");fail("over-budget snapshot accepted");}
+                catch(java.io.IOException expected){assertTrue(expected.getMessage().contains("orçamento de memória"));}
+            }
             long[] open=new long[5],decode=new long[5];
             android.os.Debug.MemoryInfo memoryBefore=new android.os.Debug.MemoryInfo();android.os.Debug.getMemoryInfo(memoryBefore);
             for(int i=0;i<6;i++){
@@ -432,7 +446,7 @@ public final class NativeDisassemblyInstrumentedTest {
             java.util.Arrays.sort(open);java.util.Arrays.sort(decode);
             assertEquals(before,ApkIntegrity.sha256(apk));
             android.util.Log.i("NegroDroidPerf","NDUC_ANDROID_PERF_SAMPLE api="+android.os.Build.VERSION.SDK_INT
-                +" snapshot_bytes=8388608 samples=5 warmup=1 catalog_median_ns="+open[2]+" decode_median_ns="+decode[2]
+                +" snapshot_bytes="+budget+" heap_max_bytes="+Runtime.getRuntime().maxMemory()+" samples=5 warmup=1 catalog_median_ns="+open[2]+" decode_median_ns="+decode[2]
                 +" process_pss_before_kib="+memoryBefore.getTotalPss()+" process_pss_after_kib="+memoryAfter.getTotalPss());
         }finally{apk.delete();}
     }
