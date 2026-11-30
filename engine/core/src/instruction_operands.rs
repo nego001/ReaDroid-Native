@@ -9,10 +9,25 @@ pub enum Register {
 }
 #[derive(Debug,Clone,Copy,PartialEq,Eq)]
 pub enum Operand {
+    Target(Target),
+    Arm32Shifted{register:u8,shift:a::Shift},
+    Arm32RegisterShifted{register:u8,shift:a::ShiftKind,amount_register:u8},
+    Arm32Memory{base:u8,offset:Arm32Offset,bits:u8,index:IndexMode},
+    Arm64Memory{base:z::Register,displacement:i32,bits:u8,scaled:bool,pair:bool},
+    RegisterList{mask:u16},
+    Arm64Shifted{register:z::Register,shift:z::Shift,amount:u8},
+    ThumbShifted{register:u8,shift:t::ShiftKind,amount:u8},
+    LiteralMemory{target:Target,bits:u8},
     Register(Register),
     Immediate{value:u64,raw:u64,encoded_bits:u8,shift:u8},
     X86Memory{address:x::Memory,address_bits:u8,operand_bits:u8,segment:Option<x::Segment>},
 }
+#[derive(Debug,Clone,Copy,PartialEq,Eq)]
+pub enum Target { Address(u64), Overflow }
+#[derive(Debug,Clone,Copy,PartialEq,Eq)]
+pub enum IndexMode { Offset, PreWriteback, PostWriteback }
+#[derive(Debug,Clone,Copy,PartialEq,Eq)]
+pub enum Arm32Offset { Immediate(i32), Register{register:u8,add:bool,shift:a::Shift} }
 #[derive(Debug,Clone,PartialEq,Eq)]
 pub enum Projection {
     Explicit(Vec<Operand>),
@@ -37,6 +52,17 @@ fn xo(i:&x::Instruction,o:x::Operand,bits:u8)->Operand{
         x::Operand::Memory(address)=>Operand::X86Memory{address,address_bits:i.address_width,operand_bits:bits,segment:i.segment_override},
     }
 }
+fn xt(v:x::Target)->Target{match v{x::Target::Address(n)=>Target::Address(n),x::Target::Overflow=>Target::Overflow}}
+fn at(v:a::Target)->Target{match v{a::Target::Address(n)=>Target::Address(u64::from(n)),a::Target::Overflow=>Target::Overflow}}
+fn tt(v:t::Target)->Target{match v{t::Target::Address(n)=>Target::Address(u64::from(n)),t::Target::Overflow=>Target::Overflow}}
+fn zt(v:z::Target)->Target{match v{z::Target::Address(n)=>Target::Address(n),z::Target::Overflow=>Target::Overflow}}
+fn zreg(index:u8,wide:bool,stack:bool)->z::Register{
+    if index!=31{z::Register::General{wide,index}}else if stack{z::Register::StackPointer{wide}}else{z::Register::Zero{wide}}
+}
+fn zr(index:u8,wide:bool,stack:bool)->Operand{reg(Register::Arm64(zreg(index,wide,stack)))}
+fn am(base:u8,offset:Arm32Offset,bits:u8,index:IndexMode)->Operand{Operand::Arm32Memory{base,offset,bits,index}}
+fn ai(base:u8,displacement:i32,bits:u8,index:IndexMode)->Operand{am(base,Arm32Offset::Immediate(displacement),bits,index)}
+fn tm_bits(kind:t::MemKind)->u8{match kind{t::MemKind::Word=>32,t::MemKind::Half|t::MemKind::SignedHalf=>16,t::MemKind::Byte|t::MemKind::SignedByte=>8}}
 fn x86(i:&x::Instruction)->Projection{
     use x::Op::*;
     let v=match i.op{
@@ -51,6 +77,7 @@ fn x86(i:&x::Instruction)->Projection{
         MultiplyImmediate{width,destination,source,immediate}=>vec![xr(destination,width),xo(i,source,width),xi(immediate)],
         ConditionalMove{width,destination,source,..}=>vec![xr(destination,width),xo(i,source,width)],
         SetCondition{destination,..}=>vec![xo(i,destination,8)],
+        Branch{target,..}=>vec![Operand::Target(xt(target))],
         _=>return Projection::NotProjected,
     };Projection::Explicit(v)
 }
@@ -66,6 +93,26 @@ fn arm(i:a::Instruction)->Projection{
             v.push(imm(u64::from(value),(u64::from(rotate/2)<<8)|u64::from(imm8),12,0));v
         },
         Exchange{register,..}=>vec![ar(register)],
+        Branch{target,..}=>vec![Operand::Target(at(target))],
+        DataRegister{destination,source,operand,shift,..}=>{
+            let mut v=Vec::new();v.extend(destination.map(ar));v.extend(source.map(ar));
+            v.push(Operand::Arm32Shifted{register:operand,shift});v
+        },
+        DataRegisterShift{destination,source,operand,shift,amount_register,..}=>{
+            let mut v=Vec::new();v.extend(destination.map(ar));v.extend(source.map(ar));
+            v.push(Operand::Arm32RegisterShifted{register:operand,shift,amount_register});v
+        },
+        Multiply{destination,left,right,accumulator,..}=>{
+            let mut v=vec![ar(destination),ar(left),ar(right)];v.extend(accumulator.map(ar));v
+        },
+        LongMultiply{high,low,left,right,..}=>vec![ar(low),ar(high),ar(left),ar(right)],
+        MemoryImmediate{byte,base,register,displacement,..}=>vec![ar(register),ai(base,displacement,if byte{8}else{32},IndexMode::Offset)],
+        MemoryWriteback{byte,base,register,pre,displacement,..}=>vec![ar(register),ai(base,displacement,if byte{8}else{32},if pre{IndexMode::PreWriteback}else{IndexMode::PostWriteback})],
+        MemoryRegister{byte,base,register,offset,add,shift,..}=>vec![ar(register),am(base,Arm32Offset::Register{register:offset,add,shift},if byte{8}else{32},IndexMode::Offset)],
+        ExtraMemory{kind,base,register,offset,..}=>{
+            let offset=match offset{a::ExtraOffset::Immediate(n)=>Arm32Offset::Immediate(i32::from(n)),a::ExtraOffset::Register{register,add}=>Arm32Offset::Register{register,add,shift:a::Shift::Lsl(0)}};
+            vec![ar(register),am(base,offset,if kind==a::ExtraKind::SignedByte{8}else{16},IndexMode::Offset)]
+        },
         _=>return Projection::NotProjected,
     };Projection::Explicit(v)
 }
@@ -79,6 +126,15 @@ fn thumb(i:t::Instruction)->Projection{
         WideAddSub{destination,source,value,..}=>vec![ar(destination),ar(source),imm(u64::from(value),u64::from(value),12,0)],
         HighRegister{destination,source,..}=>vec![ar(destination),ar(source)],
         Exchange{register,..}=>vec![ar(register)],
+        Branch{target,..}=>vec![Operand::Target(tt(target))],
+        LiteralLoad{register,target}=>vec![ar(register),Operand::LiteralMemory{target:tt(target),bits:32}],
+        ShiftImmediate{kind,amount,destination,source}=>vec![ar(destination),Operand::ThumbShifted{register:source,shift:kind,amount}],
+        AddSub{destination,source,operand,..}=>vec![ar(destination),ar(source),match operand{t::Operand::Register(n)=>ar(n),t::Operand::Immediate(n)=>imm(u64::from(n),u64::from(n),3,0)}],
+        Alu{rdn,source,..}=>vec![ar(rdn),ar(source)],
+        MemoryImmediate{kind,base,register,displacement,..}=>vec![ar(register),ai(base,i32::from(displacement),tm_bits(kind),IndexMode::Offset)],
+        MemoryWord{base,register,displacement,..}=>vec![ar(register),ai(base,i32::from(displacement),32,IndexMode::Offset)],
+        MemoryRegister{kind,base,register,offset,..}=>vec![ar(register),am(base,Arm32Offset::Register{register:offset,add:true,shift:a::Shift::Lsl(0)},tm_bits(kind),IndexMode::Offset)],
+        StackList{list,..}=>vec![Operand::RegisterList{mask:list}],
         _=>return Projection::NotProjected,
     };Projection::Explicit(v)
 }
@@ -92,6 +148,20 @@ fn a64(i:z::Instruction)->Projection{
             vec![reg(Register::Arm64(d)),reg(Register::Arm64(s)),
                 imm(u64::from(immediate)<<shift,u64::from(immediate),12,shift)]
         },
+        Branch{target,..}|Conditional{target,..}=>vec![Operand::Target(zt(target))],
+        CompareBranch{wide,register,target,..}=>vec![zr(register,wide,false),Operand::Target(zt(target))],
+        TestBranch{register,bit,target,..}=>vec![zr(register,bit>=32,false),imm(u64::from(bit),u64::from(bit),6,0),Operand::Target(zt(target))],
+        RegisterBranch{register,..}|Return{register}=>vec![zr(register,true,false)],
+        PcAddress{register,target,..}=>vec![zr(register,true,false),Operand::Target(zt(target))],
+        WideMove{wide,register,immediate,shift,..}=>vec![zr(register,wide,false),imm(u64::from(immediate)<<shift,u64::from(immediate),16,shift)],
+        AddSubRegister{wide,destination,left,right,shift,amount,..}=>vec![zr(destination,wide,false),zr(left,wide,false),Operand::Arm64Shifted{register:zreg(right,wide,false),shift,amount}],
+        LogicalRegister{wide,destination,left,right,shift,amount,..}=>vec![zr(destination,wide,false),zr(left,wide,false),Operand::Arm64Shifted{register:zreg(right,wide,false),shift,amount}],
+        MultiplyAdd{wide,destination,left,right,accumulator,..}=>vec![zr(destination,wide,false),zr(left,wide,false),zr(right,wide,false),zr(accumulator,wide,false)],
+        Divide{wide,destination,left,right,..}=>vec![zr(destination,wide,false),zr(left,wide,false),zr(right,wide,false)],
+        VariableShift{wide,destination,source,amount_register,..}=>vec![zr(destination,wide,false),zr(source,wide,false),zr(amount_register,wide,false)],
+        LiteralLoad{width,signed,register,target}=>vec![zr(register,width==8||signed,false),Operand::LiteralMemory{target:zt(target),bits:width*8}],
+        MemoryImmediate{width,scaled,base,register,displacement,..}=>vec![zr(register,width==8,false),Operand::Arm64Memory{base:zreg(base,true,true),displacement,bits:width*8,scaled,pair:false}],
+        MemoryPair{width,base,first,second,displacement,..}=>vec![zr(first,width==8,false),zr(second,width==8,false),Operand::Arm64Memory{base:zreg(base,true,true),displacement,bits:width*8,scaled:true,pair:true}],
         _=>return Projection::NotProjected,
     };Projection::Explicit(v)
 }
