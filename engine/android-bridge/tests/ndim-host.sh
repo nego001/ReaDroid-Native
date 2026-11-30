@@ -8,9 +8,31 @@ trap 'rm -rf "$work"' EXIT
 mkdir -p "$work/classes" "$work/headers"
 javac -encoding UTF-8 -h "$work/headers" -d "$work/classes" \
   "$bridge/java/com/readroid/app/NativeInstructionBridge.java" \
-  "$bridge/tests/java/NativeInstructionContract.java"
+  "$bridge/tests/java/NativeInstructionContract.java" \
+  "$bridge/java/com/readroid/app/DisassemblyViewerModel.java" \
+  "$bridge/tests/java/DisassemblyViewerContract.java"
 cc -std=c11 -Wall -Wextra -Werror -fPIC -shared \
   -I"$JAVA_HOME/include" -I"$JAVA_HOME/include/linux" -I"$work/headers" \
   "$bridge/src/jni_instruction.c" "$bridge/target/release/libnegrodroid_jni_bridge.a" \
   -ldl -lpthread -lm -o "$work/libnegrodroid_instruction_lab.so"
 java -Xcheck:jni -cp "$work/classes" com.readroid.app.NativeInstructionContract "$work/libnegrodroid_instruction_lab.so"
+java -Xcheck:jni -cp "$work/classes" com.readroid.app.DisassemblyViewerContract "$work/libnegrodroid_instruction_lab.so"
+# Ensure presentation names never drift from the frozen Rust registry.
+python3 - "$root" <<'PY'
+import pathlib, re, sys
+root = pathlib.Path(sys.argv[1])
+rust = (root / "engine/core/src/instruction_metadata.rs").read_text()
+java = (root / "engine/android-bridge/java/com/readroid/app/DisassemblyViewerModel.java").read_text()
+section = rust.split("pub fn family_name", 1)[1].split("fn x86_family", 1)[0]
+blocks = re.findall(r"Architecture::(?:X86\|Architecture::X64|A32|Thumb|A64)=>match id\{(.*?)_=>None", section, re.S)
+expected = []
+for index, block in enumerate(blocks):
+    values = {int(i): name for i, name in re.findall(r'(\d+)=>Some\("([^"]+)"\)', block)}
+    if index == 0:
+        values[0] = ""
+    expected.append([values[i] for i in range(len(values))])
+registry = java.split("String[][] FAMILIES = {", 1)[1].split("};", 1)[0]
+actual = [re.findall(r'"([^"]*)"', line) for line in registry.splitlines() if line.strip().startswith("{")]
+assert len(expected) == 4 and actual == expected, "NDIM family registry drift"
+print("NDIM_VIEWER_REGISTRY_PARITY_PASS")
+PY
