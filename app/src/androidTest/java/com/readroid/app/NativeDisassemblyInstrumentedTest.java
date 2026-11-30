@@ -885,6 +885,33 @@ public final class NativeDisassemblyInstrumentedTest {
         }
         System.out.println("NDXR_ANDROID_AUDIT_PASS data_navigation_blocked paging stale_owner unsigned");
     }
+    @Test public void dataFlowBudgetNoticeIsOwnedByDialog() throws Exception{
+        if(!BuildConfig.NATIVE_DISASSEMBLY_ENABLED)return;
+        System.loadLibrary("negrodroid_disassembly");
+        byte[] dense=new byte[2000];for(int i=0;i<dense.length;i+=2){dense[i]=1;dense[i+1]=0x30;}
+        NativeDataFlowBridge.Session df=NativeDataFlowBridge.open(dense,4,0);
+        InteractiveDisassemblyModel.View view=InteractiveDisassemblyModel.decode(dense,4,0);
+        NativeDataFlowBridge.Page accesses=df.page(2,999,0,64);
+        try{df.page(3,999,0,64);fail("budget");}catch(NativeDataFlowBridge.BudgetExceeded expected){}
+        assertEquals(15,df.page(6,999,0,64).total);
+        try(androidx.test.core.app.ActivityScenario<MainActivity> scenario=androidx.test.core.app.ActivityScenario.launch(MainActivity.class)){
+            scenario.onActivity(a->{
+                java.util.concurrent.atomic.AtomicInteger queryMode=new java.util.concurrent.atomic.AtomicInteger(-1);
+                android.app.AlertDialog dialog=DataFlowExplorerDialog.show(a,view,accesses,999,()->true,
+                    (owner,mode,id,start)->{queryMode.set(mode);assertEquals(999,id);assertEquals(0,start);},(owner,row)->fail("unexpected navigation"));
+                assertNotNull(dialog);
+                DataFlowExplorerDialog.showBudgetNotice(dialog);
+                android.view.View notice=dialog.getWindow().getDecorView().findViewWithTag("nddf-query-notice");
+                assertNotNull(notice);assertEquals(android.view.View.VISIBLE,notice.getVisibility());
+                android.widget.Button search=find(dialog.getWindow().getDecorView(),android.widget.Button.class,v->"Consultar fluxo".contentEquals(v.getText()));
+                assertNotNull(search);search.performClick();
+                assertEquals(2,queryMode.get());assertEquals(android.view.View.GONE,notice.getVisibility());
+                dialog.dismiss();DataFlowExplorerDialog.showBudgetNotice(dialog);
+                assertFalse(dialog.isShowing());
+            });
+        }
+        System.out.println("NDDF_ANDROID_BUDGET_AUDIT_PASS typed_limit independent_queries inline_notice dismissed_owner");
+    }
     @Test public void dataFlowExplorerVerifiedNavigation() throws Exception{
         if(!BuildConfig.NATIVE_DISASSEMBLY_ENABLED)return;
         java.io.File apk=java.io.File.createTempFile("data_flow_ui_",".apk",InstrumentationRegistry.getInstrumentation().getTargetContext().getCacheDir());
