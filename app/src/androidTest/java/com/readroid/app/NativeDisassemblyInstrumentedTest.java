@@ -436,6 +436,73 @@ public final class NativeDisassemblyInstrumentedTest {
                 +" process_pss_before_kib="+memoryBefore.getTotalPss()+" process_pss_after_kib="+memoryAfter.getTotalPss());
         }finally{apk.delete();}
     }
+    @Test public void universalPaginationUiNavigatesAndStopsAtPartialBoundary() throws Exception{
+        if(!BuildConfig.NATIVE_DISASSEMBLY_ENABLED)return;
+        java.io.File apk=java.io.File.createTempFile("pagination_ui_",".apk",InstrumentationRegistry.getInstrumentation().getTargetContext().getCacheDir());
+        try{
+            byte[] partial=peFixture();partial[519]=0x0f;
+            try(java.util.zip.ZipOutputStream z=new java.util.zip.ZipOutputStream(new java.io.FileOutputStream(apk))){
+                z.putNextEntry(new java.util.zip.ZipEntry("assets/elf.bin"));z.write(elfFixture());z.closeEntry();
+                z.putNextEntry(new java.util.zip.ZipEntry("assets/pe.bin"));z.write(partial);z.closeEntry();
+            }
+            String before=ApkIntegrity.sha256(apk);
+            java.lang.reflect.Field field=ExplorerView.class.getDeclaredField("disassemblyDialog");field.setAccessible(true);
+            java.lang.reflect.Method preview=ExplorerView.class.getDeclaredMethod("previewExecutableCatalog",ExplorerView.EditSession.class,String.class);preview.setAccessible(true);
+            java.util.concurrent.atomic.AtomicReference<ExplorerView> explorer=new java.util.concurrent.atomic.AtomicReference<>();
+            try(androidx.test.core.app.ActivityScenario<MainActivity> scenario=androidx.test.core.app.ActivityScenario.launch(MainActivity.class)){
+                for(int format=1;format<=2;format++){
+                    final boolean elf=format==1;
+                    scenario.onActivity(a->{try{
+                        ExplorerView e=new ExplorerView(a,new android.widget.LinearLayout(a));e.setFiles(new org.json.JSONArray(),apk);explorer.set(e);
+                        preview.invoke(e,e.captureEditSession(),elf?"assets/elf.bin":"assets/pe.bin");
+                    }catch(Exception e){throw new AssertionError(e);}});
+                    android.app.AlertDialog catalog=awaitDialog(scenario,explorer,field,null);
+                    scenario.onActivity(a->{
+                        android.view.View root=catalog.getWindow().getDecorView();
+                        android.widget.EditText offset=find(root,android.widget.EditText.class,v->String.valueOf(v.getHint()).startsWith("Offset relativo"));
+                        android.widget.EditText length=find(root,android.widget.EditText.class,v->String.valueOf(v.getHint()).startsWith("Bytes"));
+                        assertNotNull(offset);assertNotNull(length);offset.setText("0");length.setText("4");
+                        catalog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).performClick();
+                    });
+                    android.app.AlertDialog first=awaitDialog(scenario,explorer,field,catalog);
+                    scenario.onActivity(a->{
+                        android.view.View root=first.getWindow().getDecorView();
+                        android.widget.Button previous=find(root,android.widget.Button.class,v->"Janela anterior".contentEquals(v.getText()));
+                        android.widget.Button next=find(root,android.widget.Button.class,v->"Próxima janela".contentEquals(v.getText()));
+                        assertNotNull(previous);assertNotNull(next);assertFalse(previous.isEnabled());assertTrue(next.isEnabled());
+                        next.performClick();
+                    });
+                    android.app.AlertDialog second=awaitDialog(scenario,explorer,field,first);
+                    scenario.onActivity(a->{
+                        android.view.View root=second.getWindow().getDecorView();
+                        assertNotNull(find(root,android.widget.TextView.class,v->String.valueOf(v.getText()).contains("Janela: offset relativo 4")));
+                        android.widget.Button previous=find(root,android.widget.Button.class,v->"Janela anterior".contentEquals(v.getText()));
+                        android.widget.Button next=find(root,android.widget.Button.class,v->"Próxima janela".contentEquals(v.getText()));
+                        assertNotNull(previous);assertNotNull(next);assertTrue(previous.isEnabled());assertEquals(elf,next.isEnabled());
+                        previous.performClick();
+                    });
+                    android.app.AlertDialog restored=awaitDialog(scenario,explorer,field,second);
+                    scenario.onActivity(a->{
+                        android.view.View root=restored.getWindow().getDecorView();
+                        assertNotNull(find(root,android.widget.TextView.class,v->String.valueOf(v.getText()).contains("Janela: offset relativo 0")));
+                        android.widget.Button next=find(root,android.widget.Button.class,v->"Próxima janela".contentEquals(v.getText()));
+                        assertNotNull(next);next.performClick();
+                        // Close while the worker is active; delivery must not reopen this dialog.
+                        restored.dismiss();
+                        explorer.get().setFiles(new org.json.JSONArray(),null);
+                    });
+                    long deadline=android.os.SystemClock.elapsedRealtime()+10000;
+                    java.lang.reflect.Field busyField=ExplorerView.class.getDeclaredField("DISASSEMBLY_BUSY");busyField.setAccessible(true);
+                    java.util.concurrent.atomic.AtomicBoolean busy=(java.util.concurrent.atomic.AtomicBoolean)busyField.get(null);
+                    while(busy.get()&&android.os.SystemClock.elapsedRealtime()<deadline)android.os.SystemClock.sleep(50);
+                    assertFalse(busy.get());
+                    scenario.onActivity(a->{try{assertNull(field.get(explorer.get()));}catch(Exception e){throw new AssertionError(e);}});
+                }
+            }
+            assertEquals(before,ApkIntegrity.sha256(apk));
+            System.out.println("NDUC_ANDROID_PAGINATION_UI_PASS both_formats partial_stop previous rebind");
+        }finally{apk.delete();}
+    }
     @Test public void realBackendWithExplicitVariantExpectation(){
         String arg=InstrumentationRegistry.getArguments().getString("nativeDisassemblyExpected");
         assertNotNull(arg);boolean enabled=Boolean.parseBoolean(arg);
