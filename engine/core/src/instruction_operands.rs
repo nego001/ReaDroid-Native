@@ -130,6 +130,7 @@ fn thumb(i:t::Instruction)->Projection{
         LiteralLoad{register,target}=>vec![ar(register),Operand::LiteralMemory{target:tt(target),bits:32}],
         ShiftImmediate{kind,amount,destination,source}=>vec![ar(destination),Operand::ThumbShifted{register:source,shift:kind,amount}],
         AddSub{destination,source,operand,..}=>vec![ar(destination),ar(source),match operand{t::Operand::Register(n)=>ar(n),t::Operand::Immediate(n)=>imm(u64::from(n),u64::from(n),3,0)}],
+        Alu{kind:t::AluKind::Rsb,rdn,source}=>vec![ar(rdn),ar(source),imm(0,0,0,0)],
         Alu{rdn,source,..}=>vec![ar(rdn),ar(source)],
         MemoryImmediate{kind,base,register,displacement,..}=>vec![ar(register),ai(base,i32::from(displacement),tm_bits(kind),IndexMode::Offset)],
         MemoryWord{base,register,displacement,..}=>vec![ar(register),ai(base,i32::from(displacement),32,IndexMode::Offset)],
