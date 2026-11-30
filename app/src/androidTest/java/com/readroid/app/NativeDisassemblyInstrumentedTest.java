@@ -885,6 +885,34 @@ public final class NativeDisassemblyInstrumentedTest {
         }
         System.out.println("NDXR_ANDROID_AUDIT_PASS data_navigation_blocked paging stale_owner unsigned");
     }
+    @Test public void dataFlowAuditDistinguishesBlockOrigins() throws Exception{
+        if(!BuildConfig.NATIVE_DISASSEMBLY_ENABLED)return;
+        System.loadLibrary("negrodroid_disassembly");
+        byte[] raw={(byte)0x89,(byte)0xd8,0x48,(byte)0x89,(byte)0xc1,(byte)0xc3};
+        InteractiveDisassemblyModel.View view=InteractiveDisassemblyModel.decode(raw,2,0);
+        NativeDataFlowBridge.Session df=NativeDataFlowBridge.open(raw,2,0);
+        df.verifyView(view);
+        NativeDataFlowBridge.Page input=df.page(3,0,0,64),definition=df.page(4,1,0,64);
+        assertEquals(1,input.total);assertEquals(1,input.records.get(0).detail);
+        assertEquals(-1,DataFlowExplorerDialog.instruction(input,input.records.get(0)));
+        assertEquals(0,DataFlowExplorerDialog.instruction(definition,definition.records.get(0)));
+        try(androidx.test.core.app.ActivityScenario<MainActivity> scenario=androidx.test.core.app.ActivityScenario.launch(MainActivity.class)){
+            scenario.onActivity(a->{
+                java.util.concurrent.atomic.AtomicInteger mode=new java.util.concurrent.atomic.AtomicInteger(-1);
+                java.util.concurrent.atomic.AtomicBoolean current=new java.util.concurrent.atomic.AtomicBoolean(true);
+                android.app.AlertDialog dialog=DataFlowExplorerDialog.show(a,view,input,0,current::get,(d,m,id,n)->{mode.set(m);assertEquals(0,id);assertEquals(0,n);},(d,row)->fail("block input is not an instruction"));
+                android.view.View root=dialog.getWindow().getDecorView();
+                android.widget.Button open=find(root,android.widget.Button.class,v->"Abrir instrução".contentEquals(v.getText()));
+                android.widget.Button block=find(root,android.widget.Button.class,v->"Ver vivacidade na entrada do bloco".contentEquals(v.getText()));
+                assertNotNull(open);assertNotNull(block);assertFalse(open.isEnabled());assertTrue(block.isEnabled());
+                block.performClick();assertEquals(8,mode.get());
+                current.set(false);mode.set(-1);block.performClick();assertEquals(-1,mode.get());
+                dialog.dismiss();
+                assertNull(DataFlowExplorerDialog.show(a,view,input,0,current::get,(d,m,id,n)->fail("stale query"),(d,row)->fail("stale row")));
+            });
+        }
+        System.out.println("NDDF_ANDROID_AUDIT_PASS block_input_identity stale_owner");
+    }
     @Test public void dataFlowExplorerVerifiedNavigation() throws Exception{
         if(!BuildConfig.NATIVE_DISASSEMBLY_ENABLED)return;
         java.io.File apk=java.io.File.createTempFile("data_flow_ui_",".apk",InstrumentationRegistry.getInstrumentation().getTargetContext().getCacheDir());
