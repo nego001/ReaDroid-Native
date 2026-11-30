@@ -40,6 +40,17 @@ final class DisassemblyExplorerDialog {
             +"\nFamílias, não assembly completo. Restante da seção: "+window.remaining+" B.";
         return showPage(activity,window.view,window.view.consumed+window.view.remaining,description,current);
     }
+    static AlertDialog showExecutable(Activity activity,NativeExecutableBridge.Window window,BooleanSupplier current){
+        boolean pe=window.region.format==NativeExecutableBridge.PE;
+        String description=(pe?"PE":"ELF")+" • seção #"+window.region.section
+            +(pe?" "+ExecutableExplorerDialog.sectionName(window.region.name()):"")+" • "+window.view.stop
+            +"\nOffset no arquivo: "+OperandPresentation.hex(window.fileOffset)
+            +(pe?" • RVA: "+OperandPresentation.hex(window.relativeVirtualAddress().getAsLong())+"\nVA preferencial: ":"\nVA: ")
+            +OperandPresentation.hex(window.view.start)
+            +"\nOffset de pesquisa relativo à janela; CRC da entrada verificado."
+            +"\nFamílias, não assembly completo. Restante da seção: "+window.remaining+" B.";
+        return showPage(activity,window.view,window.view.consumed+window.view.remaining,description,current);
+    }
     private static AlertDialog showPage(Activity activity,InteractiveDisassemblyModel.View page,int shown,String description,BooleanSupplier current){
         if(!current.getAsBoolean()||!BuildConfig.NATIVE_DISASSEMBLY_ENABLED)return null;
         LinearLayout root=new LinearLayout(activity);root.setOrientation(LinearLayout.VERTICAL);
