@@ -18,14 +18,26 @@ import java.util.function.BooleanSupplier;
 final class DisassemblyExplorerDialog {
     private DisassemblyExplorerDialog(){}
     static AlertDialog show(Activity activity,InteractiveDisassemblyModel.View page,long entrySize,int shown,BooleanSupplier current){
+        String description="Entrada: "+entrySize+" bytes • "+page.stop+"\n"
+            +(entrySize>shown?"Prefixo parcial; CRC completo não verificado.":"Entrada completa; CRC verificado.")
+            +"\nOffsets da entrada; famílias, não assembly completo.";
+        return showPage(activity,page,shown,description,current);
+    }
+    static AlertDialog showElf(Activity activity,NativeElfExplorerBridge.Window window,BooleanSupplier current){
+        String description="ELF • seção #"+window.region.section+" • "+window.view.stop
+            +"\nOffset no arquivo: "+OperandPresentation.hex(window.fileOffset)
+            +" • VA: "+OperandPresentation.hex(window.view.start)
+            +"\nOffset de pesquisa relativo à janela; CRC da entrada verificado."
+            +"\nFamílias, não assembly completo. Restante da seção: "+window.remaining+" B.";
+        return showPage(activity,window.view,window.view.consumed+window.view.remaining,description,current);
+    }
+    private static AlertDialog showPage(Activity activity,InteractiveDisassemblyModel.View page,int shown,String description,BooleanSupplier current){
         if(!current.getAsBoolean()||!BuildConfig.NATIVE_DISASSEMBLY_ENABLED)return null;
         LinearLayout root=new LinearLayout(activity);root.setOrientation(LinearLayout.VERTICAL);
         root.setPadding(16,8,16,8);
         TextView status=new TextView(activity);
         status.setText("Somente leitura • "+page.consumed+"/"+shown+" bytes decodificados\n"
-            +"Entrada: "+entrySize+" bytes • "+page.stop+"\n"
-            +(entrySize>shown?"Prefixo parcial; CRC completo não verificado.":"Entrada completa; CRC verificado.")
-            +"\nOffsets da entrada; famílias, não assembly completo.");
+            +description);
         root.addView(status);
         Spinner mode=new Spinner(activity);
         String[] modes={"Endereço (hex)","Offset","Família","Operando","Hexadecimal","Cobertura"};
