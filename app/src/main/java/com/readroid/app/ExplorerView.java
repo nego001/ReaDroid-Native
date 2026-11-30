@@ -54,6 +54,14 @@ public final class ExplorerView {
 
     private static final java.util.concurrent.atomic.AtomicBoolean DISASSEMBLY_BUSY = new java.util.concurrent.atomic.AtomicBoolean();
 
+    private Thread disassemblyWorker;
+    private android.app.AlertDialog disassemblyDialog;
+
+    private void invalidateDisassembly() {
+        if(disassemblyWorker!=null) disassemblyWorker.interrupt();
+        if(disassemblyDialog!=null){disassemblyDialog.dismiss();disassemblyDialog=null;}
+    }
+
     static final class EditSession {
         final java.io.File source;
         final long generation;
@@ -349,6 +357,7 @@ public final class ExplorerView {
         // Called when a candidate APK is accepted (or when the workspace is
         // cleared). Never let an older edit dialog mutate this new binding.
         projectGeneration++;
+        invalidateDisassembly();
         this.apkFile = apkFile;
         this.indexFile = null;
         indexUnavailable = false; // A new APK starts a fresh browsing session.
@@ -731,26 +740,45 @@ public final class ExplorerView {
             return;
         }
         try {
-            new Thread(()->{
+            Thread worker=new Thread(()->{
+                NativeDisassemblyBackend.Result result=null;
+                long entrySize=0;
+                int shown=0;
                 try {
                     ApkHexPreview.Prefix prefix=ApkHexPreview.readPrefix(session.source,path);
                     byte[] bytes=prefix.bytes();
-                    NativeDisassemblyBackend.Result result=NativeDisassemblyBackend.decode(bytes,arch,0);
-                    activity.runOnUiThread(()->{
-                        if(!currentDisassembly(session))return;
-                        if(result.status==NativeDisassemblyBackend.Status.AVAILABLE)
-                            DisassemblyExplorerDialog.show(activity,result.view,prefix.size,bytes.length,()->currentDisassembly(session));
-                        else new android.app.AlertDialog.Builder(activity).setTitle("Análise indisponível")
-                            .setMessage("Entrada vazia, alinhamento inválido ou motor indisponível: "+result.status)
-                            .setPositiveButton("OK",null).show();
-                    });
+                    entrySize=prefix.size;shown=bytes.length;
+                    if(!Thread.currentThread().isInterrupted())
+                        result=NativeDisassemblyBackend.decode(bytes,arch,0);
                 } catch(Exception|OutOfMemoryError failure){
-                    activity.runOnUiThread(()->showForCurrentSession(session,()->new android.app.AlertDialog.Builder(activity)
-                        .setTitle("Análise indisponível").setMessage("Não foi possível ler a entrada.")
-                        .setPositiveButton("OK",null).show()));
-                } finally {DISASSEMBLY_BUSY.set(false);}
-            },"apk-disassembly-preview").start();
-        } catch(RuntimeException|Error failure){DISASSEMBLY_BUSY.set(false);throw failure;}
+                    // Never expose source paths or stale results.
+                } finally {
+                    final NativeDisassemblyBackend.Result decoded=Thread.currentThread().isInterrupted()?null:result;
+                    final long size=entrySize;final int count=shown;
+                    final Thread owner=Thread.currentThread();
+                    try {
+                        activity.runOnUiThread(()->{
+                            try {
+                                if(!currentDisassembly(session)||owner.isInterrupted())return;
+                                if(decoded!=null&&decoded.status==NativeDisassemblyBackend.Status.AVAILABLE){
+                                    if(disassemblyDialog!=null)disassemblyDialog.dismiss();
+                                    disassemblyDialog=DisassemblyExplorerDialog.show(activity,decoded.view,size,count,()->currentDisassembly(session));
+                                }else{
+                                    new android.app.AlertDialog.Builder(activity).setTitle("Análise indisponível")
+                                        .setMessage(decoded==null?"Não foi possível ler a entrada.":"Entrada vazia, alinhamento inválido ou motor indisponível: "+decoded.status)
+                                        .setPositiveButton("OK",null).show();
+                                }
+                            } finally {
+                                if(disassemblyWorker==owner)disassemblyWorker=null;
+                                DISASSEMBLY_BUSY.set(false);
+                            }
+                        });
+                    } catch(RuntimeException|Error deliveryFailure){DISASSEMBLY_BUSY.set(false);throw deliveryFailure;}
+                }
+            },"apk-disassembly-preview");
+            disassemblyWorker=worker;
+            worker.start();
+        } catch(RuntimeException|Error failure){disassemblyWorker=null;DISASSEMBLY_BUSY.set(false);throw failure;}
     }
 
     private void previewHex(EditSession session, String path) {
