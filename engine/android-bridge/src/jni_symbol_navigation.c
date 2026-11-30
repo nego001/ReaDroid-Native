@@ -41,6 +41,6 @@ JNIEXPORT jint JNICALL Java_com_readroid_app_NativeSymbolBridge_abiVersion(JNIEn
 JNIEXPORT jbyteArray JNICALL Java_com_readroid_app_NativeSymbolBridge_nativeCatalog(JNIEnv *env,jclass cls,jbyteArray input){
     (void)cls;return call(env,input,0,0,0,0,0);
 }
-JNIEXPORT jbyteArray JNICALL Java_com_readroid_app_NativeSymbolBridge_nativePage(JNIEnv *env,jclass cls,jbyteArray input,jint format,jint section,jlong relative,jint length,jint state){
+JNIEXPORT jbyteArray JNICALL Java_com_readroid_app_NativeSymbolBridge_nativePage(JNIEnv *env,jclass cls,jbyteArray input,jint format,jint section,jlong relative,jint length){
     (void)cls;return call(env,input,1,format,section,relative,length);
 }
