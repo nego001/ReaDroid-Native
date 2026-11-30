@@ -30,13 +30,29 @@ final class NativeSymbolBridge {
     static final class Session {
         private final byte[] snapshot;
         final NativeExecutableBridge.Catalog executable;
+        private final NativeExecutableBridge.Session decoder;
         final List<Table> tables;
         private Session(byte[] input,boolean owned){
             if(input==null||input.length==0||input.length>NativeExecutableBridge.MAX_INPUT)throw new IllegalArgumentException("invalid symbol snapshot");
             snapshot=owned?input:input.clone();
             if(abiVersion()!=1)throw new IllegalStateException("unsupported symbol ABI");
-            executable=NativeExecutableBridge.openOwned(snapshot).catalog;
+            decoder=NativeExecutableBridge.openOwned(snapshot);executable=decoder.catalog;
             tables=parseCatalog(nativeCatalog(snapshot),snapshot.length,executable);
+        }
+        ExecutablePagination openCandidate(int table,long start,int limit,int selected){
+            Page verified=page(table,start,limit);
+            if(selected<0||selected>=verified.entries.size())throw new IllegalArgumentException("invalid symbol selection");
+            Entry e=verified.entries.get(selected);
+            if(!e.candidate())throw new IllegalArgumentException("symbol is not a candidate");
+            NativeExecutableBridge.Region region=null;
+            for(NativeExecutableBridge.Region r:executable.regions)if(r.section==e.section)region=r;
+            if(region==null)throw new IllegalStateException("missing region");
+            long extent=region.size-e.relative;
+            if(e.declaredSize.isPresent())extent=Math.min(extent,e.declaredSize.getAsLong());
+            int a=executable.architecture,align=a==3||a==5?4:a==4?2:1;
+            int length=(int)Math.min(extent,4096);length-=length%align;
+            if(length==0)throw new IllegalArgumentException("no aligned symbol window");
+            return ExecutablePagination.open(decoder,executable.format,e.section,e.relative,length,0);
         }
         Page page(int table,long start,int limit){
             if(start<0||limit<1||limit>MAX_PAGE||(executable.format==2&&start>MAX_COFF_CURSOR)||tables.stream().noneMatch(t->t.section==table))
