@@ -26,6 +26,16 @@ public final class NativeReferenceContract {
             byte[] bad=packet.clone();bad[i]^=1;
             malformed(()->NativeReferenceBridge.parse(bad,raw.length,pc,meta,operands,3,0,0x1001,0,128));
         }
+        session.verifyView(InteractiveDisassemblyModel.decode(raw,2,pc));
+        final NativeReferenceBridge.Session verified=session;
+        byte[] changed=raw.clone();changed[3]=(byte)0xfe;
+        malformed(()->verified.verifyView(InteractiveDisassemblyModel.decode(changed,2,pc)));
+        malformed(()->verified.verifyView(InteractiveDisassemblyModel.decode(raw,2,pc+1)));
+        Thread.currentThread().interrupt();
+        try{
+            try{verified.page(3,0,0x1001,0,1);throw new AssertionError("cancelled query");}catch(java.util.concurrent.CancellationException expected){}
+            try{NativeReferenceBridge.open(raw,2,pc);throw new AssertionError("cancelled session");}catch(java.util.concurrent.CancellationException expected){}
+        }finally{Thread.interrupted();}
         raw[2]=0;check(session.page(3,0,0x1001,0,1).total==1);
         byte[] dense=new byte[3501];java.nio.ByteBuffer bb=java.nio.ByteBuffer.wrap(dense).order(java.nio.ByteOrder.LITTLE_ENDIAN);
         for(int i=0;i<700;i++){bb.put((byte)0xe9);bb.putInt(3500-(i+1)*5);}bb.put((byte)0xc3);
@@ -45,6 +55,7 @@ public final class NativeReferenceContract {
             byte[] bytes=a<=2?new byte[]{(byte)0x90}:a==3?new byte[]{0,(byte)0xf0,0x20,(byte)0xe3}:a==4?new byte[]{0,(byte)0xbf}:new byte[]{0x1f,0x20,3,(byte)0xd5};
             check(NativeReferenceBridge.open(bytes,a,0).page(1,0,0,0,128).total==0);
         }
+        System.out.println("NDXR_REFERENCE_AUDIT_PASS exact_bytes mismatch cancellation");
         System.out.println("NDXR_HOST_JNI_PASS five_modes stable_pages operand_validation immutable_snapshot segmented indirect unsigned");
     }
 }
