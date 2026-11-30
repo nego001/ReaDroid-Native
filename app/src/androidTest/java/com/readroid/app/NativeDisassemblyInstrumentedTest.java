@@ -192,6 +192,38 @@ public final class NativeDisassemblyInstrumentedTest {
             System.out.println("NDEL_ANDROID_UI_FLOW_PASS");
         }finally{apk.delete();}
     }
+    @Test public void peSnapshotCatalogAndWindowOnAndroid() throws Exception {
+        byte[] raw=new byte[1024];
+        java.nio.ByteBuffer b=java.nio.ByteBuffer.wrap(raw).order(java.nio.ByteOrder.LITTLE_ENDIAN);
+        raw[0]='M';raw[1]='Z';b.putInt(60,128);b.putInt(128,0x4550);
+        b.putShort(132,(short)0x8664);b.putShort(134,(short)2);b.putShort(148,(short)128);b.putShort(150,(short)2);
+        int o=152;b.putShort(o,(short)0x20b);b.putInt(o+16,0x1000);b.putLong(o+24,0x140000000L);
+        b.putInt(o+32,4096);b.putInt(o+36,512);b.putInt(o+56,0x3000);b.putInt(o+60,512);
+        int s=280;System.arraycopy(new byte[]{'.','t','e','x','t'},0,raw,s,5);
+        b.putInt(s+8,600);b.putInt(s+12,0x1000);b.putInt(s+16,512);b.putInt(s+20,512);b.putInt(s+36,0x60000020);
+        s+=40;b.putInt(s+8,100);b.putInt(s+12,0x2000);b.putInt(s+36,0x60000020);
+        java.util.Arrays.fill(raw,512,1024,(byte)0x90);
+        java.io.File apk=java.io.File.createTempFile("pe_android_",".apk",InstrumentationRegistry.getInstrumentation().getTargetContext().getCacheDir());
+        try{
+            try(java.util.zip.ZipOutputStream z=new java.util.zip.ZipOutputStream(new java.io.FileOutputStream(apk))){
+                z.putNextEntry(new java.util.zip.ZipEntry("assets/fixture.dll"));z.write(raw);z.closeEntry();
+            }
+            String before=ApkIntegrity.sha256(apk);
+            byte[] snapshot=ApkPeSnapshot.read(apk,"assets/fixture.dll");assertArrayEquals(raw,snapshot);
+            if(!BuildConfig.NATIVE_DISASSEMBLY_ENABLED){
+                try{NativePeBackend.open(snapshot);fail("disabled PE backend loaded");}catch(IllegalStateException expected){}
+            }else{
+                NativePeExplorerBridge.Session session=NativePeBackend.open(snapshot);
+                assertEquals(2,session.catalog.architecture);assertEquals(1,session.catalog.regions.size());
+                assertEquals(".text",PeExplorerDialog.sectionName(session.catalog.regions.get(0).name()));
+                NativePeExplorerBridge.Window w=session.window(0,4,8,0);
+                assertEquals(0x1004L,w.rva);assertEquals(516L,w.fileOffset);assertEquals(0x140001004L,w.view.start);
+                assertEquals(8,w.view.lines.size());assertEquals(12L,w.next.getAsLong());
+                assertEquals("Nop",w.view.lines.get(0).family);
+            }
+            assertEquals(before,ApkIntegrity.sha256(apk));
+        }finally{apk.delete();}
+    }
     @Test public void realBackendWithExplicitVariantExpectation(){
         String arg=InstrumentationRegistry.getArguments().getString("nativeDisassemblyExpected");
         assertNotNull(arg);boolean enabled=Boolean.parseBoolean(arg);
