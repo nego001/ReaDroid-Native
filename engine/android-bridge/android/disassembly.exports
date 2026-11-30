@@ -10,5 +10,8 @@
     Java_com_readroid_app_NativePeExplorerBridge_abiVersion;
     Java_com_readroid_app_NativePeExplorerBridge_nativeCatalog;
     Java_com_readroid_app_NativePeExplorerBridge_nativeWindow;
+    Java_com_readroid_app_NativeExecutableBridge_abiVersion;
+    Java_com_readroid_app_NativeExecutableBridge_nativeCatalog;
+    Java_com_readroid_app_NativeExecutableBridge_nativeWindow;
   local: *;
 };
