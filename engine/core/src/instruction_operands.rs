@@ -111,7 +111,7 @@ fn x86(i:&x::Instruction)->Projection{
         HorizontalFloat{format,destination,source,..}=>vec![xmm(i,destination,float_memory(format,128)),xmm(i,source,float_memory(format,128))],
         AvxFloat{format,width,destination,source1,source2,..}=>vector_float(i,format,width,destination,source1,source2,x::WriteMask::None),
         EvexFloat{format,width,destination,source1,source2,mask,..}=>vector_float(i,format,width,destination,source1,source2,mask),
-        EvexInteger{width,lane_bits,destination,source1,source2,mask,broadcast,..}=>vector_binary(i,width,lane_bits,destination,source1,source2,mask,broadcast),
+        EvexInteger{lane_bits,destination,source1,source2,mask,broadcast,..}=>vector_binary(i,x::VectorWidth::Bits512,lane_bits,destination,source1,source2,mask,broadcast),
         VectorLogical{width,lane_bits,destination,source1,source2,mask,broadcast,..}=>vector_binary(i,width,lane_bits,destination,source1,source2,mask,broadcast),
         VectorArithmetic{width,lane_bits,destination,source1,source2,mask,broadcast,control,..}=>{
             let mut v=vector_binary(i,width,lane_bits,destination,source1,source2,mask,broadcast);
