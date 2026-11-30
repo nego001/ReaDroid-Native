@@ -1,0 +1,83 @@
+name: Android disassembly integration laboratory
+on:
+  push:
+    branches: [validation/u4-5-android-disassembly]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  android-disassembly:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        api: [29, 35]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - uses: android-actions/setup-android@v4.0.3
+        with:
+          packages: 'ndk;27.2.12479018 platforms;android-35 build-tools;35.0.0'
+      - name: Build and verify two hardened Android ELF libraries
+        shell: bash
+        run: |
+          set -euo pipefail
+          rustup toolchain install 1.85.1 --profile minimal
+          rustup target add --toolchain 1.85.1 aarch64-linux-android x86_64-linux-android
+          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/27.2.12479018"
+          work="$(mktemp -d)"
+          bash engine/android-bridge/android/build-disassembly.sh "$work"
+          echo "NATIVE_DISASSEMBLY_DIR=$work/libs" >> "$GITHUB_ENV"
+      - name: Verify QA and release isolation with debug opt-in
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 tests/test_gradle_classpath_retry.py
+          bash tests/gradle-classpath-retry.sh gradle --no-daemon "-PnegrodroidNativeDisassemblyDir=$NATIVE_DISASSEMBLY_DIR" :app:generateQaBuildConfig :app:generateReleaseBuildConfig :app:mergeQaNativeLibs :app:mergeReleaseNativeLibs
+      - name: Enable KVM
+        run: if [ -e /dev/kvm ]; then sudo chmod 666 /dev/kvm; fi
+      - name: Exercise disabled, enabled and restored Android backend
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          target: google_apis
+          arch: x86_64
+          profile: pixel_3a
+          cores: 2
+          ram-size: 3072M
+          disk-size: 4096M
+          disable-animations: true
+          emulator-options: -no-window -no-audio -no-boot-anim -gpu ${{ matrix.api == 35 && 'software' || 'swiftshader_indirect' }}
+          script: |
+            set -eu
+            testclass=com.readroid.app.NativeDisassemblyInstrumentedTest
+            for phase in default-initial native-opt-in default-restored; do
+              echo "NDOP_ANDROID_PHASE=$phase"
+              if [ "$phase" = native-opt-in ]; then
+                gradle --no-daemon :app:connectedDebugAndroidTest "-PnegrodroidNativeDisassemblyDir=$NATIVE_DISASSEMBLY_DIR" -Pandroid.testInstrumentationRunnerArguments.nativeDisassemblyExpected=true "-Pandroid.testInstrumentationRunnerArguments.class=$testclass"
+                python3 engine/android-bridge/android/verify_disassembly_package.py app/build true
+              else
+                gradle --no-daemon :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.nativeDisassemblyExpected=false "-Pandroid.testInstrumentationRunnerArguments.class=$testclass"
+                python3 engine/android-bridge/android/verify_disassembly_package.py app/build false
+              fi
+              adb shell am force-stop com.readroid.app
+            done
+            echo "NDOP_ANDROID_DEFAULT_NATIVE_DEFAULT_PASS api=${{ matrix.api }}"
+      - name: Preserve failed instrumentation diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ndop-android-api-${{ matrix.api }}-attempt-${{ github.run_attempt }}
+          path: |
+            app/build/outputs/androidTest-results/connected/
+            app/build/reports/androidTests/connected/
+          if-no-files-found: warn
+          retention-days: 7
