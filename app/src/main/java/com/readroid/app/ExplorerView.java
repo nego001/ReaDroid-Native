@@ -816,7 +816,27 @@ public final class ExplorerView {
             if(!active.getAsBoolean()||!currentDisassembly(session)||DISASSEMBLY_BUSY.get())return;
             runExecutableTask(session,()->pagination.search(mode,query),
                 result->showCrossWindowResults(session,pagination,result),active);
-        },selectedRow,(owner,row)->previewControlFlow(session,pagination,owner,row)));
+        },selectedRow,(owner,row)->previewControlFlow(session,pagination,owner,row),(owner,row)->previewReferences(session,pagination,owner,row)));
+    }
+    private void previewReferences(EditSession session,ExecutablePagination pagination,android.app.AlertDialog owner,int selectedRow){
+        java.util.function.BooleanSupplier active=()->disassemblyDialog==owner&&owner.isShowing();
+        if(!active.getAsBoolean()||!currentDisassembly(session)||DISASSEMBLY_BUSY.get())return;
+        runExecutableTask(session,()->{
+            NativeReferenceBridge.Session refs=pagination.references();
+            NativeReferenceBridge.Page page=refs.page(2,0,selectedRow,0,ReferenceExplorerDialog.PAGE_SIZE);
+            return new java.util.AbstractMap.SimpleImmutableEntry<>(refs,page);
+        },result->showReferences(session,pagination,result.getKey(),result.getValue(),selectedRow),active);
+    }
+    private void showReferences(EditSession session,ExecutablePagination pagination,NativeReferenceBridge.Session refs,NativeReferenceBridge.Page page,int originalRow){
+        ownDisassemblyDialog(ReferenceExplorerDialog.show(activity,pagination.current().view,page,originalRow,()->currentDisassembly(session),(owner,mode,segment,key,start)->{
+            java.util.function.BooleanSupplier active=()->disassemblyDialog==owner&&owner.isShowing();
+            if(!active.getAsBoolean()||!currentDisassembly(session)||DISASSEMBLY_BUSY.get())return;
+            runExecutableTask(session,()->refs.page(mode,segment,key,start,ReferenceExplorerDialog.PAGE_SIZE),
+                result->showReferences(session,pagination,refs,result,originalRow),active);
+        },(owner,row)->{
+            if(disassemblyDialog==owner&&owner.isShowing()&&currentDisassembly(session)&&!DISASSEMBLY_BUSY.get())
+                showExecutablePagination(session,pagination,row);
+        }));
     }
     private void previewControlFlow(EditSession session,ExecutablePagination pagination,android.app.AlertDialog owner,int selectedRow){
         java.util.function.BooleanSupplier active=()->disassemblyDialog==owner&&owner.isShowing();
