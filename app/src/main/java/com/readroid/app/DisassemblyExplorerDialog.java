@@ -40,7 +40,7 @@ final class DisassemblyExplorerDialog {
             +"\nFamílias, não assembly completo. Restante da seção: "+window.remaining+" B.";
         return showPage(activity,window.view,window.view.consumed+window.view.remaining,description,current);
     }
-    interface OpenGraph {void open(AlertDialog owner);}
+    interface OpenGraph {void open(AlertDialog owner,int selectedRow);}
     interface PageNavigation {void move(AlertDialog owner,boolean forward);}
     interface SectionSearch {void search(AlertDialog owner,InstructionSearchModel.Mode mode,String query);}
     static AlertDialog showExecutable(Activity activity,ExecutablePagination pagination,BooleanSupplier current,PageNavigation navigation,SectionSearch sectionSearch,int selectedRow,OpenGraph graph){
@@ -60,7 +60,7 @@ final class DisassemblyExplorerDialog {
     private static AlertDialog showPage(Activity activity,InteractiveDisassemblyModel.View page,int shown,String description,BooleanSupplier current){
         return showPage(activity,page,shown,description,current,null,false,false,null,0,null);
     }
-    private static AlertDialog showPage(Activity activity,InteractiveDisassemblyModel.View page,int shown,String description,BooleanSupplier current,PageNavigation navigation,boolean canPrevious,boolean canNext,SectionSearch sectionSearch,int selectedRow){
+    private static AlertDialog showPage(Activity activity,InteractiveDisassemblyModel.View page,int shown,String description,BooleanSupplier current,PageNavigation navigation,boolean canPrevious,boolean canNext,SectionSearch sectionSearch,int selectedRow,OpenGraph graph){
         if(!current.getAsBoolean()||!BuildConfig.NATIVE_DISASSEMBLY_ENABLED)return null;
         LinearLayout root=new LinearLayout(activity);root.setOrientation(LinearLayout.VERTICAL);
         root.setPadding(16,8,16,8);
@@ -134,7 +134,7 @@ final class DisassemblyExplorerDialog {
             void all(){List<Integer> all=new ArrayList<>();for(int i=0;i<page.lines.size();i++)all.add(i);display(all);}
         }
         Controller c=new Controller();
-        if(graph!=null)graphButton.setOnClickListener(v->{if(c.valid()&&dialog.isShowing())graph.open(dialog);});
+        if(graph!=null)graphButton.setOnClickListener(v->{if(c.valid()&&dialog.isShowing())graph.open(dialog,c.selected>=0?c.indices.get(c.selected):0);});
         if(navigation!=null){
             previousPage.setOnClickListener(v->{if(c.valid()&&dialog.isShowing())navigation.move(dialog,false);});
             nextPage.setOnClickListener(v->{if(c.valid()&&dialog.isShowing())navigation.move(dialog,true);});
