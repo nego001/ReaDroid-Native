@@ -1,0 +1,50 @@
+package com.readroid.app;
+
+import androidx.test.ext.junit.runners.AndroidJUnit4;
+import androidx.test.platform.app.InstrumentationRegistry;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import static org.junit.Assert.*;
+
+@RunWith(AndroidJUnit4.class)
+public final class NativeDisassemblyInstrumentedTest {
+    private static final class Fake implements NativeDisassemblyBackend.Driver {
+        int init,decode;boolean available;
+        public boolean initialize(){init++;return available;}
+        public InteractiveDisassemblyModel.View decode(byte[] b,int a,long pc){decode++;throw new AssertionError("unexpected decode");}
+    }
+    @Test public void disabledAndInvalidNeverInitialize(){
+        Fake f=new Fake();NativeDisassemblyBackend.Selector s=new NativeDisassemblyBackend.Selector(f);
+        assertEquals(NativeDisassemblyBackend.Status.DISABLED,s.decode(new byte[]{(byte)0x90},2,0,false).status);
+        assertEquals(NativeDisassemblyBackend.Status.INVALID_REQUEST,s.decode(new byte[0],2,0,true).status);
+        assertEquals(NativeDisassemblyBackend.Status.INVALID_REQUEST,s.decode(new byte[]{0},2,-1,true).status);
+        assertEquals(0,f.init);assertEquals(0,f.decode);
+    }
+    @Test public void failedInitializationLatches(){
+        Fake f=new Fake();NativeDisassemblyBackend.Selector s=new NativeDisassemblyBackend.Selector(f);
+        for(int i=0;i<2;i++)assertEquals(NativeDisassemblyBackend.Status.UNAVAILABLE,s.decode(new byte[]{(byte)0x90},2,0,true).status);
+        assertEquals(1,f.init);assertEquals(0,f.decode);
+    }
+    @Test public void realBackendWithExplicitVariantExpectation(){
+        String arg=InstrumentationRegistry.getArguments().getString("nativeDisassemblyExpected");
+        assertNotNull(arg);boolean enabled=Boolean.parseBoolean(arg);
+        assertEquals(enabled,BuildConfig.NATIVE_DISASSEMBLY_ENABLED);
+        byte[] bytes={(byte)0x90,0x48,(byte)0x83,(byte)0xc0,(byte)0xff,(byte)0xc3,0x0f};
+        byte[] before=bytes.clone();
+        NativeDisassemblyBackend.Result result=NativeDisassemblyBackend.decode(bytes,2,0x1000);
+        assertArrayEquals(before,bytes);
+        assertEquals(enabled?NativeDisassemblyBackend.Status.AVAILABLE:NativeDisassemblyBackend.Status.DISABLED,result.status);
+        if(!enabled){assertNull(result.view);return;}
+        assertNotNull(result.view);assertEquals(3,result.view.lines.size());
+        assertEquals(6,result.view.consumed);assertEquals(1,result.view.remaining);
+        assertEquals("rax",result.view.lines.get(1).operands.get(0));
+        assertEquals(1,InstructionSearchModel.search(result.view,InstructionSearchModel.Mode.OPERAND,"rax").indices.get(0).intValue());
+        for(int arch=1;arch<=5;arch++){
+            byte[] input=arch<=2?new byte[]{(byte)0x90}:arch==3?new byte[]{0,(byte)0xf0,0x20,(byte)0xe3}:arch==4?new byte[]{0,(byte)0xbf}:new byte[]{0x1f,0x20,3,(byte)0xd5};
+            NativeDisassemblyBackend.Result v=NativeDisassemblyBackend.decode(input,arch,0);
+            assertEquals(NativeDisassemblyBackend.Status.AVAILABLE,v.status);
+            assertEquals("Nop",v.view.lines.get(0).family);
+        }
+        System.out.println("NDOP_ANDROID_REAL_BACKEND_PASS");
+    }
+}
