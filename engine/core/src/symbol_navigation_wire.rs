@@ -45,8 +45,9 @@ pub fn page(input:&[u8],format:u8,table:u32,start:u64,limit:usize)->io::Result<V
         let mut cursor=0;
         while cursor<start{
             let p=x.coff_next(1)?;
-            cursor=p.next.ok_or_else(invalid)?;
-            if cursor>start{return Err(invalid())}
+            let next=p.next.unwrap_or(p.total);
+            if next<=cursor||next>start{return Err(invalid())}
+            cursor=next;
         }
         x.coff_next(limit)?
     };
