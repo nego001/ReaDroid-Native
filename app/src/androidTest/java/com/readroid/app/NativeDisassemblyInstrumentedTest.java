@@ -871,6 +871,68 @@ public final class NativeDisassemblyInstrumentedTest {
         }
         System.out.println("NDXR_ANDROID_AUDIT_PASS data_navigation_blocked paging stale_owner unsigned");
     }
+    @Test public void functionExplorerVerifiedWindow() throws Exception{
+        if(!BuildConfig.NATIVE_DISASSEMBLY_ENABLED)return;
+        java.io.File apk=java.io.File.createTempFile("function_ui_",".apk",InstrumentationRegistry.getInstrumentation().getTargetContext().getCacheDir());
+        try{
+            byte[] raw=elfFixture();byte[] code={(byte)0xe8,1,0,0,0,(byte)0xc3,(byte)0xc3};
+            System.arraycopy(code,0,raw,512,code.length);
+            try(java.util.zip.ZipOutputStream z=new java.util.zip.ZipOutputStream(new java.io.FileOutputStream(apk))){
+                z.putNextEntry(new java.util.zip.ZipEntry("assets/function.bin"));z.write(raw);z.closeEntry();
+            }
+            String before=ApkIntegrity.sha256(apk);
+            NativeExecutableBridge.Session executable=NativeExecutableBackend.openEntry(apk,"assets/function.bin");
+            ExecutablePagination pagination=ExecutablePagination.open(executable,1,1,0,7,0);
+            NativeFunctionBridge.Session fn=pagination.functions(new long[]{0x1000});
+            assertEquals(2,fn.page(1,0,0,64).total);
+            assertEquals(1,fn.page(8,0,0,64).total);
+            assertEquals(1,pagination.historySize());
+            try{NativeExecutableBackend.openEntry(apk,"assets/function.bin").functions(pagination.current(),new long[]{0x1000});fail("foreign window");}catch(IllegalArgumentException expected){}
+            java.lang.reflect.Field field=ExplorerView.class.getDeclaredField("disassemblyDialog");field.setAccessible(true);
+            java.lang.reflect.Method preview=ExplorerView.class.getDeclaredMethod("previewExecutableCatalog",ExplorerView.EditSession.class,String.class);preview.setAccessible(true);
+            java.util.concurrent.atomic.AtomicReference<ExplorerView> explorer=new java.util.concurrent.atomic.AtomicReference<>();
+            try(androidx.test.core.app.ActivityScenario<MainActivity> scenario=androidx.test.core.app.ActivityScenario.launch(MainActivity.class)){
+                scenario.onActivity(a->{try{
+                    ExplorerView e=new ExplorerView(a,new android.widget.LinearLayout(a));e.setFiles(new org.json.JSONArray(),apk);explorer.set(e);
+                    preview.invoke(e,e.captureEditSession(),"assets/function.bin");
+                }catch(Exception e){throw new AssertionError(e);}});
+                android.app.AlertDialog catalog=awaitDialog(scenario,explorer,field,null);
+                scenario.onActivity(a->{
+                    android.widget.EditText length=find(catalog.getWindow().getDecorView(),android.widget.EditText.class,v->String.valueOf(v.getHint()).startsWith("Bytes"));
+                    assertNotNull(length);length.setText("7");catalog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).performClick();
+                });
+                android.app.AlertDialog instructions=awaitDialog(scenario,explorer,field,catalog);
+                scenario.onActivity(a->{
+                    android.widget.Button button=find(instructions.getWindow().getDecorView(),android.widget.Button.class,v->"Explorar funções".contentEquals(v.getText()));
+                    assertNotNull(button);button.performClick();
+                });
+                android.app.AlertDialog functions=awaitDialog(scenario,explorer,field,instructions);
+                scenario.onActivity(a->{
+                    android.view.View root=functions.getWindow().getDecorView();
+                    assertNotNull(find(root,android.widget.TextView.class,v->String.valueOf(v.getText()).contains("2 funções candidatas")));
+                    android.widget.Button members=find(root,android.widget.Button.class,v->"Ver blocos da função".contentEquals(v.getText()));
+                    assertNotNull(members);assertTrue(members.isEnabled());members.performClick();
+                });
+                android.app.AlertDialog members=awaitDialog(scenario,explorer,field,functions);
+                scenario.onActivity(a->{
+                    android.view.View root=members.getWindow().getDecorView();
+                    assertNotNull(find(root,android.widget.TextView.class,v->String.valueOf(v.getText()).contains("Registros 1–2 de 2")));
+                    android.widget.ListView list=find(root,android.widget.ListView.class,v->v.getAdapter()!=null&&v.getAdapter().getCount()==2);
+                    assertNotNull(list);list.performItemClick(list.getAdapter().getView(1,null,list),1,1);
+                    android.widget.Button open=find(root,android.widget.Button.class,v->"Abrir instrução".contentEquals(v.getText()));
+                    assertNotNull(open);open.performClick();
+                });
+                android.app.AlertDialog restored=awaitDialog(scenario,explorer,field,members);
+                scenario.onActivity(a->{
+                    assertNotNull(find(restored.getWindow().getDecorView(),android.widget.TextView.class,v->String.valueOf(v.getText()).contains("0000000000001005 • Return •")));
+                    assertNotNull(find(restored.getWindow().getDecorView(),android.widget.TextView.class,v->String.valueOf(v.getText()).contains("histórico 1/128")));
+                    explorer.get().setFiles(new org.json.JSONArray(),null);assertFalse(restored.isShowing());
+                });
+            }
+            assertEquals(before,ApkIntegrity.sha256(apk));
+            System.out.println("NDFN_ANDROID_FUNCTION_UI_PASS exact_window membership navigation unchanged_apk rebind");
+        }finally{apk.delete();}
+    }
     @Test public void realBackendWithExplicitVariantExpectation(){
         String arg=InstrumentationRegistry.getArguments().getString("nativeDisassemblyExpected");
         assertNotNull(arg);boolean enabled=Boolean.parseBoolean(arg);
