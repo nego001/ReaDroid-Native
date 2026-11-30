@@ -748,7 +748,7 @@ public final class ExplorerView {
         try{
             Thread worker=new Thread(()->{
                 T value=null;
-                try{value=task.call();}catch(Exception|OutOfMemoryError rejected){}
+                try{if(!Thread.currentThread().isInterrupted())value=task.call();}catch(Exception|LinkageError|OutOfMemoryError rejected){}
                 finally{
                     final T result=value;final Thread owner=Thread.currentThread();
                     try{
@@ -769,7 +769,7 @@ public final class ExplorerView {
     }
 
     private void previewExecutableCatalog(EditSession session,String path){
-        runExecutableTask(session,()->NativeExecutableBackend.open(ApkElfSnapshot.readVerified(session.source,path,52)),catalog->
+        runExecutableTask(session,()->NativeExecutableBackend.openEntry(session.source,path),catalog->
             ownDisassemblyDialog(ExecutableExplorerDialog.show(activity,catalog,()->currentDisassembly(session),
                 (executable,format,section,offset,length,state)->previewExecutableWindow(session,executable,format,section,offset,length,state))));
     }
