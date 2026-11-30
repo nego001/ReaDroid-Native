@@ -62,6 +62,7 @@ pub mod register_alias;
 pub mod local_def_use;
 pub mod reaching_definitions;
 pub mod register_liveness;
+pub mod data_flow_wire;
 
 use std::fs::File;
 use std::io::{self, Read, Seek, SeekFrom};
