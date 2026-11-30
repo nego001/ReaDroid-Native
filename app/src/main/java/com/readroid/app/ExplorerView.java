@@ -762,7 +762,7 @@ public final class ExplorerView {
                                 if(!currentDisassembly(session)||owner.isInterrupted()||!deliveryAllowed.getAsBoolean())return;
                                 if(result!=null)deliver.accept(result);
                                 else ownDisassemblyDialog(new android.app.AlertDialog.Builder(activity)
-                                    .setTitle("Análise de executável indisponível").setMessage("Entrada inválida, não suportada ou acima do limite de 8 MiB.")
+                                    .setTitle("Análise de executável indisponível").setMessage("Entrada inválida, não suportada ou acima do orçamento de memória de "+(ApkElfSnapshot.snapshotLimit()/1024)+" KiB deste dispositivo.")
                                     .setPositiveButton("Fechar",null).show());
                             }finally{if(disassemblyWorker==owner)disassemblyWorker=null;DISASSEMBLY_BUSY.set(false);}
                         });
