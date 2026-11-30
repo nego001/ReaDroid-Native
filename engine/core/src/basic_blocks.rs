@@ -21,10 +21,14 @@ impl Analysis{
     }
 }
 pub fn analyze(architecture:route::Architecture,pc:u64,input:&[u8])->Result<Analysis,f::Error>{
-    let page=f::decode(architecture,pc,input)?;
+    partition(f::decode(architecture,pc,input)?,&[])
+}
+/// Additional leaders are exact, caller-selected decoded row indices.
+pub(crate) fn partition(page:f::Page,additional:&[usize])->Result<Analysis,f::Error>{
     let rows=&page.rows;
     let mut leaders=vec![false;rows.len()];
     if !rows.is_empty(){leaders[0]=true;}
+    for &row in additional{*leaders.get_mut(row).ok_or(f::Error::Invariant)?=true;}
     for (i,r) in rows.iter().enumerate(){
         if r.transfer!=f::Transfer::Sequential&&i+1<rows.len(){leaders[i+1]=true;}
         if r.transfer==f::Transfer::Unknown{leaders[i]=true;}
