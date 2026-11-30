@@ -25,6 +25,7 @@ pub mod virtual_overlay;
 pub mod edit_history;
 pub mod pe_structure;
 pub mod pe_executable;
+pub mod pe_explorer_wire;
 pub mod executable_window;
 pub mod elf_structure;
 pub mod elf_executable;
