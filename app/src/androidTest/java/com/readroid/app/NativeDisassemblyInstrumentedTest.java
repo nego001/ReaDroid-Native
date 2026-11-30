@@ -913,6 +913,40 @@ public final class NativeDisassemblyInstrumentedTest {
         }
         System.out.println("NDDF_ANDROID_AUDIT_PASS block_input_identity stale_owner");
     }
+    @Test public void dataFlowAuditOriginsAndBudgetIsolation() throws Exception{
+        if(!BuildConfig.NATIVE_DISASSEMBLY_ENABLED)return;
+        System.loadLibrary("negrodroid_disassembly");
+        byte[] raw={(byte)0x89,(byte)0xd8,(byte)0xc3};
+        InteractiveDisassemblyModel.View view=InteractiveDisassemblyModel.decode(raw,2,0);
+        NativeDataFlowBridge.Session df=NativeDataFlowBridge.open(raw,2,0);
+        NativeDataFlowBridge.Page links=df.page(3,0,0,64);
+        assertEquals(1,links.total);assertEquals(1,links.records.get(0).detail);
+        assertEquals(-1,DataFlowExplorerDialog.instruction(links,links.records.get(0)));
+        byte[] dense=new byte[2000];
+        for(int i=0;i<dense.length;i+=2){dense[i]=1;dense[i+1]=0x30;}
+        NativeDataFlowBridge.Session limited=NativeDataFlowBridge.open(dense,4,0);
+        try{limited.page(3,999,0,64);fail("budget exceeded");}catch(NativeDataFlowBridge.BudgetExceeded expected){}
+        assertEquals(1,limited.page(2,999,0,64).total);
+        assertEquals(15,limited.page(6,999,0,64).total);
+        try(androidx.test.core.app.ActivityScenario<MainActivity> scenario=androidx.test.core.app.ActivityScenario.launch(MainActivity.class)){
+            scenario.onActivity(a->{
+                assertNull(DataFlowExplorerDialog.show(a,view,links,0,()->false,(d,m,id,start)->fail("stale query"),(d,row)->fail("stale navigation")));
+                java.util.concurrent.atomic.AtomicInteger mode=new java.util.concurrent.atomic.AtomicInteger(-1);
+                java.util.concurrent.atomic.AtomicInteger owner=new java.util.concurrent.atomic.AtomicInteger(-1);
+                android.app.AlertDialog dialog=DataFlowExplorerDialog.show(a,view,links,0,()->true,
+                    (d,m,id,start)->{mode.set(m);owner.set(id);assertEquals(0,start);},(d,row)->fail("block input is not a definition instruction"));
+                android.view.View root=dialog.getWindow().getDecorView();
+                android.widget.Button open=find(root,android.widget.Button.class,v->"Abrir instrução".contentEquals(v.getText()));
+                android.widget.Button block=find(root,android.widget.Button.class,v->"Ver vivacidade na entrada do bloco".contentEquals(v.getText()));
+                assertNotNull(open);assertNotNull(block);assertFalse(open.isEnabled());assertTrue(block.isEnabled());
+                block.performClick();assertEquals(8,mode.get());assertEquals(0,owner.get());
+                dialog.dismiss();mode.set(-1);block.performClick();assertEquals(-1,mode.get());
+                try{DataFlowExplorerDialog.owner(links,2,"2");fail("invalid row");}catch(IllegalArgumentException expected){}
+                assertEquals(0,DataFlowExplorerDialog.owner(links,8,"0"));
+            });
+        }
+        System.out.println("NDDF_ANDROID_AUDIT_PASS block_input typed_budget stale_owner");
+    }
     @Test public void dataFlowExplorerVerifiedNavigation() throws Exception{
         if(!BuildConfig.NATIVE_DISASSEMBLY_ENABLED)return;
         java.io.File apk=java.io.File.createTempFile("data_flow_ui_",".apk",InstrumentationRegistry.getInstrumentation().getTargetContext().getCacheDir());
