@@ -688,10 +688,11 @@ public final class ExplorerView {
             String lower=path.toLowerCase(Locale.ROOT);
             boolean elf = lower.endsWith(".so");
             boolean pe = lower.endsWith(".exe")||lower.endsWith(".dll");
-            String[] extended = java.util.Arrays.copyOf(choices, choices.length+1+(elf||pe?1:0));
+            String[] extended = java.util.Arrays.copyOf(choices, choices.length+2+(elf||pe?1:0));
             extended[choices.length] = "Explorar instruções (experimental)";
             if(elf)extended[choices.length+1]="Explorar regiões ELF (experimental)";
             if(pe)extended[choices.length+1]="Explorar regiões PE (experimental)";
+            extended[extended.length-1]="Analisar executável (detecção automática)";
             choices = extended;
         }
         final String[] menuChoices = choices;
@@ -708,6 +709,7 @@ public final class ExplorerView {
                 else if ("Explorar instruções (experimental)".equals(action)) chooseDisassembly(menuSession,path);
                 else if ("Explorar regiões ELF (experimental)".equals(action)) previewElfCatalog(menuSession,path);
                 else if ("Explorar regiões PE (experimental)".equals(action)) previewPeCatalog(menuSession,path);
+                else if ("Analisar executável (detecção automática)".equals(action)) previewExecutableCatalog(menuSession,path);
                 else if ("Ver texto".equals(action)) preview(path);
                 else if ("Planejar edição".equals(action)) planEdit(path);
                 else if ("Detalhes técnicos".equals(action)) inspectEntry(path);
@@ -766,6 +768,15 @@ public final class ExplorerView {
         }catch(RuntimeException|Error failure){disassemblyWorker=null;DISASSEMBLY_BUSY.set(false);throw failure;}
     }
 
+    private void previewExecutableCatalog(EditSession session,String path){
+        runExecutableTask(session,()->NativeExecutableBackend.open(ApkElfSnapshot.readVerified(session.source,path,52)),catalog->
+            ownDisassemblyDialog(ExecutableExplorerDialog.show(activity,catalog,()->currentDisassembly(session),
+                (executable,format,section,offset,length,state)->previewExecutableWindow(session,executable,format,section,offset,length,state))));
+    }
+    private void previewExecutableWindow(EditSession session,NativeExecutableBridge.Session executable,int format,int section,long relative,int length,int state){
+        runExecutableTask(session,()->executable.window(format,section,relative,length,state),window->
+            ownDisassemblyDialog(DisassemblyExplorerDialog.showExecutable(activity,window,()->currentDisassembly(session))));
+    }
     private void previewPeCatalog(EditSession session,String path){
         runExecutableTask(session,()->NativePeBackend.open(ApkPeSnapshot.read(session.source,path)),catalog->
             ownDisassemblyDialog(PeExplorerDialog.show(activity,catalog,()->currentDisassembly(session),
