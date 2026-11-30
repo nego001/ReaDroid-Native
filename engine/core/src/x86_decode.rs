@@ -2928,6 +2928,11 @@ pub fn decode(mode:Mode,pc:u64,bytes:&[u8])->Result<Page,Error>{
     while i<bytes.len(){
         match one(mode,pc+i as u64,&bytes[i..]){
             Ok((n,op,address_width,segment_override,locked))=>{
+                // Fail closed at the public boundary, even if a future opcode
+                // handler violates the internal progress/length contract.
+                if n==0||n>15||n>bytes.len()-i{
+                    return Ok(Page{instructions,consumed:i,stop:Stop::Unsupported{offset:i}});
+                }
                 instructions.push(Instruction{address:pc+i as u64,bytes:bytes[i..i+n].to_vec(),op,address_width,segment_override,locked});
                 i+=n;
             },
