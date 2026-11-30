@@ -729,6 +729,50 @@ public final class NativeDisassemblyInstrumentedTest {
         }
         System.out.println("NDCF_ANDROID_VIEWPORT_PASS nodes=4096 drawn_edges=192 hidden_edges=508");
     }
+    @Test public void controlFlowAuditEmptyPartialAndRenderCost() throws Exception{
+        if(!BuildConfig.NATIVE_DISASSEMBLY_ENABLED)return;
+        System.loadLibrary("negrodroid_disassembly");
+        byte[] empty={0x0f},partial={(byte)0x90,0x0f};
+        NativeControlFlowBridge.Graph emptyGraph=NativeControlFlowBridge.decode(empty,2,0);
+        NativeControlFlowBridge.Graph partialGraph=NativeControlFlowBridge.decode(partial,2,0);
+        InteractiveDisassemblyModel.View emptyPage=InteractiveDisassemblyModel.decode(empty,2,0);
+        InteractiveDisassemblyModel.View partialPage=InteractiveDisassemblyModel.decode(partial,2,0);
+        assertTrue(emptyGraph.blocks.isEmpty());assertEquals(2,partialGraph.edges.get(0).destination);
+        byte[] large=new byte[4096];java.util.Arrays.fill(large,(byte)0xc3);
+        NativeControlFlowBridge.Graph full=NativeControlFlowBridge.decode(large,2,0);
+        try(androidx.test.core.app.ActivityScenario<MainActivity> scenario=androidx.test.core.app.ActivityScenario.launch(MainActivity.class)){
+            scenario.onActivity(a->{
+                assertNull(ControlFlowGraphDialog.show(a,emptyGraph,emptyPage,0,()->false,(d,row)->fail("stale callback")));
+                try{ControlFlowGraphDialog.show(a,emptyGraph,partialPage,0,()->true,(d,row)->{});fail("mismatched graph");}catch(IllegalArgumentException expected){}
+                android.app.AlertDialog d=ControlFlowGraphDialog.show(a,emptyGraph,emptyPage,0,()->true,(owner,row)->{});
+                assertNotNull(d);assertNotNull(find(d.getWindow().getDecorView(),android.widget.TextView.class,v->String.valueOf(v.getText()).contains("Nenhum bloco decodificado")));
+                android.widget.Button inspect=find(d.getWindow().getDecorView(),android.widget.Button.class,v->"Abrir instrução do bloco".contentEquals(v.getText()));
+                assertNotNull(inspect);assertFalse(inspect.isEnabled());d.dismiss();
+                d=ControlFlowGraphDialog.show(a,partialGraph,partialPage,0,()->true,(owner,row)->{});
+                android.widget.Button follow=find(d.getWindow().getDecorView(),android.widget.Button.class,v->"Seguir conexão interna".contentEquals(v.getText()));
+                assertNotNull(follow);assertFalse(follow.isEnabled());d.dismiss();
+                int w=NegrescoTheme.dp(a,320),h=NegrescoTheme.dp(a,180);
+                android.graphics.Bitmap bitmap=android.graphics.Bitmap.createBitmap(w,h,android.graphics.Bitmap.Config.ARGB_8888);
+                try{
+                    android.graphics.Canvas canvas=new android.graphics.Canvas(bitmap);
+                    ControlFlowGraphDialog.Diagram diagram=new ControlFlowGraphDialog.Diagram(a,full);
+                    diagram.measure(android.view.View.MeasureSpec.makeMeasureSpec(w,android.view.View.MeasureSpec.EXACTLY),android.view.View.MeasureSpec.makeMeasureSpec(h,android.view.View.MeasureSpec.EXACTLY));
+                    diagram.layout(0,0,w,h);
+                    diagram.zoomBy(2,Float.NaN,0);assertEquals(1f,diagram.zoomLevel(),0);
+                    assertEquals(-1,diagram.hit(Float.NaN,20));assertEquals(-1,diagram.hit(-1,20));
+                    long[] samples=new long[30];
+                    for(int i=0;i<35;i++){
+                        diagram.selectBlock((i*117)%4096,true);
+                        long start=System.nanoTime();diagram.draw(canvas);long elapsed=System.nanoTime()-start;
+                        assertTrue(diagram.drawnNodes()<=4);if(i>=5)samples[i-5]=elapsed;
+                    }
+                    java.util.Arrays.sort(samples);
+                    System.out.println("NDCF_ANDROID_SOFTWARE_DRAW_SAMPLE nodes=4096 samples=30 median_ns="+samples[15]+" p95_ns="+samples[28]+" bitmap_only=true");
+                }finally{bitmap.recycle();}
+            });
+        }
+        System.out.println("NDCF_ANDROID_AUDIT_PASS empty_partial stale mismatch viewport");
+    }
     @Test public void realBackendWithExplicitVariantExpectation(){
         String arg=InstrumentationRegistry.getArguments().getString("nativeDisassemblyExpected");
         assertNotNull(arg);boolean enabled=Boolean.parseBoolean(arg);
