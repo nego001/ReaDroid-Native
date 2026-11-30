@@ -7,5 +7,8 @@
     Java_com_readroid_app_NativeElfExplorerBridge_abiVersion;
     Java_com_readroid_app_NativeElfExplorerBridge_nativeCatalog;
     Java_com_readroid_app_NativeElfExplorerBridge_nativeWindow;
+    Java_com_readroid_app_NativePeExplorerBridge_abiVersion;
+    Java_com_readroid_app_NativePeExplorerBridge_nativeCatalog;
+    Java_com_readroid_app_NativePeExplorerBridge_nativeWindow;
   local: *;
 };
