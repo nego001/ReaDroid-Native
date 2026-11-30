@@ -51,6 +51,11 @@ final class NativeDataFlowBridge {
         Page page(int mode,int owner,int start,int limit){
             query(mode,owner,start,limit);cancel();
             Page page=parse(nativePage(snapshot,architecture,pc,mode,owner,start,limit),snapshot.length,pc,meta,operands,graph,mode,owner,start,limit);
+            if(mode==3||mode==4){
+                cancel();
+                Page reads=parse(nativePage(snapshot,architecture,pc,2,owner,0,MAX_PAGE),snapshot.length,pc,meta,operands,graph,2,owner,0,MAX_PAGE);
+                verifyDependencies(page,reads);
+            }
             cancel();return page;
         }
     }
@@ -77,6 +82,27 @@ final class NativeDataFlowBridge {
         int lo=0,hi=graph.blocks.size();while(lo<hi){int mid=(lo+hi)>>>1;if(graph.blocks.get(mid).firstRow<=row)lo=mid+1;else hi=mid;}
         require(lo>0);NativeControlFlowBridge.Block b=graph.blocks.get(lo-1);require(row-b.firstRow<b.rowCount);return lo-1;
     }
+    private static int expectedPredicate(NativeInstructionBridge.Page meta,NativeControlFlowBridge.Graph graph,int row){
+        NativeControlFlowBridge.Block block=graph.blocks.get(blockAt(graph,row));
+        if(row==block.firstRow+block.rowCount-1){
+            return block.predicate==0?0:block.predicate==1?0x100+block.value:block.predicate==2?0x200:0x300;
+        }
+        if(meta.architecture==4)return 0x300;
+        if(meta.architecture==3){int condition=u8(meta.rows.get(row).bytes(),3)>>>4;return condition==14?0:0x100+condition;}
+        return 0;
+    }
+    // Every dependency must refer to a read bit. A complete, reachable
+    // result must cover all read bits, including alternative origins.
+    static void verifyDependencies(Page links,Page accesses){
+        require((links.mode==3||links.mode==4)&&accesses.mode==2&&links.owner==accesses.owner&&links.pc==accesses.pc&&links.architecture==accesses.architecture&&links.requested==accesses.requested&&links.consumed==accesses.consumed&&links.rows==accesses.rows&&links.blocks==accesses.blocks&&accesses.start==0&&!accesses.next.isPresent());
+        Map<Integer,Long> reads=new HashMap<>(),covered=new HashMap<>();
+        for(Record r:accesses.records)if(r.value(0)!=0)reads.put(r.kind,r.value(0));
+        for(Record r:links.records){
+            long mask=reads.getOrDefault(r.kind,0L);require((r.value(0)&~mask)==0);
+            covered.merge(r.kind,r.value(0),(a,b)->a|b);
+        }
+        if(links.start==0&&!links.next.isPresent()&&(links.mode==3||(links.flags&1)!=0))require(covered.equals(reads));
+    }
     static Page parse(byte[] w,int requested,long pc,NativeInstructionBridge.Page meta,NativeOperandBridge.Page operands,NativeControlFlowBridge.Graph graph,int mode,int owner,int start,int limit){
         query(mode,owner,start,limit);
         NativeOperandBridge.verify(operands,meta);
@@ -100,8 +126,9 @@ final class NativeDataFlowBridge {
             for(int j=0;j<4;j++){long n=u32(w,p+j*4);require(n<=4096);f[j]=(int)n;q[j]=u64(w,p+16+j*8);}
             if(mode==1){
                 int id=start+i;NativeInstructionBridge.Row m=meta.rows.get(id);NativeOperandBridge.Row o=operands.rows.get(id);
-                require(f[0]==id&&f[1]==blockAt(graph,id)&&f[2]<=2&&pred(arch,f[3])&&q[0]==m.address&&q[1]==o.offset&&q[2]==o.length&&q[3]>=0&&q[3]<=domain(arch));
+                require(f[0]==id&&f[1]==blockAt(graph,id)&&f[2]<=2&&pred(arch,f[3])&&f[3]==expectedPredicate(meta,graph,id)&&q[0]==m.address&&q[1]==o.offset&&q[2]==o.length&&q[3]>=0&&q[3]<=domain(arch));
                 require(f[2]==0||q[3]==0);
+                if(meta.architecture>=3&&m.family==0)require(f[2]==1);
             }else if(mode==10){
                 int id=start+i;NativeControlFlowBridge.Block b=graph.blocks.get(id);
                 require(f[0]==id&&f[1]==b.firstRow&&f[2]==b.rowCount&&f[3]==0&&q[0]==b.address&&q[1]==b.offset&&q[2]==b.length&&q[3]==0);
@@ -109,11 +136,17 @@ final class NativeDataFlowBridge {
                 require(f[0]==owner&&storage(arch,f[1])&&f[1]>=lastStorage);
                 if(mode==2){
                     require(f[1]>lastStorage&&f[2]==0&&f[3]==0&&((q[0]|q[1]|q[2]|q[3])&~full)==0&&(q[0]|q[1]|q[2])!=0&&(q[1]&q[2])==0&&(q[3]&~(q[1]|q[2]))==0);
+                    require(q[3]==(expectedPredicate(meta,graph,owner)==0?(q[1]|q[2]):0));
+                    require(q[2]==0||((arch==2||arch==5)&&q[2]==0xffffffff00000000L&&q[1]==0xffffffffL));
                 }else if(mode>=6){
                     require(f[1]>lastStorage&&f[2]==0&&f[3]==0&&q[0]!=0&&(q[0]&~full)==0&&q[1]==0&&q[2]==0&&q[3]==0);
                 }else{
                     require(f[2]>=1&&f[2]<=(mode==3?3:4)&&f[3]<(f[2]==1?blocks:rows)&&q[0]!=0&&(q[0]&~full)==0&&(q[1]&~q[0])==0&&q[2]==0&&q[3]==0);
                     require(f[2]==2||q[1]==0);
+                    if(f[2]==4){
+                        NativeControlFlowBridge.Block source=graph.blocks.get(blockAt(graph,f[3]));
+                        require(source.end==4&&f[3]==source.firstRow+source.rowCount-1);
+                    }
                     if(mode==3){require(f[2]==1?f[3]==blockAt(graph,owner):f[3]<owner&&blockAt(graph,f[3])==blockAt(graph,owner));}
                     else if(f[1]==lastStorage){require(f[2]>lastKind||f[2]==lastKind&&f[3]>lastId);}
                     require(seen.add(f[1]+":"+f[2]+":"+f[3]));
