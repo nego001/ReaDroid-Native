@@ -71,7 +71,7 @@ final class ControlFlowGraphDialog {
             panY=Math.max(Math.min(0,getHeight()-contentHeight*zoom),Math.min(0,panY));
         }
         void zoomBy(float factor,float x,float y){
-            if(!Float.isFinite(factor)||factor<=0)return;
+            if(!Float.isFinite(factor)||factor<=0||!Float.isFinite(x)||!Float.isFinite(y))return;
             float old=zoom;zoom=Math.max(.5f,Math.min(3f,zoom*factor));
             panX=x-(x-panX)*zoom/old;panY=y-(y-panY)*zoom/old;clamp();invalidate();
         }
@@ -86,6 +86,7 @@ final class ControlFlowGraphDialog {
         }
         void onSelect(java.util.function.IntConsumer callback){selection=callback;}
         int hit(float x,float y){
+            if(!Float.isFinite(x)||!Float.isFinite(y)||x<0||y<0||x>=getWidth()||y>=getHeight())return -1;
             float gx=(x-panX)/zoom,gy=(y-panY)/zoom;
             if(gx<20*dp||gx>right()||gy<12*dp)return -1;
             int i=(int)((gy/dp-12)/76);
@@ -97,7 +98,7 @@ final class ControlFlowGraphDialog {
             float x=event.getX(),y=event.getY();
             switch(event.getActionMasked()){
                 case android.view.MotionEvent.ACTION_DOWN:
-                    getParent().requestDisallowInterceptTouchEvent(true);downX=lastX=x;downY=lastY=y;moved=false;return true;
+                    if(getParent()!=null)getParent().requestDisallowInterceptTouchEvent(true);downX=lastX=x;downY=lastY=y;moved=false;return true;
                 case android.view.MotionEvent.ACTION_POINTER_DOWN:moved=true;return true;
                 case android.view.MotionEvent.ACTION_POINTER_UP:moved=true;lastX=x;lastY=y;return true;
                 case android.view.MotionEvent.ACTION_MOVE:
@@ -123,7 +124,7 @@ final class ControlFlowGraphDialog {
             float top=-panY/(zoom*dp),bottom=(getHeight()-panY)/(zoom*dp);
             int first=viewport.first(top),end=viewport.end(bottom);
             lastDrawnNodes=Math.max(0,end-first);
-            int crossing=viewport.edges(top,bottom,visibleEdges);
+            int crossing=viewport.edges(top,bottom,selected,visibleEdges);
             lastDrawnEdges=Math.min(crossing,visibleEdges.length);lastHiddenEdges=crossing-lastDrawnEdges;
             for(int edgeIndex=0;edgeIndex<lastDrawnEdges;edgeIndex++){
                 NativeControlFlowBridge.Edge e=graph.edges.get(visibleEdges[edgeIndex]);
@@ -163,12 +164,16 @@ final class ControlFlowGraphDialog {
     }
     static AlertDialog show(Activity activity,NativeControlFlowBridge.Graph graph,InteractiveDisassemblyModel.View page,int originalRow,BooleanSupplier current,Back back){
         if(!current.getAsBoolean()||!BuildConfig.NATIVE_DISASSEMBLY_ENABLED)return null;
+        if(graph==null||page==null||graph.pc!=page.start||graph.architecture!=page.architecture||graph.consumed!=page.consumed||graph.requested!=page.consumed+page.remaining||graph.stop!=page.stop.ordinal())throw new IllegalArgumentException("graph/page mismatch");
         LinearLayout root=new LinearLayout(activity);root.setOrientation(LinearLayout.VERTICAL);root.setPadding(16,8,16,8);
         TextView status=new TextView(activity);
         status.setText(graph.blocks.size()+" blocos • "+graph.edges.size()+" conexões\n"+
             graph.consumed+"/"+graph.requested+" bytes decodificados • "+DisassemblyViewerModel.Stop.values()[graph.stop]+
             "\nFluxo candidato da janela; não comprova execução. Retornos de chamadas são possíveis, não garantidos.");
         root.addView(status);
+        if(graph.blocks.isEmpty()){
+            TextView empty=new TextView(activity);empty.setText("Nenhum bloco decodificado; não há conexões verificáveis nesta janela.");root.addView(empty);
+        }
         final Diagram diagram=!graph.blocks.isEmpty()?new Diagram(activity,graph):null;
         if(diagram!=null){
             LinearLayout controls=new LinearLayout(activity);
