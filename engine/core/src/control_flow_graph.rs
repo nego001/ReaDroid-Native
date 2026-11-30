@@ -38,22 +38,24 @@ fn continuation(a:&b::Analysis,pc:u64,n:usize,block:&b::Block)->Destination{
     match pc.checked_add(offset as u64){Some(v)=>classify(a,pc,n,v),None=>Destination::Overflow}
 }
 pub fn analyze(architecture:route::Architecture,pc:u64,input:&[u8])->Result<Graph,f::Error>{
-    let analysis=b::analyze(architecture,pc,input)?;
+    from_analysis(b::analyze(architecture,pc,input)?,pc,input.len())
+}
+pub(crate) fn from_analysis(analysis:b::Analysis,pc:u64,requested:usize)->Result<Graph,f::Error>{
     let mut edges=Vec::with_capacity(analysis.blocks.len()*2);
     use f::Transfer as T;
     use f::Predicate as P;
     for (i,block) in analysis.blocks.iter().enumerate(){
         let tail=analysis.page.rows[block.first_row+block.row_count-1];
-        let next=continuation(&analysis,pc,input.len(),block);
+        let next=continuation(&analysis,pc,requested,block);
         let mut add=|kind,destination,predicate|edges.push(Edge{from:i,kind,destination,predicate});
         match block.end{
             b::End::NextLeader|b::End::DecodedBoundary(_)=>add(Kind::Sequential,next,tail.predicate),
             b::End::Transfer(transfer,predicate)=>{
                 let conditional=predicate!=P::Unconditional;
                 match transfer{
-                    T::Jump(t)=>add(Kind::Jump,target(&analysis,pc,input.len(),t),predicate),
+                    T::Jump(t)=>add(Kind::Jump,target(&analysis,pc,requested,t),predicate),
                     T::Call(t)=>{
-                        add(Kind::Call,target(&analysis,pc,input.len(),t),predicate);
+                        add(Kind::Call,target(&analysis,pc,requested,t),predicate);
                         add(Kind::PossibleReturn,next,predicate);
                     },
                     T::Return=>add(Kind::Return,Destination::Return,predicate),
