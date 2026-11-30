@@ -28,6 +28,17 @@ final class NativeFunctionBridge {
             snapshot=b;architecture=a;pc=p;seeds=s;
             meta=NativeInstructionBridge.decode(b,a,p);operands=NativeOperandBridge.decode(b,a,p);NativeOperandBridge.verify(operands,meta);
         }
+        void verifyView(InteractiveDisassemblyModel.View view){
+            require(view!=null&&view.architecture==architecture&&view.start==pc&&view.consumed==meta.consumed&&view.remaining==snapshot.length-meta.consumed&&view.stop.ordinal()==meta.stop&&view.lines.size()==meta.rows.size());
+            final String digits="0123456789ABCDEF";
+            for(int i=0;i<view.lines.size();i++){
+                InteractiveDisassemblyModel.Line line=view.lines.get(i);
+                NativeInstructionBridge.Row m=meta.rows.get(i);NativeOperandBridge.Row o=operands.rows.get(i);
+                require(line.address==m.address&&line.offset==o.offset&&line.length==o.length&&line.familyId==m.family&&line.coverage.ordinal()==o.state);
+                StringBuilder hex=new StringBuilder();for(byte v:m.bytes()){if(hex.length()>0)hex.append(' ');hex.append(digits.charAt((v&255)>>>4)).append(digits.charAt(v&15));}
+                require(line.bytesText.equals(hex.toString()));
+            }
+        }
         Page page(int mode,int owner,int start,int limit){
             query(mode,owner,start,limit);cancel();
             Page p=parse(nativePage(snapshot,architecture,pc,seeds,mode,owner,start,limit),snapshot.length,pc,seeds,meta,operands,mode,owner,start,limit);
