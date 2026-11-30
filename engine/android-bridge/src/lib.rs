@@ -3,6 +3,7 @@
 mod instruction;
 mod metadata;
 mod operands;
+mod elf_explorer;
 use negrodroid_core::hex::{format,MAX_HEX_BYTES};
 use std::{panic::{catch_unwind,AssertUnwindSafe},slice,ptr};
 const MAX_OUTPUT:usize=86*256+1;
