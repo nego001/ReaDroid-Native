@@ -1,7 +1,7 @@
 name: Android disassembly integration laboratory
 on:
   push:
-    branches: [validation/u4-5-android-disassembly]
+    branches: [validation/u4-5-android-disassembly, validation/u4-5-disassembly-explorer-ui]
   workflow_dispatch:
 permissions:
   contents: read
