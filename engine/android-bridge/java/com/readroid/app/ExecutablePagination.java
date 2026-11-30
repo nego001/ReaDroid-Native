@@ -42,6 +42,9 @@ final class ExecutablePagination {
         return w;
     }
     synchronized NativeExecutableBridge.Window current(){return current;}
+    synchronized NativeControlFlowBridge.Graph graph(){
+        checkCancelled();NativeControlFlowBridge.Graph graph=session.graph(current);checkCancelled();return graph;
+    }
     synchronized CrossWindowInstructionSearch.Result search(InstructionSearchModel.Mode mode,String query){
         checkCancelled();
         return CrossWindowInstructionSearch.search(session,format,section,current.relative,
