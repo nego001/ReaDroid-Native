@@ -40,9 +40,10 @@ final class DisassemblyExplorerDialog {
             +"\nFamílias, não assembly completo. Restante da seção: "+window.remaining+" B.";
         return showPage(activity,window.view,window.view.consumed+window.view.remaining,description,current);
     }
+    interface OpenGraph {void open(AlertDialog owner);}
     interface PageNavigation {void move(AlertDialog owner,boolean forward);}
     interface SectionSearch {void search(AlertDialog owner,InstructionSearchModel.Mode mode,String query);}
-    static AlertDialog showExecutable(Activity activity,ExecutablePagination pagination,BooleanSupplier current,PageNavigation navigation,SectionSearch sectionSearch,int selectedRow){
+    static AlertDialog showExecutable(Activity activity,ExecutablePagination pagination,BooleanSupplier current,PageNavigation navigation,SectionSearch sectionSearch,int selectedRow,OpenGraph graph){
         NativeExecutableBridge.Window window=pagination.current();
         boolean pe=window.region.format==NativeExecutableBridge.PE;
         String description=(pe?"PE":"ELF")+" • seção #"+window.region.section
@@ -54,10 +55,10 @@ final class DisassemblyExplorerDialog {
             +"\nFamílias, não assembly completo. Restante da seção: "+window.remaining+" B.";
         description+="\nJanela: offset relativo "+window.relative+" • histórico "+pagination.historySize()+"/"+ExecutablePagination.MAX_HISTORY;
         if(!pagination.canNext()&&window.remaining>0)description+="\nContinuação automática indisponível: limite incompleto ou desalinhado.";
-        return showPage(activity,window.view,window.view.consumed+window.view.remaining,description,current,navigation,pagination.canPrevious(),pagination.canNext(),sectionSearch,selectedRow);
+        return showPage(activity,window.view,window.view.consumed+window.view.remaining,description,current,navigation,pagination.canPrevious(),pagination.canNext(),sectionSearch,selectedRow,graph);
     }
     private static AlertDialog showPage(Activity activity,InteractiveDisassemblyModel.View page,int shown,String description,BooleanSupplier current){
-        return showPage(activity,page,shown,description,current,null,false,false,null,0);
+        return showPage(activity,page,shown,description,current,null,false,false,null,0,null);
     }
     private static AlertDialog showPage(Activity activity,InteractiveDisassemblyModel.View page,int shown,String description,BooleanSupplier current,PageNavigation navigation,boolean canPrevious,boolean canNext,SectionSearch sectionSearch,int selectedRow){
         if(!current.getAsBoolean()||!BuildConfig.NATIVE_DISASSEMBLY_ENABLED)return null;
@@ -96,6 +97,8 @@ final class DisassemblyExplorerDialog {
             previousPage.setEnabled(canPrevious);nextPage.setEnabled(canNext);
             pages.addView(previousPage,new LinearLayout.LayoutParams(0,-2,1));pages.addView(nextPage,new LinearLayout.LayoutParams(0,-2,1));root.addView(pages);
         }
+        Button graphButton=new Button(activity);
+        if(graph!=null){graphButton.setText("Grafo de fluxo");root.addView(graphButton);}
         AlertDialog dialog=new AlertDialog.Builder(activity).setTitle("Explorador de instruções (experimental)").setView(root).setPositiveButton("Fechar",null).create();
         // Virtualized ListView rows avoid eagerly constructing thousands of text labels.
         final class Controller {
@@ -131,6 +134,7 @@ final class DisassemblyExplorerDialog {
             void all(){List<Integer> all=new ArrayList<>();for(int i=0;i<page.lines.size();i++)all.add(i);display(all);}
         }
         Controller c=new Controller();
+        if(graph!=null)graphButton.setOnClickListener(v->{if(c.valid()&&dialog.isShowing())graph.open(dialog);});
         if(navigation!=null){
             previousPage.setOnClickListener(v->{if(c.valid()&&dialog.isShowing())navigation.move(dialog,false);});
             nextPage.setOnClickListener(v->{if(c.valid()&&dialog.isShowing())navigation.move(dialog,true);});
