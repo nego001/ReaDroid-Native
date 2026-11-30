@@ -28,6 +28,7 @@ pub mod pe_executable;
 pub mod pe_explorer_wire;
 pub mod executable_window;
 pub mod unified_executable;
+pub mod unified_executable_wire;
 pub mod elf_structure;
 pub mod elf_executable;
 pub mod elf_explorer_wire;
