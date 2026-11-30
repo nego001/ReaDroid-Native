@@ -75,3 +75,39 @@ impl<R:Read+Seek> Inspector<R>{
         Ok(Window{architecture,section,rva,address,file_offset,bytes,remaining:r.size-relative-length as u64})
     }
 }
+
+/// Verified transport for one explicitly selected file-backed PE window.
+/// VA is the preferred image address, not the runtime relocated address.
+pub use crate::executable_window::WindowStop;
+#[derive(Debug,PartialEq,Eq)]
+pub struct DecodedWindow{
+    pub architecture:route::Architecture,pub section:usize,pub relative:u64,
+    pub rva:u32,pub address:u64,pub file_offset:u64,
+    pub requested:usize,pub consumed:usize,pub rows:usize,pub stop:WindowStop,
+    pub section_remaining:u64,pub next_relative:Option<u64>,
+    raw:Vec<u8>,ndim:Vec<u8>,ndop:Vec<u8>,
+}
+impl DecodedWindow{
+    pub fn raw(&self)->&[u8]{&self.raw}
+    pub fn metadata(&self)->&[u8]{&self.ndim}
+    pub fn operands(&self)->&[u8]{&self.ndop}
+}
+impl<R:Read+Seek> Inspector<R>{
+    /// Read once, independently encode metadata and operands, verify both
+    /// streams against the same snapshot. Partial pages never skip bytes.
+    pub fn decode_window(&mut self,section:usize,relative:u64,length:usize,state:Option<route::ArmState>)->io::Result<DecodedWindow>{
+        let w=self.read(section,relative,length,state)?;
+        let ndim=crate::instruction_metadata::encode(w.architecture,w.address,&w.bytes)
+            .map_err(|_|invalid("PE metadata decode rejected"))?;
+        self.session.cancellation.check()?;
+        let ndop=crate::instruction_operand_wire::encode(w.architecture,w.address,&w.bytes)
+            .map_err(|_|invalid("PE operand decode rejected"))?;
+        self.session.cancellation.check()?;
+        let (stop,consumed,rows)=crate::executable_window::verify(&ndim,&ndop,w.architecture,w.address,&w.bytes)?;
+        let section_remaining=w.remaining+(length-consumed) as u64;
+        let next_relative=if stop==WindowStop::Complete&&w.remaining>0{Some(relative+length as u64)}else{None};
+        self.session.cancellation.check()?;
+        Ok(DecodedWindow{architecture:w.architecture,section,relative,rva:w.rva,address:w.address,file_offset:w.file_offset,
+            requested:length,consumed,rows,stop,section_remaining,next_relative,raw:w.bytes,ndim,ndop})
+    }
+}
