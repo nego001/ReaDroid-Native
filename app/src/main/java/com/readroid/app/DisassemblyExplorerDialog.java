@@ -41,7 +41,8 @@ final class DisassemblyExplorerDialog {
         return showPage(activity,window.view,window.view.consumed+window.view.remaining,description,current);
     }
     interface PageNavigation {void move(AlertDialog owner,boolean forward);}
-    static AlertDialog showExecutable(Activity activity,ExecutablePagination pagination,BooleanSupplier current,PageNavigation navigation){
+    interface SectionSearch {void search(AlertDialog owner,InstructionSearchModel.Mode mode,String query);}
+    static AlertDialog showExecutable(Activity activity,ExecutablePagination pagination,BooleanSupplier current,PageNavigation navigation,SectionSearch sectionSearch,int selectedRow){
         NativeExecutableBridge.Window window=pagination.current();
         boolean pe=window.region.format==NativeExecutableBridge.PE;
         String description=(pe?"PE":"ELF")+" • seção #"+window.region.section
@@ -53,12 +54,12 @@ final class DisassemblyExplorerDialog {
             +"\nFamílias, não assembly completo. Restante da seção: "+window.remaining+" B.";
         description+="\nJanela: offset relativo "+window.relative+" • histórico "+pagination.historySize()+"/"+ExecutablePagination.MAX_HISTORY;
         if(!pagination.canNext()&&window.remaining>0)description+="\nContinuação automática indisponível: limite incompleto ou desalinhado.";
-        return showPage(activity,window.view,window.view.consumed+window.view.remaining,description,current,navigation,pagination.canPrevious(),pagination.canNext());
+        return showPage(activity,window.view,window.view.consumed+window.view.remaining,description,current,navigation,pagination.canPrevious(),pagination.canNext(),sectionSearch,selectedRow);
     }
     private static AlertDialog showPage(Activity activity,InteractiveDisassemblyModel.View page,int shown,String description,BooleanSupplier current){
-        return showPage(activity,page,shown,description,current,null,false,false);
+        return showPage(activity,page,shown,description,current,null,false,false,null,0);
     }
-    private static AlertDialog showPage(Activity activity,InteractiveDisassemblyModel.View page,int shown,String description,BooleanSupplier current,PageNavigation navigation,boolean canPrevious,boolean canNext){
+    private static AlertDialog showPage(Activity activity,InteractiveDisassemblyModel.View page,int shown,String description,BooleanSupplier current,PageNavigation navigation,boolean canPrevious,boolean canNext,SectionSearch sectionSearch,int selectedRow){
         if(!current.getAsBoolean()||!BuildConfig.NATIVE_DISASSEMBLY_ENABLED)return null;
         LinearLayout root=new LinearLayout(activity);root.setOrientation(LinearLayout.VERTICAL);
         root.setPadding(16,8,16,8);
@@ -76,6 +77,8 @@ final class DisassemblyExplorerDialog {
         Button search=new Button(activity);search.setText("Buscar");actions.addView(search,new LinearLayout.LayoutParams(0,-2,1));
         Button reset=new Button(activity);reset.setText("Limpar");actions.addView(reset,new LinearLayout.LayoutParams(0,-2,1));
         root.addView(actions);
+        Button searchSection=new Button(activity);
+        if(sectionSearch!=null){searchSection.setText("Buscar entre janelas");root.addView(searchSection);}
         TextView count=new TextView(activity);root.addView(count);
         ListView list=new ListView(activity);
         root.addView(list,new LinearLayout.LayoutParams(-1,NegrescoTheme.dp(activity,180)));
@@ -138,6 +141,15 @@ final class DisassemblyExplorerDialog {
             try{c.display(InstructionSearchModel.search(page,InstructionSearchModel.Mode.values()[mode.getSelectedItemPosition()],query.getText().toString()).indices);}
             catch(IllegalArgumentException invalid){query.setError("Consulta inválida");}});
         reset.setOnClickListener(v->{query.setText("");c.all();});
-        dialog.show();c.all();return dialog;
+        if(sectionSearch!=null)searchSection.setOnClickListener(v->{
+            if(!c.valid()||!dialog.isShowing())return;
+            String q=query.getText().toString();
+            try{InstructionSearchModel.Mode m=InstructionSearchModel.Mode.values()[mode.getSelectedItemPosition()];
+                // Offset syntax is the same; only its coordinate origin changes.
+                InstructionSearchModel.search(page,m,q);
+                sectionSearch.search(dialog,m,q);
+            }catch(IllegalArgumentException invalid){query.setError("Consulta inválida");}
+        });
+        dialog.show();c.all();if(selectedRow>0)c.select(selectedRow);return dialog;
     }
 }
