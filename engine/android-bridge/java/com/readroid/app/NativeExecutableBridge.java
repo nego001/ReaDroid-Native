@@ -40,9 +40,9 @@ final class NativeExecutableBridge {
     static final class Session {
         private final byte[] snapshot;
         final Catalog catalog;
-        private Session(byte[] input){
+        private Session(byte[] input,boolean owned){
             if(input==null||input.length==0||input.length>MAX_INPUT)throw new IllegalArgumentException("invalid executable size");
-            snapshot=input.clone();
+            snapshot=owned?input:input.clone();
             if(abiVersion()!=1)throw new IllegalStateException("unsupported executable ABI");
             catalog=parseCatalog(nativeCatalog(snapshot),snapshot.length);
             require(catalog.format==sourceFormat(snapshot));
@@ -57,7 +57,9 @@ final class NativeExecutableBridge {
             return parseWindow(nativeWindow(snapshot,format,section,relative,length,state),snapshot,r,relative,length,arch);
         }
     }
-    static Session open(byte[] input){return new Session(input);}
+    static Session open(byte[] input){return new Session(input,false);}
+    // Internal transfer: caller must relinquish the array, never retain or mutate it.
+    static Session openOwned(byte[] input){return new Session(input,true);}
     private static int sourceFormat(byte[] b){
         if(b.length>=4&&b[0]==0x7f&&b[1]=='E'&&b[2]=='L'&&b[3]=='F')return ELF;
         if(b.length>=2&&b[0]=='M'&&b[1]=='Z')return PE;
@@ -77,8 +79,15 @@ final class NativeExecutableBridge {
         for(int i=0;i<4;i++)if(b[i]!=m.charAt(i))return false;
         return b[4]==1;
     }
-    private static boolean overlap(long a,long an,long b,long bn){
-        return Long.compareUnsigned(a,b+bn)<0&&Long.compareUnsigned(b,a+an)<0;
+    private static void disjoint(List<Region> regions,boolean virtual){
+        List<Region> sorted=new ArrayList<>(regions);
+        sorted.sort((a,b)->Long.compareUnsigned(virtual?a.address:a.fileOffset,virtual?b.address:b.fileOffset));
+        long end=0;boolean first=true;
+        for(Region r:sorted){
+            long start=virtual?r.address:r.fileOffset;
+            if(!first)require(Long.compareUnsigned(start,end)>=0);
+            end=start+r.size;first=false;
+        }
     }
     static Catalog parseCatalog(byte[] b,int size){
         require(size>0&&size<=MAX_INPUT&&magic(b,"NDUC",20)&&b[7]==0&&u32(b,8)==size);
@@ -98,9 +107,10 @@ final class NativeExecutableBridge {
                 long candidate=v-rva;
                 if(baseSet)require(base==candidate);else{base=candidate;baseSet=true;}
             }
-            for(Region r:regions)require(!overlap(f,len,r.fileOffset,r.size)&&!overlap(v,len,r.address,r.size)&&(format==ELF||!overlap(rva,len,r.rva,r.size)));
+            // Shared PE image base makes RVA overlap equivalent to VA overlap.
             last=(int)s;seen.add(last);regions.add(new Region(format,last,Arrays.copyOfRange(b,p+4,p+12),rva,f,v,len));
         }
+        disjoint(regions,false);disjoint(regions,true);
         last=format==ELF?0:-1;
         for(int i=0;i<x;i++,p+=8){
             long s=u32(b,p);int reason=u8(b,p+4);
