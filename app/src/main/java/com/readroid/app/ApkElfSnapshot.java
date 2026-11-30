@@ -17,7 +17,17 @@ final class ApkElfSnapshot {
         if(apk==null||path==null||path.isEmpty()||path.startsWith("/")||path.contains("\\")||path.contains("../")||path.equals("..")||path.endsWith("/.."))
             throw new IOException("Caminho inválido");
         try(ZipFile zip=new ZipFile(apk)){
-            ZipEntry e=zip.getEntry(path);
+            // Reject ambiguous duplicate names instead of trusting ZipFile's selection.
+            ZipEntry e=null;
+            java.util.Enumeration<? extends ZipEntry> entries=zip.entries();
+            while(entries.hasMoreElements()){
+                if(Thread.currentThread().isInterrupted())throw new InterruptedIOException();
+                ZipEntry candidate=entries.nextElement();
+                if(path.equals(candidate.getName())){
+                    if(e!=null)throw new IOException("Entrada duplicada");
+                    e=candidate;
+                }
+            }
             if(e==null||e.isDirectory()||e.getSize()<minimum||e.getSize()>NativeElfExplorerBridge.MAX_INPUT)
                 throw new IOException("Entrada fora do limite experimental de 8 MiB");
             byte[] data=new byte[(int)e.getSize()];
