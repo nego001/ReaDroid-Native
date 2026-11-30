@@ -73,3 +73,68 @@ fn open(b:&[u8])->e::Inspector<Cursor<&[u8]>>{e::Inspector::open(session(b,30000
     x.read(1,0,4,None).unwrap();assert_eq!(x.remaining_budget(),0);
     c.cancel();assert_eq!(x.read(1,0,1,None).unwrap_err().kind(),io::ErrorKind::Interrupted);
 }
+
+#[test]fn decoded_window_preserves_virtual_and_file_coordinates(){
+    let b=image(8,62);let mut x=open(&b);
+    let w=x.decode_window(1,4,8,None).unwrap();
+    assert_eq!((w.section,w.relative,w.file_offset,w.address),(1,4,516,0x1004));
+    assert_eq!((w.requested,w.consumed,w.rows),(8,8,8));
+    assert_eq!(w.stop,e::WindowStop::Complete);
+    assert_eq!((w.section_remaining,w.next_relative),(20,Some(12)));
+    assert_eq!(w.metadata(),negrodroid_core::instruction_metadata::encode(r::Architecture::X64,0x1004,&[0x90;8]).unwrap());
+    assert_eq!(w.operands(),negrodroid_core::instruction_operand_wire::encode(r::Architecture::X64,0x1004,&[0x90;8]).unwrap());
+}
+#[test]fn complete_at_section_end_has_no_continuation(){
+    let b=image(8,62);let mut x=open(&b);
+    let w=x.decode_window(1,24,8,None).unwrap();
+    assert_eq!((w.section_remaining,w.next_relative),(0,None));
+}
+#[test]fn truncated_window_does_not_skip_unconsumed_bytes(){
+    let mut b=image(8,62);b[512..514].copy_from_slice(&[0x90,0x0f]);
+    let mut x=open(&b);let w=x.decode_window(1,0,2,None).unwrap();
+    assert_eq!((w.stop,w.consumed,w.rows),(e::WindowStop::Truncated,1,1));
+    assert_eq!((w.section_remaining,w.next_relative),(31,None));
+}
+#[test]fn unsupported_window_does_not_advance(){
+    let mut b=image(8,62);b[512..515].copy_from_slice(&[0x90,0x66,0x66]);
+    let mut x=open(&b);let w=x.decode_window(1,0,3,None).unwrap();
+    assert_eq!((w.stop,w.consumed,w.rows),(e::WindowStop::Unsupported,1,1));
+    assert_eq!((w.section_remaining,w.next_relative),(31,None));
+}
+#[test]fn arm_unknown_rows_are_preserved(){
+    let mut b=image(8,183);b[512..520].copy_from_slice(&[0x1f,0x20,3,0xd5,255,255,255,255]);
+    let mut x=open(&b);let w=x.decode_window(1,0,8,None).unwrap();
+    assert_eq!((w.architecture,w.rows,w.consumed),(r::Architecture::A64,2,8));
+    assert_eq!(w.stop,e::WindowStop::Complete);
+    assert_eq!(&w.metadata()[40..42],&[0,0]);
+    assert_eq!(w.operands()[41],1);
+}
+#[test]fn all_five_modes_use_declared_machine_and_explicit_state(){
+    for (width,machine,state,arch,bytes) in [
+        (4,3,None,r::Architecture::X86,&[0x90][..]),
+        (8,62,None,r::Architecture::X64,&[0x90][..]),
+        (4,40,Some(r::ArmState::Arm),r::Architecture::A32,&[0,0xf0,0x20,0xe3][..]),
+        (4,40,Some(r::ArmState::Thumb),r::Architecture::Thumb,&[0,0xbf][..]),
+        (8,183,None,r::Architecture::A64,&[0x1f,0x20,3,0xd5][..])
+    ]{
+        let mut b=image(width,machine);b[512..512+bytes.len()].copy_from_slice(bytes);
+        let mut x=open(&b);let w=x.decode_window(1,0,bytes.len(),state).unwrap();
+        assert_eq!((w.architecture,w.rows,w.stop),(arch,1,e::WindowStop::Complete));
+    }
+}
+#[test]fn one_snapshot_charges_budget_once(){
+    let b=image(8,62);let c=Cancellation::default();
+    let mut x=e::Inspector::open(session(&b,64+2*56+4*64+4,c.clone())).unwrap();
+    assert_eq!(x.remaining_budget(),4);
+    x.decode_window(1,0,4,None).unwrap();
+    assert_eq!(x.remaining_budget(),0);
+    assert!(x.decode_window(1,4,1,None).is_err());
+    c.cancel();assert_eq!(x.decode_window(1,4,1,None).unwrap_err().kind(),io::ErrorKind::Interrupted);
+}
+#[test]fn rejects_non_executable_and_unresolved_state_before_read(){
+    let b=image(4,40);let mut x=open(&b);let budget=x.remaining_budget();
+    assert!(x.decode_window(1,0,4,None).is_err());
+    assert!(x.decode_window(2,0,4,Some(r::ArmState::Arm)).is_err());
+    assert!(x.decode_window(1,2,4,Some(r::ArmState::Arm)).is_err());
+    assert_eq!(x.remaining_budget(),budget);
+}
