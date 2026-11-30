@@ -1,0 +1,117 @@
+package com.readroid.app;
+import java.util.*;
+/** Host-only PE catalog and instruction window decoder. Snapshot owned by session. */
+final class NativePeExplorerBridge {
+    static final int MAX_INPUT=8*1024*1024, MAX_OUTPUT=2*1024*1024;
+    private NativePeExplorerBridge(){}
+    static native int abiVersion();
+    private static native byte[] nativeCatalog(byte[] snapshot);
+    private static native byte[] nativeWindow(byte[] snapshot,int section,long relative,int length,int state);
+    static final class Region {
+        final int section; final long rva,fileOffset,address,size;
+        private final byte[] name;
+        private Region(int s,byte[] name,long rva,long f,long a,long n){section=s;this.name=name.clone();this.rva=rva;fileOffset=f;address=a;size=n;}
+        byte[] name(){return name.clone();}
+    }
+    static final class Rejected {
+        final int section,reason;
+        private Rejected(int s,int r){section=s;reason=r;}
+    }
+    static final class Catalog {
+        final int architecture;
+        final List<Region> regions;
+        final List<Rejected> rejected;
+        private Catalog(int a,List<Region> r,List<Rejected> x){
+            architecture=a;regions=Collections.unmodifiableList(r);rejected=Collections.unmodifiableList(x);
+        }
+    }
+    static final class Window {
+        final Region region;
+        final long relative,rva,fileOffset,remaining;
+        final OptionalLong next;
+        final InteractiveDisassemblyModel.View view;
+        private Window(Region r,long offset,long file,long rem,OptionalLong n,InteractiveDisassemblyModel.View v){
+            region=r;relative=offset;rva=r.rva+offset;fileOffset=file;remaining=rem;next=n;view=v;
+        }
+    }
+    static final class Session {
+        private final byte[] snapshot;
+        final Catalog catalog;
+        private Session(byte[] input){
+            if(input==null||input.length==0||input.length>MAX_INPUT)throw new IllegalArgumentException("invalid PE size");
+            snapshot=input.clone();
+            if(abiVersion()!=1)throw new IllegalStateException("unsupported PE ABI");
+            catalog=parseCatalog(nativeCatalog(snapshot),snapshot.length);
+        }
+        Window window(int section,long relative,int length,int state){
+            Region r=null;
+            for(Region v:catalog.regions)if(v.section==section)r=v;
+            int arch=architecture(catalog.architecture,state);
+            if(r==null||relative<0||length<=0||length>4096||relative>r.size-length)
+                throw new IllegalArgumentException("invalid PE range");
+            return parseWindow(nativeWindow(snapshot,section,relative,length,state),snapshot,r,relative,length,arch);
+        }
+    }
+    static Session open(byte[] input){return new Session(input);}
+    private static int architecture(int declared,int state){
+        if(declared==6&&(state==1||state==2))return state==1?3:4;
+        if(declared!=6&&(state==0||(declared==4&&state==2)))return declared;
+        throw new IllegalArgumentException("explicit PE ARM state required or conflicting state");
+    }
+    private static void require(boolean b){if(!b)throw new IllegalStateException("invalid PE explorer wire");}
+    private static int u8(byte[] b,int p){return b[p]&255;}
+    private static long u32(byte[] b,int p){return (long)u8(b,p)|((long)u8(b,p+1)<<8)|((long)u8(b,p+2)<<16)|((long)u8(b,p+3)<<24);}
+    private static long u64(byte[] b,int p){return u32(b,p)|(u32(b,p+4)<<32);}
+    private static boolean magic(byte[] b,String m,int min){
+        if(b==null||b.length<min||b.length>MAX_OUTPUT)return false;
+        for(int i=0;i<4;i++)if(b[i]!=m.charAt(i))return false;
+        return b[4]==1;
+    }
+    private static boolean overlap(long a,long an,long b,long bn){
+        return Long.compareUnsigned(a,b+bn)<0&&Long.compareUnsigned(b,a+an)<0;
+    }
+    static Catalog parseCatalog(byte[] b,int size){
+        require(size>0&&size<=MAX_INPUT&&magic(b,"NDPL",20)&&b[6]==0&&b[7]==0&&u32(b,8)==size);
+        int a=u8(b,5);require(a==1||a==2||a==4||a==5||a==6);
+        long n=u32(b,12),x=u32(b,16);
+        require(n+x<=96&&20+40*n+8*x==b.length);
+        List<Region> regions=new ArrayList<>();List<Rejected> rejected=new ArrayList<>();
+        Set<Integer> seen=new HashSet<>();int p=20,last=-1;long base=0;boolean baseSet=false;
+        for(int i=0;i<n;i++,p+=40){
+            long s=u32(b,p),rva=u32(b,p+12),f=u64(b,p+16),v=u64(b,p+24),len=u64(b,p+32);
+            require(s>last&&s<96&&f>=0&&len>0&&len<=size&&f<=size-len&&Long.compareUnsigned(v+len,v)>0);
+            require(a==2||a==5||Long.compareUnsigned(v+len,0x100000000L)<=0);
+            require(rva+len<=0x100000000L&&Long.compareUnsigned(v,rva)>=0);
+            long candidate=v-rva;
+            if(baseSet)require(base==candidate);else{base=candidate;baseSet=true;}
+            for(Region r:regions)require(!overlap(f,len,r.fileOffset,r.size)&&!overlap(v,len,r.address,r.size)&&!overlap(rva,len,r.rva,r.size));
+            last=(int)s;seen.add(last);regions.add(new Region(last,Arrays.copyOfRange(b,p+4,p+12),rva,f,v,len));
+        }
+        last=-1;
+        for(int i=0;i<x;i++,p+=8){
+            long s=u32(b,p);int reason=u8(b,p+4);
+            require(s>last&&s<96&&reason>=1&&reason<=2&&b[p+5]==0&&b[p+6]==0&&b[p+7]==0&&seen.add((int)s));
+            last=(int)s;rejected.add(new Rejected(last,reason));
+        }
+        return new Catalog(a,regions,rejected);
+    }
+    static Window parseWindow(byte[] b,byte[] snapshot,Region r,long relative,int length,int arch){
+        require(snapshot!=null&&r!=null&&relative>=0&&length>0&&length<=4096&&relative<=r.size-length);
+        require(magic(b,"NDPW",80)&&u8(b,5)==arch&&u32(b,8)==r.section&&u32(b,12)==r.rva+relative&&u64(b,16)==relative);
+        long f=u64(b,24),a=u64(b,32),rem=u64(b,40),next=u64(b,48);
+        int stop=u8(b,6),hasNext=u8(b,7);
+        long requested=u32(b,56),used=u32(b,60),rows=u32(b,64),rawLen=u32(b,68),ml=u32(b,72),ol=u32(b,76);
+        require(f==r.fileOffset+relative&&a==r.address+relative&&f>=0&&f<=snapshot.length-length);
+        require(requested==length&&rawLen==length&&used<=length&&rows<=used&&stop<=2&&hasNext<=1);
+        require(rem==r.size-relative-used&&(stop==0)==(used==length));
+        boolean expectedNext=stop==0&&rem>0;
+        require((hasNext==1)==expectedNext&&next==(expectedNext?relative+length:0));
+        require(ml>=16&&ml<=NativeInstructionBridge.MAX_OUTPUT&&ol>=16&&ol<=NativeOperandBridge.MAX_OUTPUT&&80+rawLen+ml+ol==b.length);
+        int end=80+length,mid=end+(int)ml;
+        byte[] raw=Arrays.copyOfRange(b,80,end);
+        for(int i=0;i<length;i++)require(raw[i]==snapshot[(int)f+i]);
+        InteractiveDisassemblyModel.View view=InteractiveDisassemblyModel.fromWire(raw,arch,a,Arrays.copyOfRange(b,end,mid),Arrays.copyOfRange(b,mid,b.length));
+        require(view.stop.ordinal()==stop&&view.consumed==used&&view.lines.size()==rows);
+        return new Window(r,relative,f,rem,expectedNext?OptionalLong.of(next):OptionalLong.empty(),view);
+    }
+}
