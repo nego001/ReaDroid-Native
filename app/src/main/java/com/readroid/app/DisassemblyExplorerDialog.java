@@ -43,7 +43,7 @@ final class DisassemblyExplorerDialog {
     interface OpenGraph {void open(AlertDialog owner,int selectedRow);}
     interface PageNavigation {void move(AlertDialog owner,boolean forward);}
     interface SectionSearch {void search(AlertDialog owner,InstructionSearchModel.Mode mode,String query);}
-    static AlertDialog showExecutable(Activity activity,ExecutablePagination pagination,BooleanSupplier current,PageNavigation navigation,SectionSearch sectionSearch,int selectedRow,OpenGraph graph){
+    static AlertDialog showExecutable(Activity activity,ExecutablePagination pagination,BooleanSupplier current,PageNavigation navigation,SectionSearch sectionSearch,int selectedRow,OpenGraph graph,OpenGraph references){
         NativeExecutableBridge.Window window=pagination.current();
         boolean pe=window.region.format==NativeExecutableBridge.PE;
         String description=(pe?"PE":"ELF")+" • seção #"+window.region.section
@@ -55,12 +55,12 @@ final class DisassemblyExplorerDialog {
             +"\nFamílias, não assembly completo. Restante da seção: "+window.remaining+" B.";
         description+="\nJanela: offset relativo "+window.relative+" • histórico "+pagination.historySize()+"/"+ExecutablePagination.MAX_HISTORY;
         if(!pagination.canNext()&&window.remaining>0)description+="\nContinuação automática indisponível: limite incompleto ou desalinhado.";
-        return showPage(activity,window.view,window.view.consumed+window.view.remaining,description,current,navigation,pagination.canPrevious(),pagination.canNext(),sectionSearch,selectedRow,graph);
+        return showPage(activity,window.view,window.view.consumed+window.view.remaining,description,current,navigation,pagination.canPrevious(),pagination.canNext(),sectionSearch,selectedRow,graph,references);
     }
     private static AlertDialog showPage(Activity activity,InteractiveDisassemblyModel.View page,int shown,String description,BooleanSupplier current){
-        return showPage(activity,page,shown,description,current,null,false,false,null,0,null);
+        return showPage(activity,page,shown,description,current,null,false,false,null,0,null,null);
     }
-    private static AlertDialog showPage(Activity activity,InteractiveDisassemblyModel.View page,int shown,String description,BooleanSupplier current,PageNavigation navigation,boolean canPrevious,boolean canNext,SectionSearch sectionSearch,int selectedRow,OpenGraph graph){
+    private static AlertDialog showPage(Activity activity,InteractiveDisassemblyModel.View page,int shown,String description,BooleanSupplier current,PageNavigation navigation,boolean canPrevious,boolean canNext,SectionSearch sectionSearch,int selectedRow,OpenGraph graph,OpenGraph references){
         if(!current.getAsBoolean()||!BuildConfig.NATIVE_DISASSEMBLY_ENABLED)return null;
         LinearLayout root=new LinearLayout(activity);root.setOrientation(LinearLayout.VERTICAL);
         root.setPadding(16,8,16,8);
@@ -99,7 +99,10 @@ final class DisassemblyExplorerDialog {
         }
         Button graphButton=new Button(activity);
         if(graph!=null){graphButton.setText("Grafo de fluxo");root.addView(graphButton);}
-        AlertDialog dialog=new AlertDialog.Builder(activity).setTitle("Explorador de instruções (experimental)").setView(root).setPositiveButton("Fechar",null).create();
+        Button referenceButton=new Button(activity);
+        if(references!=null){referenceButton.setText("Referências cruzadas");root.addView(referenceButton);}
+        android.widget.ScrollView container=new android.widget.ScrollView(activity);container.addView(root);
+        AlertDialog dialog=new AlertDialog.Builder(activity).setTitle("Explorador de instruções (experimental)").setView(container).setPositiveButton("Fechar",null).create();
         // Virtualized ListView rows avoid eagerly constructing thousands of text labels.
         final class Controller {
             List<Integer> indices=new ArrayList<>();int selected=-1;
@@ -134,6 +137,7 @@ final class DisassemblyExplorerDialog {
             void all(){List<Integer> all=new ArrayList<>();for(int i=0;i<page.lines.size();i++)all.add(i);display(all);}
         }
         Controller c=new Controller();
+        if(references!=null)referenceButton.setOnClickListener(v->{if(c.valid()&&dialog.isShowing())references.open(dialog,c.selected>=0?c.indices.get(c.selected):0);});
         if(graph!=null)graphButton.setOnClickListener(v->{if(c.valid()&&dialog.isShowing())graph.open(dialog,c.selected>=0?c.indices.get(c.selected):0);});
         if(navigation!=null){
             previousPage.setOnClickListener(v->{if(c.valid()&&dialog.isShowing())navigation.move(dialog,false);});
