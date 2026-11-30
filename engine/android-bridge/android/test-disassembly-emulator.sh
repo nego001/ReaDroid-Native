@@ -9,6 +9,7 @@ for phase in default-initial native-opt-in default-restored; do
   if [ "$phase" = native-opt-in ]; then
     gradle --no-daemon :app:connectedDebugAndroidTest "-PnegrodroidNativeDisassemblyDir=$NATIVE_DISASSEMBLY_DIR" -Pandroid.testInstrumentationRunnerArguments.nativeDisassemblyExpected=true "-Pandroid.testInstrumentationRunnerArguments.class=$testclass"
     python3 engine/android-bridge/android/verify_disassembly_package.py app/build true
+    adb logcat -d -s 'NegroDroidPerf:I' '*:S' | grep 'NDUC_ANDROID_PERF_SAMPLE' | tee "disassembly-ci-diagnostics/universal-performance-api-${1}.txt"
   else
     gradle --no-daemon :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.nativeDisassemblyExpected=false "-Pandroid.testInstrumentationRunnerArguments.class=$testclass"
     python3 engine/android-bridge/android/verify_disassembly_package.py app/build false
