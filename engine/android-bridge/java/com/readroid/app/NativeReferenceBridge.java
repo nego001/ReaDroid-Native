@@ -31,6 +31,18 @@ final class NativeReferenceBridge {
             meta=NativeInstructionBridge.decode(b,a,p);operands=NativeOperandBridge.decode(b,a,p);
             NativeOperandBridge.verify(operands,meta);
         }
+        void verifyView(InteractiveDisassemblyModel.View view){
+            require(view!=null&&view.architecture==architecture&&view.start==pc&&view.consumed==meta.consumed&&view.stop.ordinal()==meta.stop&&view.remaining==snapshot.length-meta.consumed&&view.lines.size()==meta.rows.size());
+            for(int i=0;i<view.lines.size();i++){
+                InteractiveDisassemblyModel.Line line=view.lines.get(i);
+                NativeInstructionBridge.Row m=meta.rows.get(i);NativeOperandBridge.Row o=operands.rows.get(i);
+                require(line.address==m.address&&line.offset==o.offset&&line.length==o.length&&line.familyId==m.family&&line.coverage.ordinal()==o.state);
+                byte[] raw=m.bytes();StringBuilder hex=new StringBuilder(raw.length*3);
+                final String digits="0123456789ABCDEF";
+                for(byte v:raw){if(hex.length()>0)hex.append(' ');hex.append(digits.charAt((v&255)>>>4)).append(digits.charAt(v&15));}
+                require(line.bytesText.equals(hex.toString()));
+            }
+        }
         Page page(int mode,int segment,long key,int start,int limit){
             query(mode,segment,key,start,limit);
             if(Thread.currentThread().isInterrupted())throw new java.util.concurrent.CancellationException();
@@ -41,8 +53,11 @@ final class NativeReferenceBridge {
     }
     static Session open(byte[] input,int arch,long pc){
         if(input==null||input.length==0||input.length>MAX_INPUT||arch<1||arch>5)throw new IllegalArgumentException("invalid NDXR window");
+        if(Thread.currentThread().isInterrupted())throw new java.util.concurrent.CancellationException();
         if(abiVersion()!=1)throw new IllegalStateException("unsupported NDXR ABI");
-        return new Session(input.clone(),arch,pc);
+        Session session=new Session(input.clone(),arch,pc);
+        if(Thread.currentThread().isInterrupted())throw new java.util.concurrent.CancellationException();
+        return session;
     }
     private static void query(int m,int s,long key,int start,int limit){
         if(m<1||m>6||(m==4?s<1||s>6:s!=0)||(m==2&&(key<0||key>=MAX_INPUT))||(m>=5&&key!=0)||start<0||start>MAX_REFS||limit<1||limit>MAX_PAGE)
