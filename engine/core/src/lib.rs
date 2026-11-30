@@ -53,6 +53,7 @@ pub mod control_flow_wire;
 pub mod cross_reference;
 pub mod cross_reference_index;
 pub mod cross_reference_wire;
+pub mod function_entry;
 
 use std::fs::File;
 use std::io::{self, Read, Seek, SeekFrom};
