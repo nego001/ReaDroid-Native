@@ -64,6 +64,27 @@ final class NativeFunctionBridge {
     private static void evidence(int k,int source,int p,int v,int arch,int rows,int seeds){
         require(k==1?within(source,seeds)&&p==0&&v==0:k==2&&within(source,rows)&&predicate(arch,p,v));
     }
+    // Independent check of the link bit/opcode for the frozen supported families.
+    private static boolean callRow(int arch,NativeInstructionBridge.Row r){
+        byte[] b=r.bytes();int family=r.family;
+        if(arch<=2)return family==119&&b.length>=5&&u8(b,b.length-5)==0xe8;
+        if(arch==3)return b.length==4&&(family==10&&(u32(b,0)&0x01000000L)!=0||family==11&&(u32(b,0)&0x0ffffff0L)==0x012fff30L);
+        if(arch==4)return family==13&&b.length==4&&(u8(b,3)&0xd0)==0xd0||family==14&&b.length==2&&(u8(b,0)&0x80)!=0;
+        return b.length==4&&(family==18&&(u32(b,0)&0xfc000000L)==0x94000000L||family==22&&(u32(b,0)&0xfffffc1fL)==0xd63f0000L);
+    }
+    private static void callEvidence(int arch,int row,int pred,int value,NativeInstructionBridge.Page meta){
+        NativeInstructionBridge.Row r=meta.rows.get(row);require(callRow(arch,r));
+        int cond=arch==3?u8(r.bytes(),3)>>>4:14;
+        require(arch==4?pred==3&&value==0:cond==14?pred==0&&value==0:pred==1&&value==cond);
+    }
+    private static void callTarget(NativeOperandBridge.Row row,int reason,int type,long dest){
+        NativeOperandBridge.Operand direct=null;
+        for(NativeOperandBridge.Operand o:row.operands)if(o.tag==6){require(direct==null);direct=o;}
+        if(direct==null){require(reason==5&&type==2&&dest==0);return;}
+        byte[] q=direct.payload();
+        if(reason==0){require(q[0]==0&&type==0);return;} // destination ID is catalog-local.
+        require(q[0]==0?type==1&&dest==u64(q,1):reason==6&&type==3&&dest==0);
+    }
     private static void rejection(int r,int t,long dest,long pc,int requested,int consumed,Map<Long,Integer> rowAt){
         require(r>=1&&r<=6);
         if(r==5||r==6){require(t==(r==5?2:3)&&dest==0);return;}
@@ -94,6 +115,8 @@ final class NativeFunctionBridge {
         }
         require(total<=bound&&start<=total&&count==Math.min(limit,total-start)&&next==(start+count<total?start+count:0)&&wire.length==72+48*count);
         Map<Long,Integer> rowAt=new HashMap<>();for(int i=0;i<rows;i++)rowAt.put(meta.rows.get(i).address,i);
+        int actualSites=0;for(NativeInstructionBridge.Row row:meta.rows)if(callRow(arch,row))actualSites++;
+        require(sites==actualSites);
         List<Record> result=new ArrayList<>();int last=-1,lastSecondary=-1;
         for(int i=0;i<count;i++){
             int at=72+48*i;int[] v=new int[8];
@@ -108,12 +131,14 @@ final class NativeFunctionBridge {
                     NativeOperandBridge.Row end=operands.rows.get(v[1]+v[2]-1);require(v[4]==end.offset+end.length-v[3]);last=v[0];break;
                 case 3:
                     require(v[0]==start+i&&within(v[1],rows)&&v[1]>last&&within(v[2],blocks)&&v[3]<=fn&&a==meta.rows.get(v[1]).address&&predicate(arch,v[5],v[6]));
+                    callEvidence(arch,v[1],v[5],v[6],meta);callTarget(operands.rows.get(v[1]),v[4],v[7],p);
                     if(v[4]==0)require(v[7]==0&&p>=0&&p<fn);else rejection(v[4],v[7],p,pc,requested,consumed,rowAt);
                     last=v[1];break;
                 case 4:case 9:case 10:
                     require(within(v[0],fn)&&v[0]>last&&zeros(v,1)&&a==0&&p==0);last=v[0];break;
                 case 5:
                     evidence(v[0],v[1],v[2],v[3],arch,rows,seeds.length);
+                    if(v[0]==2)callEvidence(arch,v[1],v[2],v[3],meta);
                     require((v[0]>last||v[0]==last&&v[1]>lastSecondary)&&zeros(v,4)&&a==0&&p==0);
                     last=v[0];lastSecondary=v[1];break;
                 case 6:
@@ -123,7 +148,8 @@ final class NativeFunctionBridge {
                 case 7:
                     require(v[0]==start+i&&v[7]==0&&p==0);evidence(v[1],v[2],v[3],v[4],arch,rows,seeds.length);
                     rejection(v[5],v[6],a,pc,requested,consumed,rowAt);
-                    if(v[1]==1)require(v[6]==1&&a==seeds[v[2]]);break;
+                    if(v[1]==1)require(v[6]==1&&a==seeds[v[2]]);
+                    else{callEvidence(arch,v[2],v[3],v[4],meta);callTarget(operands.rows.get(v[2]),v[5],v[6],a);}break;
                 case 8:
                     require(v[0]==owner&&within(v[1],fn)&&within(v[2],sites)&&(v[1]>last||v[1]==last&&v[2]>lastSecondary)&&zeros(v,3)&&a==0&&p==0);
                     last=v[1];lastSecondary=v[2];break;
