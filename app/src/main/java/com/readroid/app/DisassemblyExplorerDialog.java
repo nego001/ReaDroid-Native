@@ -17,8 +17,8 @@ import java.util.function.BooleanSupplier;
 /** Bounded debug-only entry-relative byte preview. No instruction execution. */
 final class DisassemblyExplorerDialog {
     private DisassemblyExplorerDialog(){}
-    static void show(Activity activity,InteractiveDisassemblyModel.View page,long entrySize,int shown,BooleanSupplier current){
-        if(!current.getAsBoolean()||!BuildConfig.NATIVE_DISASSEMBLY_ENABLED)return;
+    static AlertDialog show(Activity activity,InteractiveDisassemblyModel.View page,long entrySize,int shown,BooleanSupplier current){
+        if(!current.getAsBoolean()||!BuildConfig.NATIVE_DISASSEMBLY_ENABLED)return null;
         LinearLayout root=new LinearLayout(activity);root.setOrientation(LinearLayout.VERTICAL);
         root.setPadding(16,8,16,8);
         TextView status=new TextView(activity);
@@ -48,6 +48,7 @@ final class DisassemblyExplorerDialog {
         Button next=new Button(activity);next.setText("Próxima");nav.addView(next,new LinearLayout.LayoutParams(0,-2,1));
         root.addView(nav);
         AlertDialog dialog=new AlertDialog.Builder(activity).setTitle("Explorador de instruções (experimental)").setView(root).setPositiveButton("Fechar",null).create();
+        // Virtualized ListView rows avoid eagerly constructing thousands of text labels.
         final class Controller {
             List<Integer> indices=new ArrayList<>();int selected=-1;
             boolean valid(){if(current.getAsBoolean())return true;dialog.dismiss();return false;}
@@ -63,10 +64,18 @@ final class DisassemblyExplorerDialog {
             void display(List<Integer> result){
                 if(!valid())return;
                 indices=new ArrayList<>(result);
-                List<String> labels=new ArrayList<>(indices.size());
-                for(int i:indices){InteractiveDisassemblyModel.Line row=page.lines.get(i);
-                    labels.add(row.addressText+"  "+row.family+"\n"+row.bytesText);}
-                list.setAdapter(new ArrayAdapter<>(activity,android.R.layout.simple_list_item_1,labels));
+                list.setAdapter(new android.widget.BaseAdapter(){
+                    public int getCount(){return indices.size();}
+                    public Object getItem(int position){return page.lines.get(indices.get(position));}
+                    public long getItemId(int position){return indices.get(position);}
+                    public android.view.View getView(int position,android.view.View recycled,android.view.ViewGroup parent){
+                        TextView text=recycled instanceof TextView?(TextView)recycled:new TextView(activity);
+                        InteractiveDisassemblyModel.Line row=(InteractiveDisassemblyModel.Line)getItem(position);
+                        text.setPadding(12,8,12,8);text.setTextSize(13);
+                        text.setText(row.addressText+"  "+row.family+"\n"+row.bytesText);
+                        return text;
+                    }
+                });
                 count.setText(indices.size()+" de "+page.lines.size()+" instruções");
                 select(indices.isEmpty()?-1:0);
             }
@@ -79,6 +88,6 @@ final class DisassemblyExplorerDialog {
             try{c.display(InstructionSearchModel.search(page,InstructionSearchModel.Mode.values()[mode.getSelectedItemPosition()],query.getText().toString()).indices);}
             catch(IllegalArgumentException invalid){query.setError("Consulta inválida");}});
         reset.setOnClickListener(v->{query.setText("");c.all();});
-        dialog.show();c.all();
+        dialog.show();c.all();return dialog;
     }
 }
