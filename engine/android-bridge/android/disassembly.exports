@@ -22,5 +22,7 @@
     Java_com_readroid_app_NativeReferenceBridge_nativePage;
     Java_com_readroid_app_NativeFunctionBridge_abiVersion;
     Java_com_readroid_app_NativeFunctionBridge_nativePage;
+    Java_com_readroid_app_NativeDataFlowBridge_abiVersion;
+    Java_com_readroid_app_NativeDataFlowBridge_nativePage;
   local: *;
 };
