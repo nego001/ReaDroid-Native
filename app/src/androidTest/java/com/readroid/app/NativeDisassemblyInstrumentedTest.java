@@ -82,7 +82,7 @@ public final class NativeDisassemblyInstrumentedTest {
             System.out.println("NDOP_ANDROID_PROJECT_REBIND_PASS");
         }finally{apk.delete();}
     }
-    @Test public void elfSnapshotCatalogAndWindowOnAndroid() throws Exception {
+    private static byte[] elfFixture(){
         byte[] raw=new byte[1024];
         java.nio.ByteBuffer b=java.nio.ByteBuffer.wrap(raw).order(java.nio.ByteOrder.LITTLE_ENDIAN);
         raw[0]=0x7f;raw[1]='E';raw[2]='L';raw[3]='F';raw[4]=2;raw[5]=1;raw[6]=1;
@@ -95,6 +95,10 @@ public final class NativeDisassemblyInstrumentedTest {
         int section=240;b.putInt(section+4,1);b.putLong(section+8,6);b.putLong(section+16,0x1000);
         b.putLong(section+24,512);b.putLong(section+32,32);b.putLong(section+48,4);
         java.util.Arrays.fill(raw,512,544,(byte)0x90);
+        return raw;
+    }
+    @Test public void elfSnapshotCatalogAndWindowOnAndroid() throws Exception {
+        byte[] raw=elfFixture();
         java.io.File apk=java.io.File.createTempFile("elf_android_",".apk",InstrumentationRegistry.getInstrumentation().getTargetContext().getCacheDir());
         try{
             try(java.util.zip.ZipOutputStream z=new java.util.zip.ZipOutputStream(new java.io.FileOutputStream(apk))){
@@ -114,6 +118,78 @@ public final class NativeDisassemblyInstrumentedTest {
                 assertEquals("Nop",w.view.lines.get(0).family);
             }
             assertEquals(before,ApkIntegrity.sha256(apk));
+        }finally{apk.delete();}
+    }
+
+    private static <T extends android.view.View> T find(android.view.View v,Class<T> type,java.util.function.Predicate<T> match){
+        if(type.isInstance(v)&&match.test(type.cast(v)))return type.cast(v);
+        if(v instanceof android.view.ViewGroup){
+            android.view.ViewGroup g=(android.view.ViewGroup)v;
+            for(int i=0;i<g.getChildCount();i++){T child=find(g.getChildAt(i),type,match);if(child!=null)return child;}
+        }
+        return null;
+    }
+    private static android.app.AlertDialog awaitDialog(androidx.test.core.app.ActivityScenario<MainActivity> scenario,
+            java.util.concurrent.atomic.AtomicReference<ExplorerView> explorer,java.lang.reflect.Field field,android.app.AlertDialog exclude){
+        java.util.concurrent.atomic.AtomicReference<android.app.AlertDialog> found=new java.util.concurrent.atomic.AtomicReference<>();
+        long deadline=android.os.SystemClock.elapsedRealtime()+10000;
+        while(found.get()==null&&android.os.SystemClock.elapsedRealtime()<deadline){
+            scenario.onActivity(a->{try{
+                android.app.AlertDialog d=(android.app.AlertDialog)field.get(explorer.get());
+                if(d!=null&&d!=exclude&&d.isShowing())found.set(d);
+            }catch(Exception e){throw new AssertionError(e);}});
+            if(found.get()==null)android.os.SystemClock.sleep(50);
+        }
+        assertNotNull("ELF dialog did not open",found.get());
+        return found.get();
+    }
+    @Test public void elfVisualFlowRejectsInvalidWindowAndClosesOnRebind() throws Exception{
+        if(!BuildConfig.NATIVE_DISASSEMBLY_ENABLED)return;
+        java.io.File apk=java.io.File.createTempFile("elf_ui_",".apk",InstrumentationRegistry.getInstrumentation().getTargetContext().getCacheDir());
+        try{
+            try(java.util.zip.ZipOutputStream z=new java.util.zip.ZipOutputStream(new java.io.FileOutputStream(apk))){
+                z.putNextEntry(new java.util.zip.ZipEntry("lib/x86_64/libfixture.so"));z.write(elfFixture());z.closeEntry();
+            }
+            String before=ApkIntegrity.sha256(apk);
+            java.lang.reflect.Field field=ExplorerView.class.getDeclaredField("disassemblyDialog");field.setAccessible(true);
+            java.lang.reflect.Method preview=ExplorerView.class.getDeclaredMethod("previewElfCatalog",ExplorerView.EditSession.class,String.class);preview.setAccessible(true);
+            java.util.concurrent.atomic.AtomicReference<ExplorerView> explorer=new java.util.concurrent.atomic.AtomicReference<>();
+            try(androidx.test.core.app.ActivityScenario<MainActivity> scenario=androidx.test.core.app.ActivityScenario.launch(MainActivity.class)){
+                scenario.onActivity(a->{try{
+                    ExplorerView e=new ExplorerView(a,new android.widget.LinearLayout(a));e.setFiles(new org.json.JSONArray(),apk);explorer.set(e);
+                    preview.invoke(e,e.captureEditSession(),"lib/x86_64/libfixture.so");
+                }catch(Exception e){throw new AssertionError(e);}});
+                android.app.AlertDialog catalog=awaitDialog(scenario,explorer,field,null);
+                scenario.onActivity(a->{
+                    android.view.View root=catalog.getWindow().getDecorView();
+                    android.widget.EditText offset=find(root,android.widget.EditText.class,v->String.valueOf(v.getHint()).startsWith("Offset relativo"));
+                    android.widget.EditText length=find(root,android.widget.EditText.class,v->String.valueOf(v.getHint()).startsWith("Bytes"));
+                    assertNotNull(offset);assertNotNull(length);
+                    offset.setText("31");length.setText("2");
+                    catalog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).performClick();
+                    assertTrue(catalog.isShowing());assertNotNull(length.getError());
+                    offset.setText("4");length.setText("8");
+                    catalog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).performClick();
+                });
+                android.app.AlertDialog decoded=awaitDialog(scenario,explorer,field,catalog);
+                scenario.onActivity(a->{
+                    android.view.View root=decoded.getWindow().getDecorView();
+                    assertNotNull(find(root,android.widget.TextView.class,v->String.valueOf(v.getText()).contains("VA: 0x1004")));
+                    android.widget.ListView list=find(root,android.widget.ListView.class,v->v.getAdapter()!=null&&v.getAdapter().getCount()==8);
+                    assertNotNull(list);
+                    android.widget.Spinner mode=find(root,android.widget.Spinner.class,v->v.getCount()==6);
+                    android.widget.EditText query=find(root,android.widget.EditText.class,v->"Pesquisar na página".contentEquals(v.getHint()));
+                    android.widget.Button search=find(root,android.widget.Button.class,v->"Buscar".contentEquals(v.getText()));
+                    assertNotNull(mode);assertNotNull(query);assertNotNull(search);
+                    mode.setSelection(0);query.setText("1005");search.performClick();
+                    assertEquals(1,list.getAdapter().getCount());
+                    explorer.get().setFiles(new org.json.JSONArray(),null);
+                    assertFalse(decoded.isShowing());
+                    try{assertNull(field.get(explorer.get()));}catch(Exception e){throw new AssertionError(e);}
+                });
+            }
+            assertEquals(before,ApkIntegrity.sha256(apk));
+            System.out.println("NDEL_ANDROID_UI_FLOW_PASS");
         }finally{apk.delete();}
     }
     @Test public void realBackendWithExplicitVariantExpectation(){
