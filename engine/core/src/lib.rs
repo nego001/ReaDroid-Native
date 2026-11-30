@@ -56,6 +56,7 @@ pub mod cross_reference_wire;
 pub mod function_entry;
 pub mod function_boundary;
 pub mod function_call_graph;
+pub mod function_metadata_wire;
 
 use std::fs::File;
 use std::io::{self, Read, Seek, SeekFrom};
