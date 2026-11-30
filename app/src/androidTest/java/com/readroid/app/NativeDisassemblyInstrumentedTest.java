@@ -320,6 +320,37 @@ public final class NativeDisassemblyInstrumentedTest {
             assertEquals(before,ApkIntegrity.sha256(apk));
         }finally{apk.delete();}
     }
+    @Test public void universalExecutableDetectsContentWithoutExtension() throws Exception {
+        java.io.File apk=java.io.File.createTempFile("universal_android_",".apk",InstrumentationRegistry.getInstrumentation().getTargetContext().getCacheDir());
+        try{
+            try(java.util.zip.ZipOutputStream z=new java.util.zip.ZipOutputStream(new java.io.FileOutputStream(apk))){
+                z.putNextEntry(new java.util.zip.ZipEntry("assets/first.bin"));z.write(elfFixture());z.closeEntry();
+                z.putNextEntry(new java.util.zip.ZipEntry("assets/second.bin"));z.write(peFixture());z.closeEntry();
+                z.putNextEntry(new java.util.zip.ZipEntry("assets/invalid.bin"));z.write(new byte[64]);z.closeEntry();
+            }
+            String before=ApkIntegrity.sha256(apk);
+            for(int format=1;format<=2;format++){
+                boolean elf=format==1;
+                byte[] raw=ApkElfSnapshot.readVerified(apk,elf?"assets/first.bin":"assets/second.bin",52);
+                assertArrayEquals(elf?elfFixture():peFixture(),raw);
+                if(!BuildConfig.NATIVE_DISASSEMBLY_ENABLED){
+                    try{NativeExecutableBackend.open(raw);fail("disabled universal backend loaded");}catch(IllegalStateException expected){}
+                    continue;
+                }
+                NativeExecutableBridge.Session session=NativeExecutableBackend.open(raw);
+                assertEquals(format,session.catalog.format);assertEquals(2,session.catalog.architecture);
+                assertEquals(1,session.catalog.regions.size());
+                NativeExecutableBridge.Window w=session.window(format,elf?1:0,4,8,0);
+                assertEquals(516L,w.fileOffset);assertEquals(elf?0x1004L:0x140001004L,w.view.start);
+                assertEquals(!elf,w.relativeVirtualAddress().isPresent());assertEquals(8,w.view.lines.size());
+                try{session.window(3-format,elf?1:0,4,8,0);fail("wrong format accepted");}catch(IllegalArgumentException expected){}
+            }
+            if(BuildConfig.NATIVE_DISASSEMBLY_ENABLED){
+                try{NativeExecutableBackend.open(ApkElfSnapshot.readVerified(apk,"assets/invalid.bin",52));fail("unknown format accepted");}catch(IllegalArgumentException expected){}
+            }
+            assertEquals(before,ApkIntegrity.sha256(apk));
+        }finally{apk.delete();}
+    }
     @Test public void realBackendWithExplicitVariantExpectation(){
         String arg=InstrumentationRegistry.getArguments().getString("nativeDisassemblyExpected");
         assertNotNull(arg);boolean enabled=Boolean.parseBoolean(arg);
