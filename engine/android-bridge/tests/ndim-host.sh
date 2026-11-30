@@ -37,10 +37,12 @@ javac -encoding UTF-8 -h "$work/headers" -d "$work/classes" \
   "$bridge/java/com/readroid/app/NativeReferenceBridge.java" \
   "$bridge/tests/java/NativeReferenceContract.java" \
   "$bridge/java/com/readroid/app/NativeFunctionBridge.java" \
-  "$bridge/tests/java/NativeFunctionContract.java"
+  "$bridge/tests/java/NativeFunctionContract.java" \
+  "$bridge/java/com/readroid/app/NativeDataFlowBridge.java" \
+  "$bridge/tests/java/NativeDataFlowContract.java"
 cc -std=c11 -Wall -Wextra -Werror -fPIC -shared \
   -I"$JAVA_HOME/include" -I"$JAVA_HOME/include/linux" -I"$work/headers" \
-  "$bridge/src/jni_instruction.c" "$bridge/src/jni_operands.c" "$bridge/src/jni_elf_explorer.c" "$bridge/src/jni_pe_explorer.c" "$bridge/src/jni_unified_executable.c" "$bridge/src/jni_symbol_navigation.c" "$bridge/src/jni_control_flow.c" "$bridge/src/jni_cross_reference.c" "$bridge/src/jni_function_metadata.c" "$bridge/target/release/libnegrodroid_jni_bridge.a" \
+  "$bridge/src/jni_instruction.c" "$bridge/src/jni_operands.c" "$bridge/src/jni_elf_explorer.c" "$bridge/src/jni_pe_explorer.c" "$bridge/src/jni_unified_executable.c" "$bridge/src/jni_symbol_navigation.c" "$bridge/src/jni_control_flow.c" "$bridge/src/jni_cross_reference.c" "$bridge/src/jni_function_metadata.c" "$bridge/src/jni_data_flow.c" "$bridge/target/release/libnegrodroid_jni_bridge.a" \
   -ldl -lpthread -lm -o "$work/libnegrodroid_instruction_lab.so"
 java -Xcheck:jni -cp "$work/classes" com.readroid.app.NativeInstructionContract "$work/libnegrodroid_instruction_lab.so"
 java -Xcheck:jni -cp "$work/classes" com.readroid.app.DisassemblyViewerContract "$work/libnegrodroid_instruction_lab.so"
@@ -57,6 +59,7 @@ java -Xcheck:jni -cp "$work/classes" com.readroid.app.NativeControlFlowContract 
 java -Xcheck:jni -cp "$work/classes" com.readroid.app.GraphViewportContract "$work/libnegrodroid_instruction_lab.so"
 java -Xcheck:jni -cp "$work/classes" com.readroid.app.NativeReferenceContract "$work/libnegrodroid_instruction_lab.so"
 java -Xcheck:jni -cp "$work/classes" com.readroid.app.NativeFunctionContract "$work/libnegrodroid_instruction_lab.so"
+java -Xcheck:jni -cp "$work/classes" com.readroid.app.NativeDataFlowContract "$work/libnegrodroid_instruction_lab.so"
 # Ensure presentation names never drift from the frozen Rust registry.
 python3 - "$root" <<'PY'
 import pathlib, re, sys
