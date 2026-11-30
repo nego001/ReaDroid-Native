@@ -144,7 +144,7 @@ fn elf_with_symbols()->Vec<u8>{
     let mut b=elf_image();put(&mut b,60,2,5);
     for (at,n,v) in [(372,4,3),(392,8,768),(400,8,16),(416,8,1),
         (436,4,2),(456,8,800),(464,8,96),(472,4,3),(476,4,1),(480,8,8),(488,8,24)]{put(&mut b,at,n,v);}
-    b[768..784].copy_from_slice(b"\0alpha\0beta\0xyz\0\0");
+    b[768..784].copy_from_slice(b"\0alpha\0beta\0xyz\0");
     for (i,name,value,size,kind,section) in [(1,1,0x1004,4,0x12,1),(2,7,0x101f,2,0x12,1),(3,12,0x1008,0,0x12,1)]{
         let at=800+i*24;put(&mut b,at,4,name);b[at+4]=kind;put(&mut b,at+6,2,section);put(&mut b,at+8,8,value);put(&mut b,at+16,8,size);
     }
