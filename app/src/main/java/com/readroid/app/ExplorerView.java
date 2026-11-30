@@ -740,7 +740,10 @@ public final class ExplorerView {
     }
 
     private <T> void runExecutableTask(EditSession session,java.util.concurrent.Callable<T> task,java.util.function.Consumer<T> deliver){
-        if(!BuildConfig.NATIVE_DISASSEMBLY_ENABLED||!currentDisassembly(session))return;
+        runExecutableTask(session,task,deliver,()->true);
+    }
+    private <T> void runExecutableTask(EditSession session,java.util.concurrent.Callable<T> task,java.util.function.Consumer<T> deliver,java.util.function.BooleanSupplier deliveryAllowed){
+        if(!BuildConfig.NATIVE_DISASSEMBLY_ENABLED||!currentDisassembly(session)||!deliveryAllowed.getAsBoolean())return;
         if(!DISASSEMBLY_BUSY.compareAndSet(false,true)){
             new android.app.AlertDialog.Builder(activity).setMessage("Uma análise de instruções já está em andamento.").setPositiveButton("OK",null).show();
             return;
@@ -754,7 +757,7 @@ public final class ExplorerView {
                     try{
                         activity.runOnUiThread(()->{
                             try{
-                                if(!currentDisassembly(session)||owner.isInterrupted())return;
+                                if(!currentDisassembly(session)||owner.isInterrupted()||!deliveryAllowed.getAsBoolean())return;
                                 if(result!=null)deliver.accept(result);
                                 else ownDisassemblyDialog(new android.app.AlertDialog.Builder(activity)
                                     .setTitle("Análise de executável indisponível").setMessage("Entrada inválida, não suportada ou acima do limite de 8 MiB.")
@@ -774,8 +777,18 @@ public final class ExplorerView {
                 (executable,format,section,offset,length,state)->previewExecutableWindow(session,executable,format,section,offset,length,state))));
     }
     private void previewExecutableWindow(EditSession session,NativeExecutableBridge.Session executable,int format,int section,long relative,int length,int state){
-        runExecutableTask(session,()->executable.window(format,section,relative,length,state),window->
-            ownDisassemblyDialog(DisassemblyExplorerDialog.showExecutable(activity,window,()->currentDisassembly(session))));
+        runExecutableTask(session,()->ExecutablePagination.open(executable,format,section,relative,length,state),
+            pagination->showExecutablePagination(session,pagination));
+    }
+    private void showExecutablePagination(EditSession session,ExecutablePagination pagination){
+        ownDisassemblyDialog(DisassemblyExplorerDialog.showExecutable(activity,pagination,()->currentDisassembly(session),(owner,forward)->{
+            java.util.function.BooleanSupplier active=()->disassemblyDialog==owner&&owner.isShowing();
+            if(!active.getAsBoolean()||!currentDisassembly(session)||DISASSEMBLY_BUSY.get())return;
+            runExecutableTask(session,()->{
+                if(forward)pagination.next();else pagination.previous();
+                return pagination;
+            },updated->showExecutablePagination(session,updated),active);
+        }));
     }
     private void previewPeCatalog(EditSession session,String path){
         runExecutableTask(session,()->NativePeBackend.open(ApkPeSnapshot.read(session.source,path)),catalog->
