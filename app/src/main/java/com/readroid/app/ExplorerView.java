@@ -52,6 +52,8 @@ public final class ExplorerView {
     private static final java.util.concurrent.atomic.AtomicBoolean HEX_PREVIEW_BUSY =
         new java.util.concurrent.atomic.AtomicBoolean();
 
+    private static final java.util.concurrent.atomic.AtomicBoolean DISASSEMBLY_BUSY = new java.util.concurrent.atomic.AtomicBoolean();
+
     static final class EditSession {
         final java.io.File source;
         final long generation;
@@ -673,16 +675,23 @@ public final class ExplorerView {
                 ? new String[]{"Ver texto", "Planejar edição", "Ver hexadecimal",
                     "Detalhes técnicos", "Copiar caminho"}
                 : new String[]{"Ver texto", "Ver hexadecimal", "Detalhes técnicos", "Copiar caminho"};
+        if (BuildConfig.NATIVE_DISASSEMBLY_ENABLED) {
+            String[] extended = java.util.Arrays.copyOf(choices, choices.length+1);
+            extended[choices.length] = "Explorar instruções (experimental)";
+            choices = extended;
+        }
+        final String[] menuChoices = choices;
         android.app.AlertDialog.Builder menu = new android.app.AlertDialog.Builder(activity)
             .setTitle(label);
         // Keep the native action list visible for every file type. The row
         // and technical details already show metadata.
-        menu.setItems(choices, (dialog, selected) -> {
-                String action = choices[selected];
+        menu.setItems(menuChoices, (dialog, selected) -> {
+                String action = menuChoices[selected];
                 if (!isCurrentEditSession(menuSession)
                         || activity.isFinishing() || activity.isDestroyed()) return;
                 if ("Visualizar imagem".equals(action)) previewImage(menuSession, path);
                 else if ("Ver hexadecimal".equals(action)) previewHex(menuSession, path);
+                else if ("Explorar instruções (experimental)".equals(action)) chooseDisassembly(menuSession,path);
                 else if ("Ver texto".equals(action)) preview(path);
                 else if ("Planejar edição".equals(action)) planEdit(path);
                 else if ("Detalhes técnicos".equals(action)) inspectEntry(path);
@@ -701,6 +710,48 @@ public final class ExplorerView {
     public EditPlan getEditPlan() { return editPlan; }
 
     public void refresh() { render(); }
+
+    private boolean currentDisassembly(EditSession session) {
+        return isCurrentEditSession(session) && !activity.isFinishing() && !activity.isDestroyed();
+    }
+
+    private void chooseDisassembly(EditSession session,String path) {
+        if(!BuildConfig.NATIVE_DISASSEMBLY_ENABLED||!currentDisassembly(session))return;
+        new android.app.AlertDialog.Builder(activity)
+            .setTitle("Arquitetura da prévia")
+            .setItems(new String[]{"x86","x86-64","ARM32","Thumb","ARM64"},(dialog,selected)->previewDisassembly(session,path,selected+1))
+            .setNegativeButton("Cancelar",null).show();
+        // Explicit architecture; raw entry prefix is not an ELF code section.
+    }
+
+    private void previewDisassembly(EditSession session,String path,int arch) {
+        if(!BuildConfig.NATIVE_DISASSEMBLY_ENABLED||!currentDisassembly(session))return;
+        if(!DISASSEMBLY_BUSY.compareAndSet(false,true)){
+            new android.app.AlertDialog.Builder(activity).setMessage("Uma análise de instruções já está em andamento.").setPositiveButton("OK",null).show();
+            return;
+        }
+        try {
+            new Thread(()->{
+                try {
+                    ApkHexPreview.Prefix prefix=ApkHexPreview.readPrefix(session.source,path);
+                    byte[] bytes=prefix.bytes();
+                    NativeDisassemblyBackend.Result result=NativeDisassemblyBackend.decode(bytes,arch,0);
+                    activity.runOnUiThread(()->{
+                        if(!currentDisassembly(session))return;
+                        if(result.status==NativeDisassemblyBackend.Status.AVAILABLE)
+                            DisassemblyExplorerDialog.show(activity,result.view,prefix.size,bytes.length,()->currentDisassembly(session));
+                        else new android.app.AlertDialog.Builder(activity).setTitle("Análise indisponível")
+                            .setMessage("Entrada vazia, alinhamento inválido ou motor indisponível: "+result.status)
+                            .setPositiveButton("OK",null).show();
+                    });
+                } catch(Exception|OutOfMemoryError failure){
+                    activity.runOnUiThread(()->showForCurrentSession(session,()->new android.app.AlertDialog.Builder(activity)
+                        .setTitle("Análise indisponível").setMessage("Não foi possível ler a entrada.")
+                        .setPositiveButton("OK",null).show()));
+                } finally {DISASSEMBLY_BUSY.set(false);}
+            },"apk-disassembly-preview").start();
+        } catch(RuntimeException|Error failure){DISASSEMBLY_BUSY.set(false);throw failure;}
+    }
 
     private void previewHex(EditSession session, String path) {
         if (!HEX_PREVIEW_BUSY.compareAndSet(false, true)) {
