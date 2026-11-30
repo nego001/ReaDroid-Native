@@ -42,6 +42,9 @@ final class ExecutablePagination {
         return w;
     }
     synchronized NativeExecutableBridge.Window current(){return current;}
+    synchronized NativeReferenceBridge.Session references(){
+        checkCancelled();NativeReferenceBridge.Session result=session.references(current);checkCancelled();return result;
+    }
     synchronized NativeControlFlowBridge.Graph graph(){
         checkCancelled();NativeControlFlowBridge.Graph graph=session.graph(current);checkCancelled();return graph;
     }
