@@ -41,6 +41,47 @@ public final class NativeDisassemblyInstrumentedTest {
             try{ApkHexPreview.readPrefix(apk,"../native.bin");fail("invalid entry path accepted");}catch(java.io.IOException expected){}
         } finally {apk.delete();}
     }
+    @Test public void projectRebindDismissesActualDisassemblyDialog() throws Exception {
+        if(!BuildConfig.NATIVE_DISASSEMBLY_ENABLED)return;
+        java.io.File apk=java.io.File.createTempFile("ndop_ui_",".apk",InstrumentationRegistry.getInstrumentation().getTargetContext().getCacheDir());
+        try {
+            try(java.util.zip.ZipOutputStream z=new java.util.zip.ZipOutputStream(new java.io.FileOutputStream(apk))){
+                z.putNextEntry(new java.util.zip.ZipEntry("assets/test.bin"));z.write(new byte[]{(byte)0x90,(byte)0xc3});z.closeEntry();
+            }
+            String before=ApkIntegrity.sha256(apk);
+            java.lang.reflect.Field dialogField=ExplorerView.class.getDeclaredField("disassemblyDialog");
+            dialogField.setAccessible(true);
+            java.lang.reflect.Method preview=ExplorerView.class.getDeclaredMethod("previewDisassembly",ExplorerView.EditSession.class,String.class,int.class);
+            preview.setAccessible(true);
+            java.util.concurrent.atomic.AtomicReference<ExplorerView> explorer=new java.util.concurrent.atomic.AtomicReference<>();
+            java.util.concurrent.atomic.AtomicReference<android.app.AlertDialog> dialog=new java.util.concurrent.atomic.AtomicReference<>();
+            try(androidx.test.core.app.ActivityScenario<MainActivity> scenario=androidx.test.core.app.ActivityScenario.launch(MainActivity.class)){
+                scenario.onActivity(activity->{
+                    try{
+                        ExplorerView e=new ExplorerView(activity,new android.widget.LinearLayout(activity));
+                        e.setFiles(new org.json.JSONArray(),apk);explorer.set(e);
+                        preview.invoke(e,e.captureEditSession(),"assets/test.bin",2);
+                    }catch(Exception failure){throw new AssertionError(failure);}
+                });
+                long deadline=android.os.SystemClock.elapsedRealtime()+10000;
+                while(dialog.get()==null&&android.os.SystemClock.elapsedRealtime()<deadline){
+                    scenario.onActivity(activity->{try{
+                        android.app.AlertDialog d=(android.app.AlertDialog)dialogField.get(explorer.get());
+                        if(d!=null&&d.isShowing())dialog.set(d);
+                    }catch(Exception failure){throw new AssertionError(failure);}});
+                    if(dialog.get()==null)android.os.SystemClock.sleep(50);
+                }
+                assertNotNull("actual disassembly dialog did not open",dialog.get());
+                scenario.onActivity(activity->{
+                    explorer.get().setFiles(new org.json.JSONArray(),null);
+                    assertFalse("stale project dialog still visible",dialog.get().isShowing());
+                    try{assertNull(dialogField.get(explorer.get()));}catch(Exception failure){throw new AssertionError(failure);}
+                });
+            }
+            assertEquals(before,ApkIntegrity.sha256(apk));
+            System.out.println("NDOP_ANDROID_PROJECT_REBIND_PASS");
+        }finally{apk.delete();}
+    }
     @Test public void realBackendWithExplicitVariantExpectation(){
         String arg=InstrumentationRegistry.getArguments().getString("nativeDisassemblyExpected");
         assertNotNull(arg);boolean enabled=Boolean.parseBoolean(arg);
