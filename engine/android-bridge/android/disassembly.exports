@@ -13,5 +13,8 @@
     Java_com_readroid_app_NativeExecutableBridge_abiVersion;
     Java_com_readroid_app_NativeExecutableBridge_nativeCatalog;
     Java_com_readroid_app_NativeExecutableBridge_nativeWindow;
+    Java_com_readroid_app_NativeSymbolBridge_abiVersion;
+    Java_com_readroid_app_NativeSymbolBridge_nativeCatalog;
+    Java_com_readroid_app_NativeSymbolBridge_nativePage;
   local: *;
 };
