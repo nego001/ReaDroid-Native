@@ -47,6 +47,21 @@ final class NativeExecutableBridge {
             catalog=parseCatalog(nativeCatalog(snapshot),snapshot.length);
             require(catalog.format==sourceFormat(snapshot));
         }
+        NativeControlFlowBridge.Graph graph(Window window){
+            if(window==null||!catalog.regions.contains(window.region))throw new IllegalArgumentException("foreign window");
+            int length=window.view.consumed+window.view.remaining;
+            if(length<1||length>4096||window.fileOffset<0||window.fileOffset>snapshot.length-length)
+                throw new IllegalArgumentException("invalid graph extent");
+            byte[] raw=Arrays.copyOfRange(snapshot,(int)window.fileOffset,(int)window.fileOffset+length);
+            NativeControlFlowBridge.Graph graph=NativeControlFlowBridge.decode(raw,window.view.architecture,window.view.start);
+            require(graph.consumed==window.view.consumed&&graph.stop==window.view.stop.ordinal());
+            for(NativeControlFlowBridge.Block block:graph.blocks){
+                require(block.firstRow<window.view.lines.size()&&block.rowCount<=window.view.lines.size()-block.firstRow);
+                InteractiveDisassemblyModel.Line first=window.view.lines.get(block.firstRow),last=window.view.lines.get(block.firstRow+block.rowCount-1);
+                require(first.address==block.address&&first.offset==block.offset&&last.offset+last.length-block.offset==block.length);
+            }
+            return graph;
+        }
         Window window(int format,int section,long relative,int length,int state){
             if(format!=catalog.format)throw new IllegalArgumentException("format mismatch");
             Region r=null;
