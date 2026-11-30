@@ -816,7 +816,16 @@ public final class ExplorerView {
             if(!active.getAsBoolean()||!currentDisassembly(session)||DISASSEMBLY_BUSY.get())return;
             runExecutableTask(session,()->pagination.search(mode,query),
                 result->showCrossWindowResults(session,pagination,result),active);
-        },selectedRow));
+        },selectedRow,owner->previewControlFlow(session,pagination,owner,selectedRow)));
+    }
+    private void previewControlFlow(EditSession session,ExecutablePagination pagination,android.app.AlertDialog owner,int selectedRow){
+        java.util.function.BooleanSupplier active=()->disassemblyDialog==owner&&owner.isShowing();
+        if(!active.getAsBoolean()||!currentDisassembly(session)||DISASSEMBLY_BUSY.get())return;
+        runExecutableTask(session,()->pagination.graph(),graph->
+            ownDisassemblyDialog(ControlFlowGraphDialog.show(activity,graph,()->currentDisassembly(session),from->{
+                if(disassemblyDialog==from&&from.isShowing()&&currentDisassembly(session)&&!DISASSEMBLY_BUSY.get())
+                    showExecutablePagination(session,pagination,selectedRow);
+            })),active);
     }
     private void showCrossWindowResults(EditSession session,ExecutablePagination pagination,CrossWindowInstructionSearch.Result result){
         ownDisassemblyDialog(CrossWindowSearchDialog.show(activity,result,()->currentDisassembly(session),(owner,match)->{
