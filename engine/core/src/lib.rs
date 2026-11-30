@@ -51,6 +51,7 @@ pub mod basic_blocks;
 pub mod control_flow_graph;
 pub mod control_flow_wire;
 pub mod cross_reference;
+pub mod cross_reference_index;
 
 use std::fs::File;
 use std::io::{self, Read, Seek, SeekFrom};
