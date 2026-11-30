@@ -8,13 +8,23 @@ if (nativeHexDir != null) {
         require(nativeHexDir.resolve("$abi/libnegrodroid_hex.so").isFile) { "Missing native hex ABI: $abi" }
     }
 }
+// Separate debug-only disassembly backend; never piggyback on hex.
+val nativeDisassemblyDir = providers.gradleProperty("negrodroidNativeDisassemblyDir").orNull?.let { file(it) }
+if (nativeDisassemblyDir != null) {
+    require(nativeDisassemblyDir.isAbsolute && nativeDisassemblyDir.isDirectory)
+    for (abi in listOf("arm64-v8a", "x86_64")) {
+        require(nativeDisassemblyDir.resolve("$abi/libnegrodroid_disassembly.so").isFile) { "Missing disassembly ABI: $abi" }
+    }
+}
 android {
     namespace = "com.readroid.app"
     compileSdk = 35
     buildFeatures { buildConfig = true }
     sourceSets.getByName("main").java.srcDir("../engine/android-bridge/java")
     if (nativeHexDir != null) sourceSets.getByName("debug").jniLibs.srcDir(nativeHexDir)
+    if (nativeDisassemblyDir != null) sourceSets.getByName("debug").jniLibs.srcDir(nativeDisassemblyDir)
     defaultConfig {
+        buildConfigField("boolean", "NATIVE_DISASSEMBLY_ENABLED", "false")
         buildConfigField("boolean", "NATIVE_HEX_ENABLED", "false")
         applicationId = "com.readroid.app"
         minSdk = 26
@@ -27,10 +37,12 @@ android {
     // prevents a CI debug-signature mismatch from endangering existing data.
     buildTypes {
         getByName("debug") {
+            buildConfigField("boolean", "NATIVE_DISASSEMBLY_ENABLED", (nativeDisassemblyDir != null).toString())
             buildConfigField("boolean", "NATIVE_HEX_ENABLED", (nativeHexDir != null).toString())
         }
         create("qa") {
             initWith(getByName("debug"))
+            buildConfigField("boolean", "NATIVE_DISASSEMBLY_ENABLED", "false")
             buildConfigField("boolean", "NATIVE_HEX_ENABLED", "false")
             applicationIdSuffix = ".qa"
             versionNameSuffix = "-qa"
