@@ -18,5 +18,7 @@
     Java_com_readroid_app_NativeSymbolBridge_nativePage;
     Java_com_readroid_app_NativeControlFlowBridge_abiVersion;
     Java_com_readroid_app_NativeControlFlowBridge_nativeDecode;
+    Java_com_readroid_app_NativeReferenceBridge_abiVersion;
+    Java_com_readroid_app_NativeReferenceBridge_nativePage;
   local: *;
 };
