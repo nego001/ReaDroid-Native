@@ -56,6 +56,15 @@ final class DataFlowExplorerDialog {
         if(p.mode<=5)return reg+" • "+origin(r.detail,r.extra)+"\nMáscara "+mask(r.value(0))+" • Zerados "+mask(r.value(1));
         return reg+" • Máscara viva "+mask(r.value(0));
     }
+    private static final String NOTICE_TAG="nddf-query-notice";
+    static void showBudgetNotice(AlertDialog owner){
+        if(owner==null||!owner.isShowing()||owner.getWindow()==null)return;
+        View notice=owner.getWindow().getDecorView().findViewWithTag(NOTICE_TAG);
+        if(notice instanceof TextView){
+            ((TextView)notice).setText("Esta consulta excedeu o orçamento computacional. As demais consultas continuam disponíveis.");
+            notice.setVisibility(View.VISIBLE);
+        }
+    }
     static AlertDialog show(Activity activity,InteractiveDisassemblyModel.View view,NativeDataFlowBridge.Page page,int originalRow,BooleanSupplier current,Query query,Navigate navigate){
         if(!BuildConfig.NATIVE_DISASSEMBLY_ENABLED||!current.getAsBoolean())return null;
         if(page.pc!=view.start||page.architecture!=view.architecture||page.consumed!=view.consumed||page.requested!=view.consumed+view.remaining||page.stop!=view.stop.ordinal()||page.rows!=view.lines.size())throw new IllegalArgumentException("NDDF window mismatch");
@@ -77,6 +86,7 @@ final class DataFlowExplorerDialog {
         id.setText(Integer.toString(global(page.mode)?Math.max(0,originalRow):page.owner));id.setEnabled(!global(page.mode));root.addView(id);
         modes.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener(){public void onNothingSelected(AdapterView<?> p){}public void onItemSelected(AdapterView<?> p,View v,int i,long x){id.setEnabled(!global(i+1));}});
         Button search=new Button(activity);search.setText("Consultar fluxo");root.addView(search);
+        TextView notice=new TextView(activity);notice.setTag(NOTICE_TAG);notice.setVisibility(View.GONE);notice.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);root.addView(notice);
         TextView range=new TextView(activity);range.setText(page.records.isEmpty()?"Nenhum registro nesta consulta.":"Registros "+(page.start+1)+"–"+(page.start+page.records.size())+" de "+page.total);root.addView(range);
         ListView list=new ListView(activity);
         list.setAdapter(new BaseAdapter(){
@@ -105,9 +115,9 @@ final class DataFlowExplorerDialog {
             block.setEnabled(page.mode==10||page.mode>=3&&page.mode<=5&&r.detail==1);
         };
         list.setOnItemClickListener((p,v,i,k)->select.accept(i));
-        search.setOnClickListener(v->{if(!active.getAsBoolean())return;int m=modes.getSelectedItemPosition()+1;try{query.open(dialog,m,owner(page,m,id.getText().toString()),0);}catch(IllegalArgumentException e){id.setError("ID inválido");}});
-        prev.setOnClickListener(v->{if(active.getAsBoolean())query.open(dialog,page.mode,page.owner,Math.max(0,page.start-PAGE_SIZE));});
-        next.setOnClickListener(v->{if(active.getAsBoolean()&&page.next.isPresent())query.open(dialog,page.mode,page.owner,page.next.getAsInt());});
+        search.setOnClickListener(v->{if(!active.getAsBoolean())return;notice.setVisibility(View.GONE);int m=modes.getSelectedItemPosition()+1;try{query.open(dialog,m,owner(page,m,id.getText().toString()),0);}catch(IllegalArgumentException e){id.setError("ID inválido");}});
+        prev.setOnClickListener(v->{if(active.getAsBoolean()){notice.setVisibility(View.GONE);query.open(dialog,page.mode,page.owner,Math.max(0,page.start-PAGE_SIZE));}});
+        next.setOnClickListener(v->{if(active.getAsBoolean()&&page.next.isPresent()){notice.setVisibility(View.GONE);query.open(dialog,page.mode,page.owner,page.next.getAsInt());}});
         open.setOnClickListener(v->{if(active.getAsBoolean()&&selected[0]>=0&&open.isEnabled())navigate.open(dialog,instruction(page,page.records.get(selected[0])));});
         access.setOnClickListener(v->{if(active.getAsBoolean()&&selected[0]>=0&&access.isEnabled())query.open(dialog,2,instruction(page,page.records.get(selected[0])),0);});
         defs.setOnClickListener(v->{if(active.getAsBoolean()&&selected[0]>=0&&defs.isEnabled())query.open(dialog,4,instruction(page,page.records.get(selected[0])),0);});
