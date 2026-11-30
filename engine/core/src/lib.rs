@@ -36,6 +36,7 @@ pub mod x86_decode;
 pub mod instruction_route;
 pub mod instruction_metadata;
 pub mod instruction_operands;
+pub mod instruction_operand_wire;
 
 use std::fs::File;
 use std::io::{self, Read, Seek, SeekFrom};
