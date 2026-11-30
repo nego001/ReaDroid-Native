@@ -816,7 +816,34 @@ public final class ExplorerView {
             if(!active.getAsBoolean()||!currentDisassembly(session)||DISASSEMBLY_BUSY.get())return;
             runExecutableTask(session,()->pagination.search(mode,query),
                 result->showCrossWindowResults(session,pagination,result),active);
-        },selectedRow,(owner,row)->previewControlFlow(session,pagination,owner,row),(owner,row)->previewReferences(session,pagination,owner,row),(owner,row)->previewFunctions(session,pagination,owner,row)));
+        },selectedRow,(owner,row)->previewControlFlow(session,pagination,owner,row),(owner,row)->previewReferences(session,pagination,owner,row),(owner,row)->previewFunctions(session,pagination,owner,row),(owner,row)->previewDataFlow(session,pagination,owner,row)));
+    }
+    private void previewDataFlow(EditSession session,ExecutablePagination pagination,android.app.AlertDialog owner,int selectedRow){
+        java.util.function.BooleanSupplier active=()->disassemblyDialog==owner&&owner.isShowing();
+        if(!active.getAsBoolean()||!currentDisassembly(session)||DISASSEMBLY_BUSY.get())return;
+        runExecutableTask(session,()->{
+            if(selectedRow<0||selectedRow>=pagination.current().view.lines.size())throw new IllegalArgumentException("missing row");
+            NativeDataFlowBridge.Session df=pagination.dataFlow();
+            return new java.util.AbstractMap.SimpleImmutableEntry<>(df,df.page(2,selectedRow,0,DataFlowExplorerDialog.PAGE_SIZE));
+        },result->showDataFlow(session,pagination,result.getKey(),result.getValue(),selectedRow),active);
+    }
+    private void showDataFlow(EditSession session,ExecutablePagination pagination,NativeDataFlowBridge.Session df,NativeDataFlowBridge.Page page,int originalRow){
+        ownDisassemblyDialog(DataFlowExplorerDialog.show(activity,pagination.current().view,page,originalRow,()->currentDisassembly(session),(owner,mode,id,start)->{
+            java.util.function.BooleanSupplier active=()->disassemblyDialog==owner&&owner.isShowing();
+            if(!active.getAsBoolean()||!currentDisassembly(session)||DISASSEMBLY_BUSY.get())return;
+            runExecutableTask(session,()->{
+                try{return java.util.Optional.of(df.page(mode,id,start,DataFlowExplorerDialog.PAGE_SIZE));}
+                catch(NativeDataFlowBridge.BudgetExceeded limited){return java.util.Optional.<NativeDataFlowBridge.Page>empty();}
+            },result->{
+                if(result.isPresent())showDataFlow(session,pagination,df,result.get(),originalRow);
+                else new android.app.AlertDialog.Builder(activity).setTitle("Limite da análise de dados")
+                    .setMessage("Esta consulta excedeu o orçamento computacional. As demais consultas continuam disponíveis.")
+                    .setPositiveButton("OK",null).show();
+            },active);
+        },(owner,row)->{
+            if(disassemblyDialog==owner&&owner.isShowing()&&currentDisassembly(session)&&!DISASSEMBLY_BUSY.get())
+                showExecutablePagination(session,pagination,row);
+        }));
     }
     private void previewFunctions(EditSession session,ExecutablePagination pagination,android.app.AlertDialog owner,int selectedRow){
         java.util.function.BooleanSupplier active=()->disassemblyDialog==owner&&owner.isShowing();
