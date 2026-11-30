@@ -9,6 +9,7 @@ mod unified_executable;
 mod symbol_navigation;
 mod control_flow;
 mod cross_reference;
+mod function_metadata;
 use negrodroid_core::hex::{format,MAX_HEX_BYTES};
 use std::{panic::{catch_unwind,AssertUnwindSafe},slice,ptr};
 const MAX_OUTPUT:usize=86*256+1;
