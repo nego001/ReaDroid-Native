@@ -31,9 +31,10 @@ public final class NativeIrParserContract {
         try{p.records.clear();throw new AssertionError("mutable records");}catch(UnsupportedOperationException expected){}
         byte[] packet=NativeIrBridge.nativePage(raw,2,0x1000,1,0,0,128);
         for(int i=0;i<packet.length;i++){byte[] truncated=Arrays.copyOf(packet,i);bad(()->parse(truncated,1,0,0,128));}
-        for(int i:new int[]{0,4,5,6,7,8,16,20,24,28,32,36,40,44,48,52,56,60,64,68,72,76,80,84,88,92,104,112,120}){
+        for(int i:new int[]{0,4,5,6,7,8,16,20,24,28,36,40,44,48,52,56,60,64,68,72,76,80,84,88,92,104,112,120}){
             byte[] altered=packet.clone();altered[i]^=(byte)0x80;bad(()->parse(altered,1,0,0,128));
         }
+        bad(()->parse(setInt(packet,32,-1),1,0,0,128));
         byte[] expr=NativeIrBridge.nativePage(raw,2,0x1000,5,0,0,128);
         bad(()->parse(setInt(expr,64+8,513),5,0,0,128));
         bad(()->parse(setInt(expr,64+24,65),5,0,0,128));
