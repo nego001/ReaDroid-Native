@@ -885,6 +885,63 @@ public final class NativeDisassemblyInstrumentedTest {
         }
         System.out.println("NDXR_ANDROID_AUDIT_PASS data_navigation_blocked paging stale_owner unsigned");
     }
+    @Test public void irSemanticLinksUseExactScope() throws Exception{
+        if(!BuildConfig.NATIVE_DISASSEMBLY_ENABLED)return;
+        System.loadLibrary("negrodroid_disassembly");
+        byte[] raw={(byte)0xb8,42,0,0,0,0x48,(byte)0x89,(byte)0xc1};
+        NativeIrBridge.Session ir=NativeIrBridge.open(raw,2,0x1000);
+        InteractiveDisassemblyModel.View view=InteractiveDisassemblyModel.decode(raw,2,0x1000);
+        NativeIrBridge.Page page=ir.page(5,1,0,64);
+        try(androidx.test.core.app.ActivityScenario<MainActivity> scenario=androidx.test.core.app.ActivityScenario.launch(MainActivity.class)){
+            scenario.onActivity(a->{
+                java.util.concurrent.atomic.AtomicInteger count=new java.util.concurrent.atomic.AtomicInteger();
+                java.util.concurrent.atomic.AtomicBoolean active=new java.util.concurrent.atomic.AtomicBoolean(true);
+                android.app.AlertDialog dialog=IrExplorerDialog.show(a,view,page,1,active::get,
+                    (owner,mode,id,start)->{assertEquals(4,mode);assertEquals(1,id);assertEquals(0,start);count.incrementAndGet();},
+                    (owner,row)->fail("unexpected disassembly navigation"));
+                assertNotNull(dialog);
+                android.widget.Button link=find(dialog.getWindow().getDecorView(),android.widget.Button.class,v->"Dependências da instrução #1".contentEquals(v.getText()));
+                assertNotNull(link);link.performClick();assertEquals(1,count.get());
+                active.set(false);link.performClick();assertEquals(1,count.get());dialog.dismiss();
+            });
+        }
+        System.out.println("NDIR_ANDROID_SEMANTIC_LINK_PASS scoped_target stale_guard");
+    }
+    @Test public void irExplorerNativeWindowAndDialog() throws Exception{
+        if(!BuildConfig.NATIVE_DISASSEMBLY_ENABLED)return;
+        System.loadLibrary("negrodroid_disassembly");
+        byte[] raw={(byte)0xb8,42,0,0,0,0x48,(byte)0x89,(byte)0xc1};
+        NativeIrBridge.Session ir=NativeIrBridge.open(raw,2,0x1000);
+        InteractiveDisassemblyModel.View view=InteractiveDisassemblyModel.decode(raw,2,0x1000);
+        ir.verifyView(view);
+        for(int mode=1;mode<=8;mode++)assertEquals(2,ir.page(mode,0,0,64).rows);
+        NativeIrBridge.Page rows=ir.page(1,0,0,1);
+        int def=rows.records.get(0).field(3);
+        assertEquals(42L,ir.page(8,0,def,1).records.get(0).word(1));
+        NativeIrBridge.Page nodes=ir.page(5,0,0,64);
+        assertTrue(IrExplorerDialog.label(nodes,nodes.records.get(0),view).contains("0x0000002A"));
+        byte[] changed=raw.clone();changed[1]=43;
+        try{ir.verifyView(InteractiveDisassemblyModel.decode(changed,2,0x1000));fail("foreign view");}catch(IllegalStateException expected){}
+        try(androidx.test.core.app.ActivityScenario<MainActivity> scenario=androidx.test.core.app.ActivityScenario.launch(MainActivity.class)){
+            scenario.onActivity(a->{
+                java.util.concurrent.atomic.AtomicBoolean active=new java.util.concurrent.atomic.AtomicBoolean(true);
+                java.util.concurrent.atomic.AtomicInteger calls=new java.util.concurrent.atomic.AtomicInteger();
+                android.app.AlertDialog dialog=IrExplorerDialog.show(a,view,nodes,0,active::get,
+                    (owner,mode,id,start)->{assertEquals(5,mode);assertEquals(0,id);assertEquals(0,start);calls.incrementAndGet();},
+                    (owner,row)->assertEquals(0,row));
+                assertNotNull(dialog);
+                android.widget.Button query=find(dialog.getWindow().getDecorView(),android.widget.Button.class,v->"Consultar IR".contentEquals(v.getText()));
+                assertNotNull(query);query.performClick();assertEquals(1,calls.get());
+                IrExplorerDialog.showNotice(dialog,"Consulta limitada");
+                android.view.View notice=dialog.getWindow().getDecorView().findViewWithTag("ndir-notice");
+                assertNotNull(notice);assertEquals(android.view.View.VISIBLE,notice.getVisibility());
+                active.set(false);query.performClick();assertEquals(1,calls.get());
+                dialog.dismiss();
+                assertNull(IrExplorerDialog.show(a,view,nodes,0,active::get,(o,m,i,s)->fail("stale query"),(o,i)->fail("stale navigation")));
+            });
+        }
+        System.out.println("NDIR_ANDROID_EXPLORER_PASS eight_modes verified_window real_dialog stale_guard");
+    }
     @Test public void dataFlowBudgetNoticeIsOwnedByDialog() throws Exception{
         if(!BuildConfig.NATIVE_DISASSEMBLY_ENABLED)return;
         System.loadLibrary("negrodroid_disassembly");
