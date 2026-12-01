@@ -84,6 +84,7 @@ pub mod refactor_history;
 pub mod pe_resources;
 pub mod pe_resource_strings;
 pub mod pe_resource_images;
+pub mod pe_resource_dialogs;
 
 use std::fs::File;
 use std::io::{self, Read, Seek, SeekFrom};
