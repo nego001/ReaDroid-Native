@@ -74,6 +74,7 @@ pub mod decompiler;
 pub mod decompiler_expression;
 pub mod decompiler_control;
 pub mod decompiler_variables;
+pub mod decompiler_types;
 
 use std::fs::File;
 use std::io::{self, Read, Seek, SeekFrom};
