@@ -79,6 +79,7 @@ pub mod decompiler_pseudocode;
 pub mod refactor_symbols;
 pub mod refactor_rename;
 pub mod refactor_references;
+pub mod refactor_validation;
 
 use std::fs::File;
 use std::io::{self, Read, Seek, SeekFrom};
