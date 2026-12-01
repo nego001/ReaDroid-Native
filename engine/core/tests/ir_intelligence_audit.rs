@@ -93,3 +93,110 @@ fn independent_width_composition(){
         }
     }
 }
+
+ // Independent wide oracle: binary digits instead of the production byte arithmetic.
+fn wide_value(v:&[bool])->Value{
+    let mut bytes=vec![0u8;v.len().div_ceil(8)];
+    for (i,&b) in v.iter().enumerate(){if b{bytes[i/8]|=1u8<<(i%8);}}
+    Value::Bits(Bits::new(w(v.len() as u16),bytes).unwrap())
+}
+fn wide_add(p:&[bool],q:&[bool])->Vec<bool>{
+    let mut carry=false;
+    p.iter().zip(q).map(|(&a,&b)|{
+        let out=a^b^carry;
+        carry=(a&&b)||((a||b)&&carry);
+        out
+    }).collect()
+}
+fn wide_sub(p:&[bool],q:&[bool])->Vec<bool>{
+    let mut borrow=false;
+    p.iter().zip(q).map(|(&a,&b)|{
+        let out=a^b^borrow;
+        borrow=(!a&&(b||borrow))||(b&&borrow);
+        out
+    }).collect()
+}
+fn wide_mul(p:&[bool],q:&[bool])->Vec<bool>{
+    let n=p.len();
+    let mut columns=vec![0u32;n];
+    for (i,&a) in p.iter().enumerate(){
+        if a{for (j,&b) in q.iter().take(n-i).enumerate(){if b{columns[i+j]+=1;}}}
+    }
+    let mut carry=0u32;
+    columns.into_iter().map(|v|{let sum=v+carry;carry=sum/2;sum%2!=0}).collect()
+}
+fn wide_pattern(n:usize,kind:usize,seed:&mut u128)->Vec<bool>{
+    (0..n).map(|i|match kind{0=>false,1=>true,2=>i==0,3=>i==n-1,4=>i%2==0,5=>i%2==1,_=>step(seed)&1!=0}).collect()
+}
+#[test]
+fn independent_wide_arithmetic_and_rewrites(){
+    let mut seed=0xfedcba98765432100123456789abcdefu128;
+    for n in [129u16,130,191,192,255,256,257,383,384,511,512]{
+        let mut a=Arena::new(128).unwrap();
+        let x=add(&mut a,Op::Input{slot:0,ty:Type::Bits(w(n))});
+        let y=add(&mut a,Op::Input{slot:1,ty:Type::Bits(w(n))});
+        let zero=add(&mut a,Op::Constant{width:w(n),little_endian:vec![0;usize::from(n).div_ceil(8)]});
+        let one=add(&mut a,Op::Constant{width:w(n),little_endian:{let mut b=vec![0;usize::from(n).div_ceil(8)];b[0]=1;b}});
+        let ids:Vec<_>=[Binary::Add,Binary::Sub,Binary::Mul,Binary::And,Binary::Or,Binary::Xor,Binary::Eq,Binary::Ult].into_iter().map(|op|add(&mut a,Op::Binary{op,left:x,right:y})).collect();
+        let plus=add(&mut a,Op::Binary{op:Binary::Add,left:x,right:one});
+        let twice=add(&mut a,Op::Binary{op:Binary::Add,left:plus,right:one});
+        let neg=add(&mut a,Op::Unary{op:Unary::Neg,value:x});
+        let double=add(&mut a,Op::Unary{op:Unary::Neg,value:neg});
+        let xor=add(&mut a,Op::Binary{op:Binary::Xor,left:x,right:x});
+        let annihilator=add(&mut a,Op::Binary{op:Binary::And,left:y,right:zero});
+        let n=usize::from(n);
+        for case in 0..16{
+            let p=wide_pattern(n,case,&mut seed);
+            let q=wide_pattern(n,if case<6{5-case}else{case},&mut seed);
+            let z=vec![false;n];let mut two=z.clone();two[1]=true;
+            let values=[wide_value(&wide_add(&p,&q)),wide_value(&wide_sub(&p,&q)),wide_value(&wide_mul(&p,&q)),
+                wide_value(&p.iter().zip(&q).map(|(&a,&b)|a&b).collect::<Vec<_>>()),
+                wide_value(&p.iter().zip(&q).map(|(&a,&b)|a|b).collect::<Vec<_>>()),
+                wide_value(&p.iter().zip(&q).map(|(&a,&b)|a^b).collect::<Vec<_>>()),
+                Value::Bool(p==q),Value::Bool(p.iter().rev().cmp(q.iter().rev()).is_lt())];
+            let mut expected:Vec<_>=ids.iter().copied().zip(values).collect();
+            expected.extend([(twice,wide_value(&wide_add(&p,&two))),(neg,wide_value(&wide_sub(&z,&p))),(double,wide_value(&p)),(xor,wide_value(&z)),(annihilator,wide_value(&z))]);
+            check(&a,&BTreeMap::from([(0,wide_value(&p)),(1,wide_value(&q))]),&expected);
+        }
+    }
+}
+#[test]
+fn independent_wide_shifts_and_composition(){
+    let mut seed=0x9876543210abcdef1234567890abcdefu128;
+    for n in [129u16,130,191,192,255,256,257,383,384,511,512]{
+        let mut a=Arena::new(128).unwrap();
+        let x=add(&mut a,Op::Input{slot:0,ty:Type::Bits(w(n))});
+        let lo=add(&mut a,Op::Extract{value:x,low:0,width:w(127)});
+        let hi=add(&mut a,Op::Extract{value:x,low:127,width:w(n-127)});
+        let cat=add(&mut a,Op::Concat{high:hi,low:lo});
+        let low=add(&mut a,Op::Extract{value:lo,low:3,width:w(65)});
+        let z=add(&mut a,Op::Extend{kind:Extend::Zero,value:lo,width:w(n)});
+        let s=add(&mut a,Op::Extend{kind:Extend::Sign,value:lo,width:w(n)});
+        let mut ops=Vec::new();
+        for k in [0,1,127,128,n-1,n,n+1,65535]{
+            for op in [Shift::Left,Shift::LogicalRight,Shift::ArithmeticRight,Shift::RotateLeft,Shift::RotateRight]{
+                ops.push((add(&mut a,Op::Shift{op,value:x,amount:k}),op,k));
+            }
+        }
+        let n=usize::from(n);
+        for case in 0..8{
+            let p=wide_pattern(n,case,&mut seed);
+            let mut zero=p[..127].to_vec();zero.resize(n,false);
+            let mut sign=p[..127].to_vec();sign.resize(n,p[126]);
+            let mut expected=vec![(lo,wide_value(&p[..127])),(hi,wide_value(&p[127..])),(cat,wide_value(&p)),(low,wide_value(&p[3..68])),(z,wide_value(&zero)),(s,wide_value(&sign))];
+            for &(id,op,k) in &ops{
+                let k=usize::from(k);
+                let mut v=p.clone();
+                match op{
+                    Shift::Left=>{v.rotate_right(k.min(n)%n);v[..k.min(n)].fill(false);},
+                    Shift::LogicalRight=>{v.rotate_left(k.min(n)%n);v[n-k.min(n)..].fill(false);},
+                    Shift::ArithmeticRight=>{v.rotate_left(k.min(n)%n);v[n-k.min(n)..].fill(p[n-1]);},
+                    Shift::RotateLeft=>v.rotate_right(k%n),
+                    Shift::RotateRight=>v.rotate_left(k%n),
+                }
+                expected.push((id,wide_value(&v)));
+            }
+            check(&a,&BTreeMap::from([(0,wide_value(&p))]),&expected);
+        }
+    }
+}
