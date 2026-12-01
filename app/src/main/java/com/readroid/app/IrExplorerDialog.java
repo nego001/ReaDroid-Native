@@ -95,15 +95,32 @@ final class IrExplorerDialog {
             public View getView(int i,View recycled,ViewGroup parent){TextView t=recycled instanceof TextView?(TextView)recycled:new TextView(a);t.setPadding(10,8,10,8);t.setText(label(p,p.records.get(i),view));return t;}
         });root.addView(list,new LinearLayout.LayoutParams(-1,NegrescoTheme.dp(a,180)));
         TextView detail=new TextView(a);detail.setTextIsSelectable(true);root.addView(detail);
+        LinearLayout links=new LinearLayout(a);links.setOrientation(LinearLayout.VERTICAL);root.addView(links);
         LinearLayout nav=new LinearLayout(a);Button prev=new Button(a),next=new Button(a);prev.setText("Página anterior");next.setText("Próxima página");prev.setEnabled(p.start>0);next.setEnabled(p.next.isPresent());nav.addView(prev,new LinearLayout.LayoutParams(0,-2,1));nav.addView(next,new LinearLayout.LayoutParams(0,-2,1));root.addView(nav);
         ScrollView scroll=new ScrollView(a);scroll.addView(root);
         AlertDialog dialog=new AlertDialog.Builder(a).setTitle("Explorador IR (experimental)").setView(scroll).setNegativeButton("Voltar às instruções",null).setPositiveButton("Fechar",null).create();
         BooleanSupplier active=()->current.getAsBoolean()&&dialog.isShowing();
-        list.setOnItemClickListener((parent,v,i,k)->{if(active.getAsBoolean())detail.setText(label(p,p.records.get(i),view));});
+        java.util.function.IntConsumer select=i->{
+            if(!active.getAsBoolean()||i<0||i>=p.records.size())return;
+            detail.setText(label(p,p.records.get(i),view));
+            links.removeAllViews();
+            for(IrNavigation.Link link:IrNavigation.links(p,i)){
+                Button b=new Button(a);b.setText(link.label);links.addView(b);
+                b.setOnClickListener(v->{if(active.getAsBoolean()){
+                    notice.setVisibility(View.GONE);query.open(dialog,link.mode,link.owner,link.start);
+                }});
+            }
+            int target=p.mode==1?p.records.get(i).field(0):p.mode==2&&p.records.get(i).field(2)!=1?p.records.get(i).field(3):p.mode>=4&&p.mode<=7?p.owner:-1;
+            if(target>=0&&target<view.lines.size()){
+                Button open=new Button(a);open.setText("Abrir instrução no disassembly");links.addView(open);
+                open.setOnClickListener(v->{if(active.getAsBoolean())back.open(dialog,target);});
+            }
+        };
+        list.setOnItemClickListener((parent,v,i,k)->select.accept(i));
         search.setOnClickListener(v->{if(!active.getAsBoolean())return;notice.setVisibility(View.GONE);int m=modes.getSelectedItemPosition()+1;try{query.open(dialog,m,owner(p,m,id.getText().toString()),0);}catch(IllegalArgumentException e){id.setError("ID inválido");}});
         prev.setOnClickListener(v->{if(active.getAsBoolean())query.open(dialog,p.mode,p.owner,Math.max(0,p.start-PAGE_SIZE));});
         next.setOnClickListener(v->{if(active.getAsBoolean()&&p.next.isPresent())query.open(dialog,p.mode,p.owner,p.next.getAsInt());});
         dialog.show();dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setOnClickListener(v->{if(active.getAsBoolean())back.open(dialog,row);});
-        if(!p.records.isEmpty())detail.setText(label(p,p.records.get(0),view));return dialog;
+        if(!p.records.isEmpty())select.accept(0);return dialog;
     }
 }
