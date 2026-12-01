@@ -52,9 +52,9 @@ fn file_range(image:&pe::Image,rva:u32,size:u32,length:u64)->Option<u64>{
     }
     None
 }
-struct Walker<'a>{bytes:&'a[u8],image:&'a pe::Image,length:u64,visited:BTreeSet<u32>,entries:usize,resources:Vec<Resource>}
+struct Walker<'a>{bytes:&'a[u8],image:&'a pe::Image,length:u64,visited:BTreeSet<u32>,entries:usize,resources:Vec<Resource>,metadata:Vec<(u32,usize)>}
 impl Walker<'_>{
-    fn identifier(&self,raw:u32)->Result<Identifier,Fault>{
+    fn identifier(&mut self,raw:u32)->Result<Identifier,Fault>{
         if raw&0x80000000==0{
             if raw>0xffff{return Err(Issue::Identifier.into())}
             return Ok(Identifier::Id(raw as u16))
@@ -65,7 +65,8 @@ impl Walker<'_>{
         if n>MAX_NAME_UNITS{return Err(Fault::Unsupported(Unsupported::NameBudget))}
         let data=range(self.bytes,offset.checked_add(2).ok_or(Issue::DirectoryBounds)?,n*2)?;
         // Preserve exact UTF-16 code units; no lossy normalization or file paths.
-        Ok(Identifier::Name(data.chunks_exact(2).map(|x|u16le(x,0)).collect()))
+        let name=Identifier::Name(data.chunks_exact(2).map(|x|u16le(x,0)).collect());
+        self.metadata.push((offset,2+n*2));Ok(name)
     }
     fn walk(&mut self,offset:u32,path:&mut Vec<Identifier>)->Result<(),Fault>{
         if path.len()>2{return Err(Issue::Depth.into())}
@@ -77,6 +78,7 @@ impl Walker<'_>{
         if self.entries>MAX_ENTRIES{return Err(Fault::Unsupported(Unsupported::EntryBudget))}
         let start=offset.checked_add(16).ok_or(Issue::DirectoryBounds)?;
         range(self.bytes,start,count*8)?;
+        self.metadata.push((offset,16+count*8));
         let mut seen=BTreeSet::new();
         for i in 0..count{
             let row=range(self.bytes,start.checked_add((i*8) as u32).ok_or(Issue::DirectoryBounds)?,8)?;
@@ -91,6 +93,7 @@ impl Walker<'_>{
                 if path.len()!=3{return Err(Issue::Depth.into())}
                 let d=range(self.bytes,target,16)?;
                 let rva=u32le(d,0);let size=u32le(d,4);let code_page=u32le(d,8);
+                self.metadata.push((target,16));
                 let file_offset=file_range(self.image,rva,size,self.length).ok_or(Issue::PayloadBounds)?;
                 self.resources.push(Resource{resource_type:path[0].clone(),name:path[1].clone(),language:path[2].clone(),
                     kind:kind(&path[0]),data_rva:rva,file_offset,size,code_page});
@@ -101,6 +104,12 @@ impl Walker<'_>{
     }
 }
 pub fn inspect<R:Read+Seek>(s:&mut ReadSession<R>)->io::Result<Report>{
+    inspect_with_metadata(s,&mut Vec::new())
+}
+/// Internal exact byte ranges of visited directory headers, rows, names and data records.
+/// Only populated when the inventory is checked; half-open file extents.
+pub(crate) fn inspect_with_metadata<R:Read+Seek>(s:&mut ReadSession<R>,metadata:&mut Vec<(u64,u64)>)->io::Result<Report>{
+    metadata.clear();
     let image=match pe::inspect(s)?{
         pe::Verdict::Checked(i)=>i,
         pe::Verdict::Malformed(i)=>return Ok(Report::MalformedPe(i)),
@@ -112,11 +121,14 @@ pub fn inspect<R:Read+Seek>(s:&mut ReadSession<R>)->io::Result<Report>{
     if u64::from(dir.size)>MAX_DIRECTORY_BYTES as u64{return Ok(Report::Unsupported(Unsupported::DirectoryBudget))}
     let Some(offset)=file_range(&image,dir.address,dir.size,s.len())else{return Ok(Report::Malformed(Issue::Mapping))};
     let bytes=s.read_window(offset,dir.size as usize)?.bytes;
-    let mut walker=Walker{bytes:&bytes,image:&image,length:s.len(),visited:BTreeSet::new(),entries:0,resources:Vec::new()};
+    let mut walker=Walker{bytes:&bytes,image:&image,length:s.len(),visited:BTreeSet::new(),entries:0,resources:Vec::new(),metadata:Vec::new()};
     let result=walker.walk(0,&mut Vec::new());
     s.cancellation.check()?;
     Ok(match result{
-        Ok(())=>Report::Checked(walker.resources),
+        Ok(())=>{
+            metadata.extend(walker.metadata.iter().map(|&(at,n)|{let start=offset+u64::from(at);(start,start+n as u64)}));
+            Report::Checked(walker.resources)
+        },
         Err(Fault::Malformed(i))=>Report::Malformed(i),
         Err(Fault::Unsupported(i))=>Report::Unsupported(i),
     })
