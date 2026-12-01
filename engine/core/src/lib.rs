@@ -70,6 +70,7 @@ pub mod ir_ssa;
 pub mod ir_constants;
 pub mod ir_simplify;
 pub mod ir_wire;
+pub mod decompiler;
 
 use std::fs::File;
 use std::io::{self, Read, Seek, SeekFrom};
