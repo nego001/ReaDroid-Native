@@ -39,7 +39,7 @@ impl Session{
         let s=self.catalog.resolve(target).map_err(Error::Symbols)?;
         Ok(self.aliases.get(&s.local).map(String::as_str).unwrap_or(&s.name))
     }
-    pub fn rename(&mut self,expected_revision:u64,edits:&[Rename])->Result<Receipt,Error>{
+    pub(crate) fn prepare(&self,expected_revision:u64,edits:&[Rename])->Result<(BTreeMap<LocalSymbol,String>,Receipt),Error>{
         if expected_revision!=self.revision{return Err(Error::Revision)}
         if edits.len()>MAX_BATCH{return Err(Error::Budget)}
         let mut proposed=self.aliases.clone();
@@ -57,11 +57,13 @@ impl Session{
             let n=proposed.get(&s.local).map(String::as_str).unwrap_or(&s.name);
             if !names.insert(n){return Err(Error::Collision)}
         }
-        if !changes.is_empty(){
-            let next=self.revision.checked_add(1).ok_or(Error::Revision)?;
-            self.aliases=proposed;self.revision=next;
-        }
-        Ok(Receipt{revision:self.revision,changes})
+        let revision=if changes.is_empty(){self.revision}else{self.revision.checked_add(1).ok_or(Error::Revision)?};
+        Ok((proposed,Receipt{revision,changes}))
+    }
+    pub fn rename(&mut self,expected_revision:u64,edits:&[Rename])->Result<Receipt,Error>{
+        let (proposed,receipt)=self.prepare(expected_revision,edits)?;
+        self.aliases=proposed;self.revision=receipt.revision;
+        Ok(receipt)
     }
 }
 #[cfg(test)]
