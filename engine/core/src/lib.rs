@@ -88,6 +88,7 @@ pub mod pe_resource_dialogs;
 pub mod pe_resource_references;
 pub mod pe_resource_replace;
 pub mod binary_reconstruction;
+pub mod pe_section_reconstruction;
 
 use std::fs::File;
 use std::io::{self, Read, Seek, SeekFrom};
