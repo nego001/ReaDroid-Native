@@ -80,6 +80,7 @@ pub mod refactor_symbols;
 pub mod refactor_rename;
 pub mod refactor_references;
 pub mod refactor_validation;
+pub mod refactor_history;
 
 use std::fs::File;
 use std::io::{self, Read, Seek, SeekFrom};
