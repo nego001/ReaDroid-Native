@@ -288,3 +288,85 @@ fn independent_ssa_opaque_and_loop_are_conservative(){
     }
     assert!(matches!(cp::analyze(A::X64,0,&[0xb8,1,0,0,0],1),Err(cp::Error::Budget)));
 }
+
+ // Real instruction encodings with independently computed register results.
+#[test]
+fn independent_cross_architecture_immediate_moves(){
+    use negrodroid_core::{instruction_route::Architecture as A,ir_lifter::{self as lift,Coverage},register_alias::Storage,thumb_decode::Context};
+    for imm in [0u8,1,2,7,15,31,63,127,128,170,254,255]{
+        let x=[0xb8,imm,0,0,0];
+        let arm=(0xe3a00000u32|u32::from(imm)).to_le_bytes();
+        let a64=(0x52800000u32|(u32::from(imm)<<5)).to_le_bytes();
+        // Thumb MOVW immediate bits 7:0, other fields zero.
+        let thumb=[0x40,0xf2,imm,0x00];
+        for (arch,code,entry,storage,zeroed) in [
+            (A::X86,&x[..],None,Storage::X86(0),0),
+            (A::X64,&x[..],None,Storage::X86(0),0xffffffff00000000u64),
+            (A::A32,&arm[..],None,Storage::Arm32(0),0),
+            (A::A64,&a64[..],None,Storage::Arm64(0),0xffffffff00000000u64),
+            (A::Thumb,&thumb[..],Some(Context::outside(0x1000)),Storage::Arm32(0),0),
+        ]{
+            let p=lift::lift(arch,0x1000,code,entry).unwrap();
+            assert_eq!(p.consumed,code.len());assert_eq!(p.rows.len(),1);
+            let r=&p.rows[0];let wr=r.write.unwrap();
+            assert_eq!(r.coverage,Coverage::GprOnly);assert_eq!(r.address,0x1000);
+            assert_eq!(wr.slice.storage,storage);assert_eq!(wr.slice.mask,0xffffffff);
+            assert_eq!(wr.slice.zeroed,zeroed);assert!(r.inputs.is_empty());
+            // Lifter provenance is the actual instruction address, not an arena index.
+            assert!(r.arena.nodes().iter().all(|n|n.source==Some(0x1000)));
+            check(&r.arena,&BTreeMap::new(),&[(wr.value,bits(32,u128::from(imm)))]);
+        }
+        let opaque=lift::lift(A::Thumb,0x1000,&thumb,None).unwrap();
+        assert_eq!(opaque.rows[0].coverage,Coverage::Opaque);
+        assert!(opaque.rows[0].write.is_none());
+    }
+}
+#[test]
+fn independent_arm_immediate_arithmetic(){
+    use negrodroid_core::{instruction_route::Architecture as A,ir_lifter::{self as lift,Coverage},register_alias::Storage};
+    for imm in [0u32,1,7,127,255]{
+        // A32 immediate data processing, AL, S=0, Rn=0, Rd=1.
+        for (opcode,op) in [(0u32,Binary::And),(1,Binary::Xor),(2,Binary::Sub),(4,Binary::Add),(12,Binary::Or)]{
+            let word=0xe2001000u32|(opcode<<21)|imm;
+            let p=lift::lift(A::A32,0x1000,&word.to_le_bytes(),None).unwrap();
+            let r=&p.rows[0];let wr=r.write.unwrap();
+            assert_eq!(r.coverage,Coverage::GprOnly);
+            assert_eq!(r.inputs[0].storage,Storage::Arm32(0));assert_eq!(wr.slice.storage,Storage::Arm32(1));
+            for x in [0u32,1,0x7fffffff,0x80000000,0xffffffff,0x12345678]{
+                let expected=match op{Binary::And=>x&imm,Binary::Xor=>x^imm,Binary::Sub=>x.wrapping_sub(imm),Binary::Add=>x.wrapping_add(imm),Binary::Or=>x|imm,_=>unreachable!()};
+                check(&r.arena,&BTreeMap::from([(0,bits(32,u128::from(x)))]),&[(wr.value,bits(32,u128::from(expected)))]);
+            }
+        }
+    }
+    for n in [32u16,64]{for sub in [false,true]{for shift in [0u32,12]{for imm in [0u32,1,127,4095]{
+        let word=0x11000001u32|if n==64{1<<31}else{0}|if sub{1<<30}else{0}|if shift==12{1<<22}else{0}|(imm<<10);
+        let p=lift::lift(A::A64,0x1000,&word.to_le_bytes(),None).unwrap();
+        let r=&p.rows[0];let wr=r.write.unwrap();
+        assert_eq!(r.coverage,Coverage::GprOnly);
+        assert_eq!(r.inputs[0].storage,Storage::Arm64(0));assert_eq!(wr.slice.storage,Storage::Arm64(1));
+        assert_eq!(wr.slice.zeroed,if n==32{0xffffffff00000000}else{0});
+        let q=u128::from(imm)<<shift;
+        for x in [0,1,mask(n),1u128<<(n-1),0x12345678]{
+            let expected=if sub{x.wrapping_sub(q)}else{x.wrapping_add(q)};
+            check(&r.arena,&BTreeMap::from([(0,bits(n,x))]),&[(wr.value,bits(n,expected))]);
+        }
+    }}}}
+}
+#[test]
+fn independent_architecture_opaque_boundaries(){
+    use negrodroid_core::{instruction_route::Architecture as A,ir_lifter::{self as lift,Coverage},thumb_decode::Context};
+    let cases:[(A,&[u8],Option<Context>);6]=[
+        (A::X86,&[0x01,0xd8],None),
+        (A::X64,&[0x8b,0x03],None),
+        (A::A32,&[0x01,0x00,0xa0,0x03],None),
+        (A::A32,&[0x01,0x00,0xb0,0xe3],None),
+        (A::A64,&[0x00,0x04,0x00,0x71],None),
+        (A::Thumb,&[0x08,0xbf,0x40,0xf2,0x01,0x00],Some(Context::outside(0))),
+    ];
+    for (arch,code,entry) in cases{
+        let p=lift::lift(arch,0,code,entry).unwrap();
+        let r=p.rows.last().unwrap();
+        assert_eq!(r.coverage,Coverage::Opaque);
+        assert!(r.write.is_none()&&r.inputs.is_empty()&&r.arena.nodes().is_empty());
+    }
+}
