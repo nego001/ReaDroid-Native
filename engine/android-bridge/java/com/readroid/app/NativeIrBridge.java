@@ -47,6 +47,19 @@ final class NativeIrBridge {
             meta=NativeInstructionBridge.decode(snapshot,arch,pc);
             graph=NativeControlFlowBridge.decode(snapshot,arch,pc);
         }
+        void verifyView(InteractiveDisassemblyModel.View view){
+            require(view!=null&&view.architecture==architecture&&view.start==pc&&view.consumed==meta.consumed
+                &&view.remaining==snapshot.length-meta.consumed&&view.stop.ordinal()==meta.stop&&view.lines.size()==meta.rows.size());
+            for(int i=0;i<view.lines.size();i++){
+                InteractiveDisassemblyModel.Line line=view.lines.get(i);
+                NativeInstructionBridge.Row m=meta.rows.get(i);
+                byte[] bytes=m.bytes();
+                require(line.address==m.address&&line.length==bytes.length&&line.familyId==m.family);
+                StringBuilder hex=new StringBuilder();
+                for(byte v:bytes){if(hex.length()>0)hex.append(' ');hex.append("0123456789ABCDEF".charAt((v&255)>>>4)).append("0123456789ABCDEF".charAt(v&15));}
+                require(line.bytesText.equals(hex.toString()));
+            }
+        }
         Page page(int mode,int owner,int start,int limit){
             query(mode,owner,start,limit);cancel();
             Page p= parse(nativePage(snapshot,architecture,pc,mode,owner,start,limit),snapshot.length,architecture,pc,mode,owner,start,limit);
