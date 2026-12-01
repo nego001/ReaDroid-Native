@@ -44,6 +44,9 @@ final class DisassemblyExplorerDialog {
     interface PageNavigation {void move(AlertDialog owner,boolean forward);}
     interface SectionSearch {void search(AlertDialog owner,InstructionSearchModel.Mode mode,String query);}
     static AlertDialog showExecutable(Activity activity,ExecutablePagination pagination,BooleanSupplier current,PageNavigation navigation,SectionSearch sectionSearch,int selectedRow,OpenGraph graph,OpenGraph references,OpenGraph functions,OpenGraph dataFlow){
+        return showExecutable(activity,pagination,current,navigation,sectionSearch,selectedRow,graph,references,functions,dataFlow,null);
+    }
+    static AlertDialog showExecutable(Activity activity,ExecutablePagination pagination,BooleanSupplier current,PageNavigation navigation,SectionSearch sectionSearch,int selectedRow,OpenGraph graph,OpenGraph references,OpenGraph functions,OpenGraph dataFlow,OpenGraph ir){
         NativeExecutableBridge.Window window=pagination.current();
         boolean pe=window.region.format==NativeExecutableBridge.PE;
         String description=(pe?"PE":"ELF")+" • seção #"+window.region.section
@@ -55,12 +58,12 @@ final class DisassemblyExplorerDialog {
             +"\nFamílias, não assembly completo. Restante da seção: "+window.remaining+" B.";
         description+="\nJanela: offset relativo "+window.relative+" • histórico "+pagination.historySize()+"/"+ExecutablePagination.MAX_HISTORY;
         if(!pagination.canNext()&&window.remaining>0)description+="\nContinuação automática indisponível: limite incompleto ou desalinhado.";
-        return showPage(activity,window.view,window.view.consumed+window.view.remaining,description,current,navigation,pagination.canPrevious(),pagination.canNext(),sectionSearch,selectedRow,graph,references,functions,dataFlow);
+        return showPage(activity,window.view,window.view.consumed+window.view.remaining,description,current,navigation,pagination.canPrevious(),pagination.canNext(),sectionSearch,selectedRow,graph,references,functions,dataFlow,ir);
     }
     private static AlertDialog showPage(Activity activity,InteractiveDisassemblyModel.View page,int shown,String description,BooleanSupplier current){
-        return showPage(activity,page,shown,description,current,null,false,false,null,0,null,null,null,null);
+        return showPage(activity,page,shown,description,current,null,false,false,null,0,null,null,null,null,null);
     }
-    private static AlertDialog showPage(Activity activity,InteractiveDisassemblyModel.View page,int shown,String description,BooleanSupplier current,PageNavigation navigation,boolean canPrevious,boolean canNext,SectionSearch sectionSearch,int selectedRow,OpenGraph graph,OpenGraph references,OpenGraph functions,OpenGraph dataFlow){
+    private static AlertDialog showPage(Activity activity,InteractiveDisassemblyModel.View page,int shown,String description,BooleanSupplier current,PageNavigation navigation,boolean canPrevious,boolean canNext,SectionSearch sectionSearch,int selectedRow,OpenGraph graph,OpenGraph references,OpenGraph functions,OpenGraph dataFlow,OpenGraph ir){
         if(!current.getAsBoolean()||!BuildConfig.NATIVE_DISASSEMBLY_ENABLED)return null;
         LinearLayout root=new LinearLayout(activity);root.setOrientation(LinearLayout.VERTICAL);
         root.setPadding(16,8,16,8);
@@ -105,6 +108,8 @@ final class DisassemblyExplorerDialog {
         if(functions!=null){functionButton.setText("Explorar funções");root.addView(functionButton);functionButton.setEnabled(!page.lines.isEmpty());}
         Button flowButton=new Button(activity);
         if(dataFlow!=null){flowButton.setText("Explorar fluxo de dados");root.addView(flowButton);flowButton.setEnabled(!page.lines.isEmpty());}
+        Button irButton=new Button(activity);
+        if(ir!=null){irButton.setText("Explorar IR e SSA");root.addView(irButton);irButton.setEnabled(!page.lines.isEmpty());}
         android.widget.ScrollView container=new android.widget.ScrollView(activity);container.addView(root);
         AlertDialog dialog=new AlertDialog.Builder(activity).setTitle("Explorador de instruções (experimental)").setView(container).setPositiveButton("Fechar",null).create();
         // Virtualized ListView rows avoid eagerly constructing thousands of text labels.
@@ -141,6 +146,7 @@ final class DisassemblyExplorerDialog {
             void all(){List<Integer> all=new ArrayList<>();for(int i=0;i<page.lines.size();i++)all.add(i);display(all);}
         }
         Controller c=new Controller();
+        if(ir!=null)irButton.setOnClickListener(v->{if(c.valid()&&dialog.isShowing()&&c.selected>=0)ir.open(dialog,c.indices.get(c.selected));});
         if(dataFlow!=null)flowButton.setOnClickListener(v->{if(c.valid()&&dialog.isShowing()&&c.selected>=0)dataFlow.open(dialog,c.indices.get(c.selected));});
         if(functions!=null)functionButton.setOnClickListener(v->{if(c.valid()&&dialog.isShowing()&&c.selected>=0)functions.open(dialog,c.indices.get(c.selected));});
         if(references!=null)referenceButton.setOnClickListener(v->{if(c.valid()&&dialog.isShowing())references.open(dialog,c.selected>=0?c.indices.get(c.selected):0);});
