@@ -42,6 +42,9 @@ final class ExecutablePagination {
         return w;
     }
     synchronized NativeExecutableBridge.Window current(){return current;}
+    synchronized NativeIrBridge.Session ir(){
+        checkCancelled();NativeIrBridge.Session result=session.ir(current);checkCancelled();return result;
+    }
     synchronized NativeDataFlowBridge.Session dataFlow(){
         checkCancelled();NativeDataFlowBridge.Session result=session.dataFlow(current);checkCancelled();return result;
     }
