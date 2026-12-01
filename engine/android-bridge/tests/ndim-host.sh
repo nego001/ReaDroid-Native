@@ -42,7 +42,9 @@ javac -encoding UTF-8 -h "$work/headers" -d "$work/classes" \
   "$bridge/tests/java/NativeDataFlowContract.java" \
   "$bridge/java/com/readroid/app/NativeIrBridge.java" \
   "$bridge/tests/java/NativeIrTransportContract.java" \
-  "$bridge/tests/java/NativeIrParserContract.java"
+  "$bridge/tests/java/NativeIrParserContract.java" \
+  "$bridge/java/com/readroid/app/IrNavigation.java" \
+  "$bridge/tests/java/NativeIrNavigationContract.java"
 cc -std=c11 -Wall -Wextra -Werror -fPIC -shared \
   -I"$JAVA_HOME/include" -I"$JAVA_HOME/include/linux" -I"$work/headers" \
   "$bridge/src/jni_instruction.c" "$bridge/src/jni_operands.c" "$bridge/src/jni_elf_explorer.c" "$bridge/src/jni_pe_explorer.c" "$bridge/src/jni_unified_executable.c" "$bridge/src/jni_symbol_navigation.c" "$bridge/src/jni_control_flow.c" "$bridge/src/jni_cross_reference.c" "$bridge/src/jni_function_metadata.c" "$bridge/src/jni_data_flow.c" "$bridge/src/jni_ir.c" "$bridge/target/release/libnegrodroid_jni_bridge.a" \
@@ -65,6 +67,7 @@ java -Xcheck:jni -cp "$work/classes" com.readroid.app.NativeFunctionContract "$w
 java -Xcheck:jni -cp "$work/classes" com.readroid.app.NativeDataFlowContract "$work/libnegrodroid_instruction_lab.so"
 java -Xcheck:jni -cp "$work/classes" com.readroid.app.NativeIrTransportContract "$work/libnegrodroid_instruction_lab.so"
 java -Xcheck:jni -cp "$work/classes" com.readroid.app.NativeIrParserContract "$work/libnegrodroid_instruction_lab.so"
+java -Xcheck:jni -cp "$work/classes" com.readroid.app.NativeIrNavigationContract "$work/libnegrodroid_instruction_lab.so"
 # Ensure presentation names never drift from the frozen Rust registry.
 python3 - "$root" <<'PY'
 import pathlib, re, sys
