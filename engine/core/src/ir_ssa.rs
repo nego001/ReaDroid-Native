@@ -9,7 +9,7 @@ pub const MAX_DEFINITIONS:usize=262_144;
 pub const MAX_PHI_INPUTS:usize=262_144;
 #[derive(Debug,Clone,Copy,PartialEq,Eq,PartialOrd,Ord)]
 pub struct Id(u32);
-impl Id{pub fn index(self)->usize{self.0 as usize}}
+impl Id{pub fn index(self)->usize{self.0 as usize} pub(crate) fn from_index(index:usize)->Option<Self>{(index<MAX_DEFINITIONS).then_some(Self(index as u32))}}
 #[derive(Debug,Clone,Copy,PartialEq,Eq)]
 pub enum Incoming{External,Predecessor{block:usize,value:Id}}
 #[derive(Debug,Clone,PartialEq,Eq)]
