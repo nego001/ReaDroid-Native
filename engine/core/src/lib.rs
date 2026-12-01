@@ -86,6 +86,7 @@ pub mod pe_resource_strings;
 pub mod pe_resource_images;
 pub mod pe_resource_dialogs;
 pub mod pe_resource_references;
+pub mod pe_resource_replace;
 
 use std::fs::File;
 use std::io::{self, Read, Seek, SeekFrom};
