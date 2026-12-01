@@ -42,7 +42,7 @@ pub struct Program{
     /// Original SSA retained for provenance, graph and definition lookup.
     pub evidence:ir_ssa::Analysis,
 }
-fn expression(node:&ir::Node,bindings:&[Binding],address:u64)->Result<Expression,Error>{
+pub(crate) fn expression(node:&ir::Node,bindings:&[Binding],address:u64)->Result<Expression,Error>{
     if node.source!=Some(address){return Err(Error::Invariant)}
     let kind=match &node.op{
         Op::Input{slot,ty}=>{
