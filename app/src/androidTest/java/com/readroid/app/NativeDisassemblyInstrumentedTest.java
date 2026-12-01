@@ -885,6 +885,28 @@ public final class NativeDisassemblyInstrumentedTest {
         }
         System.out.println("NDXR_ANDROID_AUDIT_PASS data_navigation_blocked paging stale_owner unsigned");
     }
+    @Test public void irSemanticLinksUseExactScope() throws Exception{
+        if(!BuildConfig.NATIVE_DISASSEMBLY_ENABLED)return;
+        System.loadLibrary("negrodroid_disassembly");
+        byte[] raw={(byte)0xb8,42,0,0,0,0x48,(byte)0x89,(byte)0xc1};
+        NativeIrBridge.Session ir=NativeIrBridge.open(raw,2,0x1000);
+        InteractiveDisassemblyModel.View view=InteractiveDisassemblyModel.decode(raw,2,0x1000);
+        NativeIrBridge.Page page=ir.page(5,1,0,64);
+        try(androidx.test.core.app.ActivityScenario<MainActivity> scenario=androidx.test.core.app.ActivityScenario.launch(MainActivity.class)){
+            scenario.onActivity(a->{
+                java.util.concurrent.atomic.AtomicInteger count=new java.util.concurrent.atomic.AtomicInteger();
+                java.util.concurrent.atomic.AtomicBoolean active=new java.util.concurrent.atomic.AtomicBoolean(true);
+                android.app.AlertDialog dialog=IrExplorerDialog.show(a,view,page,1,active::get,
+                    (owner,mode,id,start)->{assertEquals(4,mode);assertEquals(1,id);assertEquals(0,start);count.incrementAndGet();},
+                    (owner,row)->fail("unexpected disassembly navigation"));
+                assertNotNull(dialog);
+                android.widget.Button link=find(dialog.getWindow().getDecorView(),android.widget.Button.class,v->"Dependências da instrução #1".contentEquals(v.getText()));
+                assertNotNull(link);link.performClick();assertEquals(1,count.get());
+                active.set(false);link.performClick();assertEquals(1,count.get());dialog.dismiss();
+            });
+        }
+        System.out.println("NDIR_ANDROID_SEMANTIC_LINK_PASS scoped_target stale_guard");
+    }
     @Test public void irExplorerNativeWindowAndDialog() throws Exception{
         if(!BuildConfig.NATIVE_DISASSEMBLY_ENABLED)return;
         System.loadLibrary("negrodroid_disassembly");
