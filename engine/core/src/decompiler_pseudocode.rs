@@ -4,6 +4,8 @@ use crate::{decompiler as d,decompiler_types as types,decompiler_variables as va
     control_flow_graph::{Destination,Kind},control_transfer::Predicate,instruction_route::Architecture,
     ir::{self,Type,ValueId},ir_ssa::{Id,Incoming}};
 use d::ExpressionKind as E;
+use crate::refactor_symbols::LocalSymbol;
+use std::collections::BTreeMap;
 pub const MAX_TEXT_BYTES:usize=8*1024*1024;
 #[derive(Debug,Clone,Copy,PartialEq,Eq)]
 pub enum Error{Types(types::Error),Budget,Invariant}
@@ -22,8 +24,13 @@ impl Sink{
     }
 }
 fn ty(t:Type)->String{match t{Type::Bool=>"bool".into(),Type::Bits(w)=>format!("bits{}",w.bits())}}
-fn name(p:&types::Program,id:Id)->Result<&str,Error>{
-    p.variables.variables.get(id.index()).filter(|v|v.id==id).map(|v|v.name.as_str()).ok_or(Error::Invariant)
+type Labels=BTreeMap<LocalSymbol,String>;
+fn name<'a>(p:&'a types::Program,labels:&'a Labels,id:Id)->Result<&'a str,Error>{
+    let v=p.variables.variables.get(id.index()).filter(|v|v.id==id).ok_or(Error::Invariant)?;
+    Ok(labels.get(&LocalSymbol::Variable(id)).map(String::as_str).unwrap_or(&v.name))
+}
+fn block_name(labels:&Labels,id:usize)->String{
+    labels.get(&LocalSymbol::Block(id)).cloned().unwrap_or_else(||format!("B{id}"))
 }
 fn temp(row:usize,id:ValueId)->String{format!("e{row}_{}",id.index())}
 fn literal(bytes:&[u8])->String{
@@ -32,10 +39,10 @@ fn literal(bytes:&[u8])->String{
     for b in bytes.iter().rev(){write!(&mut s,"{b:02x}").expect("String formatting");}
     s
 }
-fn expr(p:&types::Program,row:usize,e:&d::Expression)->Result<String,Error>{
+fn expr(p:&types::Program,labels:&Labels,row:usize,e:&d::Expression)->Result<String,Error>{
     let t=|id|temp(row,id);
     Ok(match &e.kind{
-        E::Read(b)=>format!("slice({}, 0x{:x})",name(p,b.version)?,b.slice.mask),
+        E::Read(b)=>format!("slice({}, 0x{:x})",name(p,labels,b.version)?,b.slice.mask),
         E::Literal(b)=>literal(b),
         E::Boolean(b)=>b.to_string(),
         E::Unknown=>format!("unknown<{}>()",ty(e.ty)),
@@ -55,8 +62,8 @@ fn expr(p:&types::Program,row:usize,e:&d::Expression)->Result<String,Error>{
         E::Concat{high,low}=>format!("concat({}, {})",t(*high),t(*low)),
     })
 }
-fn destination(d:Destination)->String{match d{
-    Destination::Block(i)=>format!("B{i}"),Destination::InteriorInstruction(a)=>format!("interior(0x{a:x})"),
+fn destination(labels:&Labels,d:Destination)->String{match d{
+    Destination::Block(i)=>block_name(labels,i),Destination::InteriorInstruction(a)=>format!("interior(0x{a:x})"),
     Destination::Undecoded(a)=>format!("undecoded(0x{a:x})"),Destination::OutsideWindow(a)=>format!("external(0x{a:x})"),
     Destination::Indirect=>"indirect_unknown".into(),Destination::Overflow=>"address_overflow".into(),
     Destination::Return=>"return_unknown_value".into(),Destination::Trap=>"trap".into(),Destination::Unknown=>"unknown_target".into(),
@@ -66,7 +73,7 @@ fn predicate(p:Predicate)->String{match p{
     Predicate::Unconditional=>"always".into(),Predicate::Condition(n)=>format!("condition_code({n})"),
     Predicate::RegisterTest=>"register_test_unknown".into(),Predicate::ThumbContextUnverified=>"thumb_context_unverified".into(),
 }}
-fn render(p:&types::Program,limit:usize)->Result<Sink,Error>{
+fn render(p:&types::Program,labels:&Labels,limit:usize)->Result<Sink,Error>{
     let mut out=Sink{lines:Vec::new(),used:0,limit};
     let c=&p.variables.control;
     let original=&c.expressions.original;
@@ -76,12 +83,12 @@ fn render(p:&types::Program,limit:usize)->Result<Sink,Error>{
     for v in &p.variables.variables{
         let origin=match &v.origin{
             vars::Origin::Entry{block,incoming}=>{
-                let mut s=format!("entry B{block}");
+                let mut s=format!("entry {}",block_name(labels,*block));
                 for i in incoming{
                     use std::fmt::Write;
                     match i{
                         Incoming::External=>s.push_str(" external_unknown"),
-                        Incoming::Predecessor{block,value}=>write!(&mut s," B{block}:{}",name(p,*value)?).map_err(|_|Error::Invariant)?,
+                        Incoming::Predecessor{block,value}=>write!(&mut s," {}:{}",block_name(labels,*block),name(p,labels,*value)?).map_err(|_|Error::Invariant)?,
                     }
                     if s.len()>limit{return Err(Error::Budget)}
                 }
@@ -90,17 +97,17 @@ fn render(p:&types::Program,limit:usize)->Result<Sink,Error>{
             vars::Origin::Assignment{row,..}=>format!("write row {row}"),
             vars::Origin::Opaque{row}=>format!("opaque row {row}"),
         };
-        out.push(Scope::Definition(v.id),format!("declare bits{} {}; // {origin}",v.storage_bits,v.name))?;
+        out.push(Scope::Definition(v.id),format!("declare bits{} {}; // {origin}",v.storage_bits,name(p,labels,v.id)?))?;
     }
     for r in &c.regions{
         let (head,description)=match *r{
-            cf::Region::Diamond{head,taken,fallthrough,join,predicate:p}=>(head,format!("diamond candidate: if {} -> B{taken}, else B{fallthrough}, join B{join}",predicate(p))),
-            cf::Region::SelfLoop{head,exit,predicate:p,repeat_on_taken}=>(head,format!("self-loop candidate: repeat B{head} on {}={}, exit B{exit}",predicate(p),repeat_on_taken)),
+            cf::Region::Diamond{head,taken,fallthrough,join,predicate:p}=>(head,format!("diamond candidate: if {} -> {}, else {}, join {}",predicate(p),block_name(labels,taken),block_name(labels,fallthrough),block_name(labels,join))),
+            cf::Region::SelfLoop{head,exit,predicate:p,repeat_on_taken}=>(head,format!("self-loop candidate: repeat {} on {}={}, exit {}",block_name(labels,head),predicate(p),repeat_on_taken,block_name(labels,exit))),
         };
         out.push(Scope::Block(head),format!("// {description}"))?;
     }
     for b in &c.blocks{
-        out.push(Scope::Block(b.id),format!("B{}: // 0x{:x}",b.id,b.address))?;
+        out.push(Scope::Block(b.id),format!("{}: // 0x{:x}",block_name(labels,b.id),b.address))?;
         let end=b.first_row.checked_add(b.row_count).ok_or(Error::Invariant)?;
         for row in b.first_row..end{
             let o=original.statements.get(row).ok_or(Error::Invariant)?;
@@ -108,14 +115,14 @@ fn render(p:&types::Program,limit:usize)->Result<Sink,Error>{
             let scope=Scope::Row{row,address:o.address};
             out.push(scope,format!("  // 0x{:x} +{} bytes",o.address,o.length))?;
             for (i,e) in r.expressions.iter().enumerate(){
-                out.push(scope,format!("  {} e{row}_{i} = {};",ty(e.ty),expr(p,row,e)?))?;
+                out.push(scope,format!("  {} e{row}_{i} = {};",ty(e.ty),expr(p,labels,row,e)?))?;
             }
             match &o.kind{
                 d::StatementKind::Assign{target,definition,previous,..}=>{
                     let root=r.root.ok_or(Error::Invariant)?;
-                    let old=match previous{Some(id)=>name(p,*id)?,None=>"none"};
+                    let old=match previous{Some(id)=>name(p,labels,*id)?,None=>"none"};
                     // Explicit write masks retain high-byte placement and zero-extension.
-                    out.push(scope,format!("  {} = write_slice({old}, {}, mask=0x{:x}, zero=0x{:x});",name(p,*definition)?,temp(row,root),target.mask,target.zeroed))?;
+                    out.push(scope,format!("  {} = write_slice({old}, {}, mask=0x{:x}, zero=0x{:x});",name(p,labels,*definition)?,temp(row,root),target.mask,target.zeroed))?;
                 },
                 d::StatementKind::NoGprEffect=>out.push(scope,"  no_gpr_effect;".into())?,
                 d::StatementKind::Opaque{barrier}=>out.push(scope,format!("  opaque_instruction(barrier={barrier});"))?,
@@ -127,7 +134,7 @@ fn render(p:&types::Program,limit:usize)->Result<Sink,Error>{
                 Kind::PossibleReturn=>"possible_return",Kind::PredicateFalse=>"predicate_false",
                 Kind::Return=>"return",Kind::Trap=>"trap",Kind::Unknown=>"unknown_transfer",
             };
-            out.push(Scope::Block(b.id),format!("  edge {kind} [{}] -> {};",predicate(e.predicate),destination(e.destination)))?;
+            out.push(Scope::Block(b.id),format!("  edge {kind} [{}] -> {};",predicate(e.predicate),destination(labels,e.destination)))?;
         }
     }
     Ok(out)
@@ -135,7 +142,21 @@ fn render(p:&types::Program,limit:usize)->Result<Sink,Error>{
 pub fn generate(arch:Architecture,pc:u64,bytes:&[u8],limit:usize)->Result<Output,Error>{
     if limit==0||limit>MAX_TEXT_BYTES{return Err(Error::Budget)}
     let program=types::infer(arch,pc,bytes).map_err(Error::Types)?;
-    let sink=render(&program,limit)?;
+    let sink=render(&program,&Labels::new(),limit)?;
+    Ok(Output{program,lines:sink.lines,text_bytes:sink.used})
+}
+/// Render validated semantic aliases without changing the analysis or its bytes.
+pub(crate) fn generate_labeled(arch:Architecture,pc:u64,bytes:&[u8],labels:&Labels,limit:usize)->Result<Output,Error>{
+    if limit==0||limit>MAX_TEXT_BYTES{return Err(Error::Budget)}
+    let program=types::infer(arch,pc,bytes).map_err(Error::Types)?;
+    for local in labels.keys(){
+        match local{
+            LocalSymbol::Variable(id) if program.variables.variables.get(id.index()).is_some_and(|v|v.id==*id)=>{},
+            LocalSymbol::Block(i) if program.variables.control.blocks.get(*i).is_some_and(|b|b.id==*i)=>{},
+            _=>return Err(Error::Invariant),
+        }
+    }
+    let sink=render(&program,labels,limit)?;
     Ok(Output{program,lines:sink.lines,text_bytes:sink.used})
 }
 impl Output{
