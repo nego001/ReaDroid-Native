@@ -17,6 +17,10 @@ impl ValueId { pub fn index(self)->u32{self.0} }
 pub enum Binary { Add, Sub, Mul, And, Or, Xor, Eq, Ult }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Extend { Zero, Sign }
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Unary { Not, Neg }
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Shift { Left, LogicalRight, ArithmeticRight, RotateLeft, RotateRight }
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Op {
     Input { slot:u32, ty:Type },
@@ -27,6 +31,9 @@ pub enum Op {
     Extract { value:ValueId, low:u16, width:Width },
     Extend { kind:Extend, value:ValueId, width:Width },
     Select { condition:ValueId, yes:ValueId, no:ValueId },
+    Unary { op:Unary, value:ValueId },
+    Shift { op:Shift, value:ValueId, amount:u16 },
+    Concat { high:ValueId, low:ValueId },
 }
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Node { pub op:Op, pub ty:Type, pub source:Option<u64> }
@@ -82,6 +89,11 @@ impl Arena {
             Op::Extend{value,width,..}=>{
                 if width.bits()<=self.bits(*value)?.bits(){return Err(Error::Range)}
                 Type::Bits(*width)
+            },
+            Op::Unary{value,..}|Op::Shift{value,..}=>Type::Bits(self.bits(*value)?),
+            Op::Concat{high,low}=>{
+                let bits=self.bits(*high)?.bits()+self.bits(*low)?.bits();
+                Type::Bits(Width::new(bits)?)
             },
             Op::Select{condition,yes,no}=>{
                 if self.ty(*condition)?!=Type::Bool{return Err(Error::Type)}
