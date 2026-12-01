@@ -132,17 +132,26 @@ mod tests{
         let mut b=fixture();d(&mut b,0x98+224+36,0x60000020);assert_eq!(replace(&b,&request()),Err(Error::Isolation));
         let mut b=fixture();d(&mut b,0x98+104,0x1200);d(&mut b,0x98+108,16);assert_eq!(replace(&b,&request()),Err(Error::Isolation));
     }
-    #[test]fn overlapping_metadata_is_rejected(){
+    #[test]fn overlapping_metadata_is_rejected_even_with_valid_strings(){
         let mut b=fixture();
-        // Move the language directory's data record into the string payload.
-        // Its RVA low word becomes a length, so use a separate root/name
-        // directory field (timestamp bytes) as the string location instead.
-        d(&mut b,0x248,0x1000);d(&mut b,0x24c,40);
-        // Root header has a zero length at offset 0, and other table bytes
-        // may fail decoding; directly verify metadata evidence from the fixture.
-        let (_,spans)=inventory(&b).unwrap();
-        assert!(spans.iter().any(|&m|intersects((0x200,0x202),m)));
-        assert!(replace(&b,&request()).is_err());
+        // Payload starts inside its own data record's code-page field.
+        d(&mut b,0x248,0x1050);d(&mut b,0x24c,40);
+        b[0x250..0x278].fill(0);w(&mut b,0x250,4);
+        for (i,n) in "Sair".encode_utf16().enumerate(){w(&mut b,0x252+i*2,n)}
+        let (resources,spans)=inventory(&b).unwrap();
+        let parsed=strings::decode(&resources[0],payload(&b,&resources[0]).unwrap()).unwrap();
+        assert_eq!(parsed.strings[0].unicode.as_deref(),Some("Sair"));
+        assert!(spans.iter().any(|&m|intersects((0x252,0x25a),m)));
+        assert_eq!(replace(&b,&request()),Err(Error::Isolation));
+    }
+    #[test]fn shared_payload_with_another_language_is_rejected(){
+        let mut b=fixture();
+        b.copy_within(0x248..0x258,0x280);b.copy_within(0x248..0x258,0x290);
+        w(&mut b,0x23e,2);d(&mut b,0x244,128);
+        d(&mut b,0x248,1033);d(&mut b,0x24c,144);
+        let (resources,_)=inventory(&b).unwrap();
+        assert_eq!(resources.len(),2);assert_eq!(resources[0].file_offset,resources[1].file_offset);
+        assert_eq!(replace(&b,&request()),Err(Error::Isolation));
     }
     #[test]fn noop_is_exact(){
         let b=fixture();let mut q=request();q.replacement=q.expected.clone();
