@@ -66,47 +66,53 @@ pub fn encode(arch:A,pc:u64,bytes:&[u8],mode:u8,owner:usize,start:usize,limit:us
     let a=if let Some(c)=&constants{&c.ssa}else{separate.as_ref().ok_or(Error::Invariant)?};
     let rows=a.rows.len();let defs=a.definitions.len();
     if mode==3&&owner>=defs||matches!(mode,4..=7)&&owner>=rows{return Err(Error::Query)}
-    let mut records=Vec::new();
+    let mut records=Vec::with_capacity(limit);
+    let mut total=0usize;
+    let mut emit=|r:Record|{
+        if total>=start&&records.len()<limit{records.push(r);}
+        total+=1;
+    };
     match mode{
         1=>for (i,r) in a.rows.iter().enumerate(){
             let l=&a.lifted.rows[i];
             let coverage=match l.coverage{l::Coverage::GprOnly=>1,l::Coverage::NoEffect=>2,l::Coverage::Opaque=>3};
             let block=a.graph.analysis.block_for_row(i).ok_or(Error::Invariant)?;
-            records.push(Record::new([i as u32,block as u32,coverage,r.output.map_or(NONE,|x|x.index() as u32),
+            emit(Record::new([i as u32,block as u32,coverage,r.output.map_or(NONE,|x|x.index() as u32),
                 l.arena.nodes().len() as u32,r.inputs.len() as u32,u32::from(r.barrier),0],[l.address,l.length as u64,0]));
         },
-        2=>for (i,d) in a.definitions.iter().enumerate(){records.push(definition(i,d));},
+        2=>for (i,d) in a.definitions.iter().enumerate(){emit(definition(i,d));},
         3=>{
             let s::Kind::Phi{inputs,..}=&a.definitions[owner].kind else{return Err(Error::Query)};
             for (i,v) in inputs.iter().enumerate(){
                 let (kind,block,value)=match *v{s::Incoming::External=>(0,NONE,NONE),
                     s::Incoming::Predecessor{block,value}=>(1,block as u32,value.index() as u32)};
-                records.push(Record::new([i as u32,kind,block,value,0,0,0,0],[0;3]));
+                emit(Record::new([i as u32,kind,block,value,0,0,0,0],[0;3]));
             }
         },
         4=>for (i,b) in a.rows[owner].inputs.iter().enumerate(){
-            records.push(Record::new([i as u32,storage(b.slice.storage),b.version.index() as u32,0,0,0,0,0],
+            emit(Record::new([i as u32,storage(b.slice.storage),b.version.index() as u32,0,0,0,0,0],
                 [b.slice.mask,b.slice.zeroed,0]));
         },
-        5=>for (i,n) in a.lifted.rows[owner].arena.nodes().iter().enumerate(){records.push(node(i,n));},
+        5=>for (i,n) in a.lifted.rows[owner].arena.nodes().iter().enumerate(){emit(node(i,n));},
         6|7=>{
             let result=simp::simplify(&a.lifted.rows[owner].arena,32,simp::MAX_WORK).map_err(Error::Simplify)?;
-            if mode==6{for (i,n) in result.arena.nodes().iter().enumerate(){records.push(node(i,n));}}
+            if mode==6{for (i,n) in result.arena.nodes().iter().enumerate(){emit(node(i,n));}}
             else{for (i,m) in result.mapping.iter().enumerate(){
-                records.push(Record::new([i as u32,m.value.index(),rule(m.rule),u32::from(m.source.is_some()),0,0,0,0],[m.source.unwrap_or(0),0,0]));
+                emit(Record::new([i as u32,m.value.index(),rule(m.rule),u32::from(m.source.is_some()),0,0,0,0],[m.source.unwrap_or(0),0,0]));
             }}
         },
         8=>{
             let c=constants.as_ref().ok_or(Error::Invariant)?;
             if c.facts.len()!=defs{return Err(Error::Invariant)}
             for (i,f) in c.facts.iter().enumerate(){
-                records.push(Record::new([i as u32,storage(a.definitions[i].storage),0,0,0,0,0,0],[f.known,f.value,0]));
+                emit(Record::new([i as u32,storage(a.definitions[i].storage),0,0,0,0,0,0],[f.known,f.value,0]));
             }
         },
         _=>return Err(Error::Query),
     }
-    let total=records.len();if start>total{return Err(Error::Query)}
-    let count=limit.min(total-start);let end=start+count;
+    if start>total{return Err(Error::Query)}
+    let count=records.len();let end=start+count;
+    if count!=limit.min(total-start){return Err(Error::Invariant)}
     let arch_code=match arch{A::X86=>1,A::X64=>2,A::A32=>3,A::Thumb=>4,A::A64=>5};
     let stop=match a.lifted.stop{l::Stop::Complete=>0,l::Stop::Unsupported=>1,l::Stop::Truncated=>2};
     let mut out=b"NDIR".to_vec();out.extend([1,arch_code,stop,mode]);out.extend(pc.to_le_bytes());
@@ -114,7 +120,7 @@ pub fn encode(arch:A,pc:u64,bytes:&[u8],mode:u8,owner:usize,start:usize,limit:us
         if end<total{end}else{NONE as usize},usize::from(a.open_entries),0]{
         out.extend(u32::try_from(n).map_err(|_|Error::Invariant)?.to_le_bytes());
     }
-    for r in &records[start..end]{r.write(&mut out);}
+    for r in &records{r.write(&mut out);}
     if out.len()!=HEADER+count*RECORD||out.len()>MAX_OUTPUT{return Err(Error::Invariant)}
     Ok(out)
 }
