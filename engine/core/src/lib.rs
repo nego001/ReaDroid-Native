@@ -67,6 +67,7 @@ pub mod ir;
 pub mod ir_lifter;
 pub mod ir_eval;
 pub mod ir_ssa;
+pub mod ir_constants;
 
 use std::fs::File;
 use std::io::{self, Read, Seek, SeekFrom};
