@@ -83,6 +83,7 @@ pub mod refactor_validation;
 pub mod refactor_history;
 pub mod pe_resources;
 pub mod pe_resource_strings;
+pub mod pe_resource_images;
 
 use std::fs::File;
 use std::io::{self, Read, Seek, SeekFrom};
