@@ -200,3 +200,91 @@ fn independent_wide_shifts_and_composition(){
         }
     }
 }
+
+ // An abstract result is sound only if every concrete completion agrees.
+fn assert_refinement(abstract_value:&Value,concrete_value:&Value){
+    assert_eq!(abstract_value.ty(),concrete_value.ty());
+    if !matches!(abstract_value,Value::Unknown(_)){assert_eq!(abstract_value,concrete_value);}
+}
+#[test]
+fn independent_unknown_completion_soundness(){
+    for n in [1u16,2,3,4]{
+        let ty=Type::Bits(w(n));
+        let mut a=Arena::new(64).unwrap();
+        let x=add(&mut a,Op::Input{slot:0,ty});
+        let y=add(&mut a,Op::Input{slot:1,ty});
+        let c=add(&mut a,Op::Input{slot:2,ty:Type::Bool});
+        let zero=add(&mut a,Op::Constant{width:w(n),little_endian:vec![0]});
+        for op in [Binary::Add,Binary::Sub,Binary::Mul,Binary::And,Binary::Or,Binary::Xor,Binary::Eq,Binary::Ult]{
+            add(&mut a,Op::Binary{op,left:x,right:y});
+            add(&mut a,Op::Binary{op,left:x,right:x});
+            add(&mut a,Op::Binary{op,left:x,right:zero});
+        }
+        let neg=add(&mut a,Op::Unary{op:Unary::Neg,value:x});
+        add(&mut a,Op::Unary{op:Unary::Neg,value:neg});
+        add(&mut a,Op::Select{condition:c,yes:x,no:y});
+        add(&mut a,Op::Select{condition:c,yes:x,no:x});
+        let rew=ir_simplify::simplify(&a,256,ir_simplify::MAX_WORK).unwrap();
+        // Eight independent input-availability combinations; all possible
+        // small-width concrete assignments, including both Boolean values.
+        for p in 0..=mask(n){for q in 0..=mask(n){for flag in [false,true]{
+            let full=BTreeMap::from([(0,bits(n,p)),(1,bits(n,q)),(2,Value::Bool(flag))]);
+            let concrete=ir_eval::evaluate(&a,&full,ir_eval::MAX_WORK).unwrap();
+            for available in 0..8u32{
+                let partial:BTreeMap<_,_>=full.iter().filter(|(slot,_)|available&(1u32<<**slot)!=0).map(|(&k,v)|(k,v.clone())).collect();
+                let before=ir_eval::evaluate(&a,&partial,ir_eval::MAX_WORK).unwrap();
+                let after=ir_eval::evaluate(&rew.arena,&partial,ir_eval::MAX_WORK).unwrap();
+                for (i,m) in rew.mapping.iter().enumerate(){
+                    assert_refinement(&before[i],&concrete[i]);
+                    assert_refinement(&after[m.value.index() as usize],&concrete[i]);
+                }
+            }
+        }}}
+    }
+}
+#[test]
+fn independent_ssa_diamond_and_partial_registers(){
+    use negrodroid_core::{instruction_route::Architecture as A,ir_constants::{self as cp,Fact},ir_ssa::{Incoming,Kind},register_alias::Storage};
+    let values=[0u8,1,2,0x55,0x80,0xaa,0xfe,0xff];
+    for p in values{for q in values{
+        // Two paths assign EAX, which zero-extends RAX on x86-64.
+        let code=[0x74,7,0xb8,p,0,0,0,0xeb,5,0xb8,q,0,0,0,0x48,0x89,0xc1];
+        let a=cp::analyze(A::X64,0,&code,cp::MAX_WORK).unwrap();
+        let r=a.ssa.rows.last().unwrap();
+        let phi=r.inputs[0].version;
+        let fact=a.fact(phi).unwrap();
+        let common=!(u64::from(p)^u64::from(q));
+        assert_eq!(fact,Fact{known:common,value:u64::from(p)&common});
+        let Kind::Phi{block,inputs}=&a.ssa.definitions[phi.index()].kind else{panic!("expected phi")};
+        assert_eq!(*block,a.ssa.graph.analysis.block_at(14).unwrap());
+        assert_eq!(inputs.len(),2);
+        for incoming in inputs{
+            let Incoming::Predecessor{block,value}=*incoming else{panic!("unexpected external entry")};
+            assert_eq!(a.ssa.blocks[block].exit[&Storage::X86(0)],value);
+            assert_eq!(a.ssa.definitions[value.index()].storage,Storage::X86(0));
+        }
+        let output=a.fact(r.output.unwrap()).unwrap();
+        assert_eq!(output.constant(u64::MAX),if p==q{Some(u64::from(p))}else{None});
+        // AL and AH writes preserve all other unknown bits, then AX is copied.
+        let b=cp::analyze(A::X64,0,&[0xb0,p,0xb4,q,0x66,0x89,0xc1],cp::MAX_WORK).unwrap();
+        let expected=u64::from(p)|(u64::from(q)<<8);
+        for (row,known,value) in [(0,0xff,u64::from(p)),(1,0xffff,expected),(2,0xffff,expected)]{
+            assert_eq!(b.fact(b.ssa.rows[row].output.unwrap()).unwrap(),Fact{known,value});
+        }
+        for f in a.facts.iter().chain(&b.facts){assert_eq!(f.value&!f.known,0);}
+    }}
+}
+#[test]
+fn independent_ssa_opaque_and_loop_are_conservative(){
+    use negrodroid_core::{instruction_route::Architecture as A,ir_constants::{self as cp,Fact},ir_ssa::Kind};
+    for p in [0u8,1,2,42,127,128,254,255]{
+        let opaque=cp::analyze(A::X64,0,&[0xb8,p,0,0,0,0x01,0xd8,0x48,0x89,0xc1],cp::MAX_WORK).unwrap();
+        assert!(opaque.ssa.open_entries&&opaque.ssa.rows[1].barrier);
+        let r=&opaque.ssa.rows[2];
+        assert!(matches!(&opaque.ssa.definitions[r.inputs[0].version.index()].kind,Kind::Opaque{row:1}));
+        assert_eq!(opaque.fact(r.output.unwrap()),Some(Fact::default()));
+        let looped=cp::analyze(A::X64,0,&[0xb8,p,0,0,0,0x89,0xc1,0x75,0xfc],cp::MAX_WORK).unwrap();
+        assert_eq!(looped.fact(looped.ssa.rows[1].output.unwrap()).unwrap().constant(0xffff_ffff),None);
+    }
+    assert!(matches!(cp::analyze(A::X64,0,&[0xb8,1,0,0,0],1),Err(cp::Error::Budget)));
+}
