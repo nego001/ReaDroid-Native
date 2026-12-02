@@ -816,7 +816,32 @@ public final class ExplorerView {
             if(!active.getAsBoolean()||!currentDisassembly(session)||DISASSEMBLY_BUSY.get())return;
             runExecutableTask(session,()->pagination.search(mode,query),
                 result->showCrossWindowResults(session,pagination,result),active);
-        },selectedRow,(owner,row)->previewControlFlow(session,pagination,owner,row),(owner,row)->previewReferences(session,pagination,owner,row),(owner,row)->previewFunctions(session,pagination,owner,row),(owner,row)->previewDataFlow(session,pagination,owner,row)));
+        },selectedRow,(owner,row)->previewControlFlow(session,pagination,owner,row),(owner,row)->previewReferences(session,pagination,owner,row),(owner,row)->previewFunctions(session,pagination,owner,row),(owner,row)->previewDataFlow(session,pagination,owner,row),(owner,row)->previewIr(session,pagination,owner,row)));
+    }
+    private void previewIr(EditSession session,ExecutablePagination pagination,android.app.AlertDialog owner,int selectedRow){
+        java.util.function.BooleanSupplier active=()->disassemblyDialog==owner&&owner.isShowing();
+        if(!active.getAsBoolean()||!currentDisassembly(session)||DISASSEMBLY_BUSY.get())return;
+        runExecutableTask(session,()->{
+            if(selectedRow<0||selectedRow>=pagination.current().view.lines.size())throw new IllegalArgumentException("missing row");
+            NativeIrBridge.Session ir=pagination.ir();
+            return new java.util.AbstractMap.SimpleImmutableEntry<>(ir,ir.page(5,selectedRow,0,IrExplorerDialog.PAGE_SIZE));
+        },result->showIr(session,pagination,result.getKey(),result.getValue(),selectedRow),active);
+    }
+    private void showIr(EditSession session,ExecutablePagination pagination,NativeIrBridge.Session ir,NativeIrBridge.Page page,int originalRow){
+        ownDisassemblyDialog(IrExplorerDialog.show(activity,pagination.current().view,page,originalRow,()->currentDisassembly(session),(owner,mode,id,start)->{
+            java.util.function.BooleanSupplier active=()->disassemblyDialog==owner&&owner.isShowing();
+            if(!active.getAsBoolean()||!currentDisassembly(session)||DISASSEMBLY_BUSY.get())return;
+            runExecutableTask(session,()->{
+                try{return java.util.Optional.of(ir.page(mode,id,start,IrExplorerDialog.PAGE_SIZE));}
+                catch(NativeIrBridge.BudgetExceeded limited){return java.util.Optional.<NativeIrBridge.Page>empty();}
+            },result->{
+                if(result.isPresent())showIr(session,pagination,ir,result.get(),originalRow);
+                else IrExplorerDialog.showNotice(owner,"Consulta excedeu o orçamento. As outras consultas continuam disponíveis.");
+            },active);
+        },(owner,row)->{
+            if(disassemblyDialog==owner&&owner.isShowing()&&currentDisassembly(session)&&!DISASSEMBLY_BUSY.get())
+                showExecutablePagination(session,pagination,row);
+        }));
     }
     private void previewDataFlow(EditSession session,ExecutablePagination pagination,android.app.AlertDialog owner,int selectedRow){
         java.util.function.BooleanSupplier active=()->disassemblyDialog==owner&&owner.isShowing();
