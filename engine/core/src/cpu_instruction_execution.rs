@@ -1,9 +1,10 @@
-//! 123C: transactional single instruction execution in owned CPU state.
+//! 123C–E: transactional single instruction execution in owned CPU state.
 //! Only explicit byte encodings below are admitted. Static lifting alone
 //! is not a semantic guarantee. No native instructions, memory operands,
-//! flag updates, branches, system calls or Thumb IT state are supported.
+//! flag updates, branches, system calls or active Thumb IT execution.
+//! Thumb requires a caller-established inactive IT context at the exact PC.
 use crate::{cpu_state as cpu,cpu_address_space as mem,instruction_route::Architecture as A,
-    ir_lifter as lift,ir_eval as eval,ir::Width,register_alias::{self as alias,Storage},register_access::Register};
+    ir_lifter as lift,ir_eval as eval,ir::Width,register_alias::{self as alias,Storage},register_access::Register,thumb_decode as thumb};
 use std::collections::BTreeMap;
 pub const MAX_INSTRUCTION:usize=15;
 #[derive(Debug,Clone,Copy,PartialEq,Eq)]
@@ -13,7 +14,9 @@ pub struct RegisterChange{pub storage:Storage,pub before:u64,pub after:u64}
 #[derive(Debug,Clone,Copy,PartialEq,Eq)]
 pub struct Receipt{pub address:u64,pub next_address:u64,pub length:usize,pub change:Option<RegisterChange>}
 #[derive(Clone,Copy)]
-enum Expected{Nop,Mov{dst:Register,src:Option<Register>,immediate:u64}}
+enum Expected{Nop,Mov{dst:Register,src:Option<Register>,immediate:u64},ArmImmediate{dst:Register,src:Register,immediate:u32,op:ArmOp}}
+#[derive(Clone,Copy)]
+enum ArmOp{Add,Sub,And,Or,Xor}
 fn xregister(index:u8,bits:u8,rex:bool)->Register{
     if bits==8&&!rex&&(4..8).contains(&index){Register::X86{index:index-4,bits,high_byte:true}}
     else{Register::X86{index,bits,high_byte:false}}
@@ -52,10 +55,45 @@ fn xexpected(arch:A,b:&[u8])->Option<Expected>{
     }
     None
 }
+fn arm_expected(b:&[u8])->Option<Expected>{
+    let word=u32::from_le_bytes(b.try_into().ok()?);
+    if word==0xe320f000{return Some(Expected::Nop)}
+    // AL condition, immediate data processing, S=0 only.
+    if word&0xfe100000!=0xe2000000{return None}
+    let dst=((word>>12)&15) as u8;let src=((word>>16)&15) as u8;
+    // Keep SP, PC and special aliases outside this initial profile.
+    if dst>=13{return None}
+    let op=(word>>21)&15;
+    let immediate=(word&255).rotate_right(((word>>8)&15)*2);
+    if op==13{
+        if src!=0{return None}
+        return Some(Expected::Mov{dst:Register::Arm32(dst),src:None,immediate:u64::from(immediate)})
+    }
+    if src>=13{return None}
+    let op=match op{0=>ArmOp::And,1=>ArmOp::Xor,2=>ArmOp::Sub,4=>ArmOp::Add,12=>ArmOp::Or,_=>return None};
+    Some(Expected::ArmImmediate{dst:Register::Arm32(dst),src:Register::Arm32(src),immediate,op})
+}
+fn thumb_expected(b:&[u8])->Option<Expected>{
+    if b==[0,0xbf]{return Some(Expected::Nop)}
+    if b.len()!=4{return None}
+    let h=u16::from_le_bytes([b[0],b[1]]);let l=u16::from_le_bytes([b[2],b[3]]);
+    if l&0x8000!=0{return None}
+    let dst=((l>>8)&15) as u8;if dst>=13{return None}
+    let key=h&0xfbf0;
+    let imm=(((h>>10)&1)<<11)|(((l>>12)&7)<<8)|(l&255);
+    if key==0xf240{
+        let v=((h&15)<<12)|imm;
+        return Some(Expected::Mov{dst:Register::Arm32(dst),src:None,immediate:u64::from(v)})
+    }
+    let src=(h&15) as u8;if src>=13{return None}
+    let op=match key{0xf200=>ArmOp::Add,0xf2a0=>ArmOp::Sub,_=>return None};
+    Some(Expected::ArmImmediate{dst:Register::Arm32(dst),src:Register::Arm32(src),immediate:u32::from(imm),op})
+}
 fn expected(arch:A,b:&[u8])->Option<Expected>{
     match arch{
         A::X86|A::X64=>xexpected(arch,b),
-        A::A32 if b==0xe320f000u32.to_le_bytes()=>Some(Expected::Nop),
+        A::A32=>arm_expected(b),
+        A::Thumb=>thumb_expected(b),
         A::A64 if b==0xd503201fu32.to_le_bytes()=>Some(Expected::Nop),
         _=>None,
     }
@@ -64,25 +102,40 @@ fn expected(arch:A,b:&[u8])->Option<Expected>{
 /// match the complete decoder result. No guessing past a region boundary.
 /// Any failure preserves all CPU and memory state.
 pub fn step(state:&mut cpu::Cpu,memory:&mem::AddressSpace,length:usize)->Result<Receipt,Error>{
+    step_with_context(state,memory,length,None)
+}
+/// Thumb requires an explicit, inactive IT context at the instruction boundary.
+/// This is caller-provided laboratory evidence, not inferred control flow.
+pub fn step_with_context(state:&mut cpu::Cpu,memory:&mem::AddressSpace,length:usize,entry:Option<thumb::Context>)->Result<Receipt,Error>{
     let arch=state.architecture();
     if arch!=memory.architecture(){return Err(Error::Architecture)}
     if length==0||length>MAX_INSTRUCTION{return Err(Error::Length)}
     let pc=state.pc();
+    if arch==A::Thumb{
+        let c=entry.ok_or(Error::Unsupported)?;
+        if u64::from(c.next_address())!=pc||c.pending_condition().is_some(){return Err(Error::Unsupported)}
+    }else if entry.is_some(){return Err(Error::Unsupported)}
     let bytes=memory.fetch(pc,length).map_err(Error::Memory)?;
     let expected=expected(arch,bytes).ok_or(Error::Unsupported)?;
-    let p=lift::lift(arch,pc,bytes,None).map_err(|_|Error::Decode)?;
+    let p=lift::lift(arch,pc,bytes,entry).map_err(|_|Error::Decode)?;
     if p.architecture!=arch||p.consumed!=length||p.stop!=lift::Stop::Complete||p.rows.len()!=1{return Err(Error::Decode)}
     let r=&p.rows[0];
     if r.address!=pc||r.length!=length{return Err(Error::Invariant)}
     let mut candidate=state.clone();
     candidate.advance_pc(length as u64).map_err(Error::State)?;
+    if arch==A::Thumb&&!p.thumb_exit.is_some_and(|c|u64::from(c.next_address())==candidate.pc()&&c.pending_condition().is_none()){return Err(Error::Invariant)}
     let change=match (expected,r.coverage){
         (Expected::Nop,lift::Coverage::NoEffect)=>{
             if r.write.is_some()||!r.inputs.is_empty()||!r.arena.nodes().is_empty(){return Err(Error::Invariant)}
             None
         },
-        (Expected::Mov{dst,src,immediate},lift::Coverage::GprOnly)=>{
+        (Expected::Mov{..}|Expected::ArmImmediate{..},lift::Coverage::GprOnly)=>{
             let w=r.write.ok_or(Error::Invariant)?;
+            let (dst,src,immediate,arm)=match expected{
+                Expected::Mov{dst,src,immediate}=>(dst,src,immediate,None),
+                Expected::ArmImmediate{dst,src,immediate,op}=>(dst,Some(src),u64::from(immediate),Some(op)),
+                _=>return Err(Error::Invariant),
+            };
             let expected_slice=alias::normalize(arch,dst,true).map_err(|_|Error::Invariant)?;
             if w.slice!=expected_slice{return Err(Error::Invariant)}
             let mut inputs=BTreeMap::new();
@@ -92,7 +145,11 @@ pub fn step(state:&mut cpu::Cpu,memory:&mem::AddressSpace,length:usize)->Result<
                 let value=state.read(src).map_err(Error::State)?;
                 let width=Width::new(slice.mask.count_ones() as u16).map_err(|_|Error::Invariant)?;
                 let bits=eval::Bits::new(width,value.to_le_bytes()[..usize::from(width.bits())/8].to_vec()).map_err(Error::Evaluation)?;
-                inputs.insert(0,eval::Value::Bits(bits));value
+                inputs.insert(0,eval::Value::Bits(bits));
+                if let Some(op)=arm{
+                    let v=value as u32;let i=immediate as u32;
+                    u64::from(match op{ArmOp::Add=>v.wrapping_add(i),ArmOp::Sub=>v.wrapping_sub(i),ArmOp::And=>v&i,ArmOp::Or=>v|i,ArmOp::Xor=>v^i})
+                }else{value}
             }else{
                 if !r.inputs.is_empty(){return Err(Error::Invariant)}
                 immediate
@@ -221,5 +278,61 @@ mod tests{
             let (mut c,m)=setup(A::X64,0,b,RX);let before=c.clone();
             assert_eq!(step(&mut c,&m,b.len()),Err(Error::Unsupported));assert_eq!(c,before);
         }
+    }
+
+    #[test]fn a32_mov_rotated_immediate_and_add_wrap(){
+        let words=[0xe3a004ffu32,0xe2801001,0xe2812001];
+        let bytes:Vec<u8>=words.into_iter().flat_map(u32::to_le_bytes).collect();
+        let (mut c,m)=setup(A::A32,0,&bytes,RX);
+        c.set_flag(Flag::Carry,Bit::Set).unwrap();
+        step(&mut c,&m,4).unwrap();assert_eq!(c.read(Register::Arm32(0)),Ok(0xff000000));
+        step(&mut c,&m,4).unwrap();assert_eq!(c.read(Register::Arm32(1)),Ok(0xff000001));
+        c.write(Register::Arm32(1),0xffffffff).unwrap();
+        step(&mut c,&m,4).unwrap();assert_eq!(c.read(Register::Arm32(2)),Ok(0));
+        assert_eq!(c.flag(Flag::Carry),Ok(Bit::Set));assert_eq!(c.pc(),12);
+    }
+    #[test]fn a32_logical_and_subtract_vectors(){
+        let words=[0xe20010ffu32,0xe3802101,0xe220300f,0xe2404001];
+        let bytes:Vec<u8>=words.into_iter().flat_map(u32::to_le_bytes).collect();
+        let (mut c,m)=setup(A::A32,0,&bytes,RX);c.write(Register::Arm32(0),0x12345678).unwrap();
+        for _ in 0..4{step(&mut c,&m,4).unwrap();}
+        assert_eq!(c.read(Register::Arm32(1)),Ok(0x78));
+        assert_eq!(c.read(Register::Arm32(2)),Ok(0x52345678));
+        assert_eq!(c.read(Register::Arm32(3)),Ok(0x12345677));
+        assert_eq!(c.read(Register::Arm32(4)),Ok(0x12345677));
+    }
+    #[test]fn a32_predicated_flags_and_special_registers_rejected(){
+        for word in [0x03a00001u32,0xe3b00001,0xe3a0f001,0xe28d0001,0xe280d001,0xe2a00001]{
+            let (mut c,m)=setup(A::A32,0,&word.to_le_bytes(),RX);let old=c.clone();
+            assert_eq!(step(&mut c,&m,4),Err(Error::Unsupported));assert_eq!(c,old);
+        }
+    }
+    #[test]fn thumb_movw_addw_subw_and_nop(){
+        let bytes=[0x41,0xf2,0x34,0x20,0x00,0xf2,0x01,0x01,0xa1,0xf2,0x02,0x02,0x00,0xbf];
+        let (mut c,m)=setup(A::Thumb,0,&bytes,RX);c.set_flag(Flag::Zero,Bit::Set).unwrap();
+        for (pc,len) in [(0,4),(4,4),(8,4),(12,2)]{step_with_context(&mut c,&m,len,Some(thumb::Context::outside(pc))).unwrap();}
+        assert_eq!(c.read(Register::Arm32(0)),Ok(0x1234));
+        assert_eq!(c.read(Register::Arm32(1)),Ok(0x1235));
+        assert_eq!(c.read(Register::Arm32(2)),Ok(0x1233));
+        assert_eq!(c.pc(),14);assert_eq!(c.flag(Flag::Zero),Ok(Bit::Set));
+    }
+    #[test]fn thumb_context_discontinuity_and_active_it_rejected(){
+        let (mut c,m)=setup(A::Thumb,2,&[0x40,0xf2,1,0],RX);let old=c.clone();
+        let (_,active)=thumb::decode_context(0,&[0x08,0xbf],thumb::Context::outside(0)).unwrap();
+        for context in [None,Some(thumb::Context::outside(0)),Some(active)]{
+            assert_eq!(step_with_context(&mut c,&m,4,context),Err(Error::Unsupported));assert_eq!(c,old);
+        }
+    }
+    #[test]fn thumb_it_movt_flags_and_pc_relative_rejected(){
+        for b in [&[0x08,0xbf][..],&[0xc0,0xf2,1,0],&[1,0x20],&[0x0f,0xf2,1,0],&[0x40,0xf2,1,0x0d]]{
+            let (mut c,m)=setup(A::Thumb,0,b,RX);let old=c.clone();
+            assert_eq!(step_with_context(&mut c,&m,b.len(),Some(thumb::Context::outside(0))),Err(Error::Unsupported));assert_eq!(c,old);
+        }
+    }
+    #[test]fn thumb_wrap_and_context_for_wrong_architecture(){
+        let (mut c,m)=setup(A::Thumb,0,&[0,0xf2,1,0],RX);c.write(Register::Arm32(0),0xffffffff).unwrap();
+        step_with_context(&mut c,&m,4,Some(thumb::Context::outside(0))).unwrap();assert_eq!(c.read(Register::Arm32(0)),Ok(0));
+        let (mut c,m)=setup(A::X86,0,&[0x90],RX);let old=c.clone();
+        assert_eq!(step_with_context(&mut c,&m,1,Some(thumb::Context::outside(0))),Err(Error::Unsupported));assert_eq!(c,old);
     }
 }
