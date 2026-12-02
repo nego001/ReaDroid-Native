@@ -98,6 +98,7 @@ pub mod runtime_admission;
 pub mod runtime_capability_inventory;
 pub mod runtime_lifecycle;
 pub mod runtime_fixture_machine;
+pub mod runtime_memory_inspector;
 
 use std::fs::File;
 use std::io::{self, Read, Seek, SeekFrom};
