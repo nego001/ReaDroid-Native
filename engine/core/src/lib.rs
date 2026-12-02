@@ -104,6 +104,7 @@ pub mod runtime_session_manager;
 pub mod runtime_security_guardian;
 pub mod cpu_state;
 pub mod cpu_address_space;
+pub mod cpu_instruction_execution;
 
 use std::fs::File;
 use std::io::{self, Read, Seek, SeekFrom};
