@@ -51,6 +51,12 @@ impl Engine{
     pub fn attempts(&self)->u64{self.attempts}
     pub fn committed_steps(&self)->u64{self.committed}
     pub fn fault(&self)->Option<Fault>{self.fault}
+    /// Internal checkpoint restoration preserves the observation counters
+    /// and never clears a latched fault. Memory remains owned and immutable.
+    pub(crate) fn restore_cpu(&mut self,state:&cpu::Cpu)->bool{
+        if self.fault.is_some()||state.architecture()!=self.state.architecture(){return false}
+        self.state=state.clone();true
+    }
     /// Attempts and commits are distinct. A failed instruction never
     /// advances the committed count. Repeated calls while stopped return
     /// the same report without executing or allocating a new attempt.
