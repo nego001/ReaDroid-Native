@@ -112,6 +112,7 @@ pub mod virtual_os_kernel;
 pub mod virtual_os_process;
 pub mod virtual_os_thread;
 pub mod virtual_os_vfs;
+pub mod virtual_os_broker;
 #[cfg(test)]
 mod cpu_accuracy_contracts;
 
