@@ -96,6 +96,7 @@ pub mod pe_binary_integrity;
 pub mod pe_rebuild_transactions;
 pub mod runtime_admission;
 pub mod runtime_capability_inventory;
+pub mod runtime_lifecycle;
 
 use std::fs::File;
 use std::io::{self, Read, Seek, SeekFrom};
