@@ -101,6 +101,7 @@ pub mod runtime_fixture_machine;
 pub mod runtime_memory_inspector;
 pub mod runtime_event_monitor;
 pub mod runtime_session_manager;
+pub mod runtime_security_guardian;
 
 use std::fs::File;
 use std::io::{self, Read, Seek, SeekFrom};
