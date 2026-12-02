@@ -26,6 +26,15 @@ impl Manager{
         Ok(Self{owner:Arc::new(()),kernel,capacity,next_id:1,records:BTreeMap::new()})
     }
     pub fn status(&self)->kernel::Status{self.kernel.status()}
+    // Internal scheduler integration; the public process API never exposes
+    // a mutable kernel or permits unrelated reservation manipulation.
+    pub(crate) fn reserve_thread(&mut self,h:&Handle)->Result<kernel::Reservation,Error>{
+        if !matches!(self.inspect(h)?.state,State::Created|State::Running|State::Suspended){return Err(Error::State)}
+        self.kernel.reserve(kernel::Resources{threads:1,..kernel::Resources::default()}).map_err(Error::Kernel)
+    }
+    pub(crate) fn release_thread(&mut self,r:&kernel::Reservation)->Result<(),Error>{
+        self.kernel.release(r).map_err(Error::Kernel)
+    }
     pub fn advance(&mut self,ticks:u64)->Result<u64,Error>{self.kernel.advance(ticks).map_err(Error::Kernel)}
     pub fn create(&mut self,name:&str,memory_bytes:u64)->Result<Handle,Error>{
         if self.status().phase!=kernel::Phase::Running{return Err(Error::Phase)}
