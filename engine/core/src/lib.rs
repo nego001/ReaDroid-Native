@@ -94,6 +94,7 @@ pub mod pe_resource_rebuilding;
 pub mod pe_dependency_preservation;
 pub mod pe_binary_integrity;
 pub mod pe_rebuild_transactions;
+pub mod runtime_admission;
 
 use std::fs::File;
 use std::io::{self, Read, Seek, SeekFrom};
