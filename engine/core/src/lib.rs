@@ -108,6 +108,7 @@ pub mod cpu_instruction_execution;
 pub mod cpu_fault_engine;
 pub mod cpu_debugger;
 pub mod cpu_checkpoints;
+pub mod virtual_os_kernel;
 #[cfg(test)]
 mod cpu_accuracy_contracts;
 
