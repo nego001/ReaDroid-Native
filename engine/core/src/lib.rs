@@ -105,6 +105,7 @@ pub mod runtime_security_guardian;
 pub mod cpu_state;
 pub mod cpu_address_space;
 pub mod cpu_instruction_execution;
+pub mod cpu_fault_engine;
 
 use std::fs::File;
 use std::io::{self, Read, Seek, SeekFrom};
