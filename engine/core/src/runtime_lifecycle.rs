@@ -31,6 +31,7 @@ impl Session{
     /// session commands and provider declarations. Clock trust is external.
     pub fn open(id:u64,plan:admission::Plan,now_ms:u64)->Result<Self,Error>{
         if id==0{return Err(Error::Identity)}
+        if now_ms<plan.admitted_at(){return Err(Error::Time)}
         if now_ms>=plan.expires(){return Err(Error::Expired)}
         let t=plan.target();
         let binding=Binding{session:id,artifact:plan.artifact(),provider:t.provider,capability_revision:t.capability_revision};
@@ -141,6 +142,10 @@ mod tests{
         let mut s=session();s.start(11).unwrap();assert_eq!(s.tick(110),Ok(Action::None));
         assert_eq!(s.tick(111),Ok(Action::RequestStop(StopReason::Deadline)));
         assert_eq!(s.tick(120),Ok(Action::None));assert!(!s.snapshot().state.terminal());
+    }
+    #[test]fn cannot_open_before_admission_time(){
+        assert!(matches!(Session::open(7,plan(),9),Err(Error::Time)));
+        assert!(Session::open(7,plan(),10).is_ok());
     }
     #[test]fn expiry_and_late_start_fail_closed(){
         let mut s=Session::open(7,plan(),490).unwrap();s.start(491).unwrap();
