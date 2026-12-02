@@ -1,4 +1,4 @@
-//! 123C–E: transactional single instruction execution in owned CPU state.
+//! 123C–F: transactional single instruction execution in owned CPU state.
 //! Only explicit byte encodings below are admitted. Static lifting alone
 //! is not a semantic guarantee. No native instructions, memory operands,
 //! flag updates, branches, system calls or active Thumb IT execution.
@@ -89,13 +89,37 @@ fn thumb_expected(b:&[u8])->Option<Expected>{
     let op=match key{0xf200=>ArmOp::Add,0xf2a0=>ArmOp::Sub,_=>return None};
     Some(Expected::ArmImmediate{dst:Register::Arm32(dst),src:Register::Arm32(src),immediate:u32::from(imm),op})
 }
+fn a64_expected(b:&[u8])->Option<Expected>{
+    let w=u32::from_le_bytes(b.try_into().ok()?);
+    if w==0xd503201f{return Some(Expected::Nop)}
+    let wide=w>>31!=0;
+    let bits=if wide{64}else{32};
+    let mask=if wide{u64::MAX}else{u32::MAX as u64};
+    let dst=(w&31) as u8;
+    if w&0x1f800000==0x12800000{
+        let half=(w>>21)&3;
+        if (!wide&&half>=2)||dst==31{return None}
+        let raw=u64::from((w>>5)&0xffff)<<(half*16);
+        let immediate=match (w>>29)&3{0=>!raw&mask,2=>raw,_=>return None};
+        return Some(Expected::Mov{dst:Register::Arm64{index:dst,bits,stack:false},src:None,immediate})
+    }
+    // ADD/SUB immediate, S=0: register 31 denotes SP, never XZR/WZR.
+    if w&0x3f800000==0x11000000{
+        let src=((w>>5)&31) as u8;
+        let immediate=((w>>10)&0xfff)<<if w&(1<<22)!=0{12}else{0};
+        let op=if w&(1<<30)!=0{ArmOp::Sub}else{ArmOp::Add};
+        return Some(Expected::ArmImmediate{
+            dst:Register::Arm64{index:dst,bits,stack:dst==31},
+            src:Register::Arm64{index:src,bits,stack:src==31},immediate,op})
+    }
+    None
+}
 fn expected(arch:A,b:&[u8])->Option<Expected>{
     match arch{
         A::X86|A::X64=>xexpected(arch,b),
         A::A32=>arm_expected(b),
         A::Thumb=>thumb_expected(b),
-        A::A64 if b==0xd503201fu32.to_le_bytes()=>Some(Expected::Nop),
-        _=>None,
+        A::A64=>a64_expected(b),
     }
 }
 /// Execute exactly one caller-selected instruction extent. The extent must
@@ -147,8 +171,9 @@ pub fn step_with_context(state:&mut cpu::Cpu,memory:&mem::AddressSpace,length:us
                 let bits=eval::Bits::new(width,value.to_le_bytes()[..usize::from(width.bits())/8].to_vec()).map_err(Error::Evaluation)?;
                 inputs.insert(0,eval::Value::Bits(bits));
                 if let Some(op)=arm{
-                    let v=value as u32;let i=immediate as u32;
-                    u64::from(match op{ArmOp::Add=>v.wrapping_add(i),ArmOp::Sub=>v.wrapping_sub(i),ArmOp::And=>v&i,ArmOp::Or=>v|i,ArmOp::Xor=>v^i})
+                    let i=immediate;
+                    let raw=match op{ArmOp::Add=>value.wrapping_add(i),ArmOp::Sub=>value.wrapping_sub(i),ArmOp::And=>value&i,ArmOp::Or=>value|i,ArmOp::Xor=>value^i};
+                    match width.bits(){32=>raw&0xffffffff,64=>raw,_=>return Err(Error::Invariant)}
                 }else{value}
             }else{
                 if !r.inputs.is_empty(){return Err(Error::Invariant)}
@@ -334,5 +359,71 @@ mod tests{
         step_with_context(&mut c,&m,4,Some(thumb::Context::outside(0))).unwrap();assert_eq!(c.read(Register::Arm32(0)),Ok(0));
         let (mut c,m)=setup(A::X86,0,&[0x90],RX);let old=c.clone();
         assert_eq!(step_with_context(&mut c,&m,1,Some(thumb::Context::outside(0))),Err(Error::Unsupported));assert_eq!(c,old);
+    }
+
+    fn a64_setup(words:&[u32])->(cpu::Cpu,mem::AddressSpace){
+        let bytes:Vec<u8>=words.iter().flat_map(|w|w.to_le_bytes()).collect();
+        setup(A::A64,0x1000,&bytes,RX)
+    }
+    fn x(index:u8,bits:u8,stack:bool)->Register{Register::Arm64{index,bits,stack}}
+    #[test]fn a64_movz_movn_wide_shift_and_zero_extension(){
+        let (mut c,m)=a64_setup(&[0xd2e24680,0x52a24681,0x92800002,0x12800003]);
+        c.write(x(1,64,false),u64::MAX).unwrap();
+        c.write(x(3,64,false),u64::MAX).unwrap();
+        for _ in 0..4{step(&mut c,&m,4).unwrap();}
+        assert_eq!(c.read(x(0,64,false)),Ok(0x1234000000000000));
+        assert_eq!(c.read(x(1,64,false)),Ok(0x12340000));
+        assert_eq!(c.read(x(2,64,false)),Ok(u64::MAX));
+        assert_eq!(c.read(x(3,64,false)),Ok(0xffffffff));
+        assert_eq!(c.pc(),0x1010);
+    }
+    #[test]fn a64_add_and_sub_wrap_at_selected_width(){
+        let (mut c,m)=a64_setup(&[0x91000401,0xd1000422,0x11000463,0x51000464]);
+        c.write(x(0,64,false),u64::MAX).unwrap();
+        c.write(x(3,64,false),u64::MAX).unwrap();
+        for _ in 0..4{step(&mut c,&m,4).unwrap();}
+        assert_eq!(c.read(x(1,64,false)),Ok(0));
+        assert_eq!(c.read(x(2,64,false)),Ok(u64::MAX));
+        assert_eq!(c.read(x(3,64,false)),Ok(0));
+        assert_eq!(c.read(x(4,64,false)),Ok(0xffffffff));
+    }
+    #[test]fn a64_shifted_immediates_and_prestate(){
+        let (mut c,m)=a64_setup(&[0x91400400,0xd1400801]);
+        c.write(x(0,64,false),0x100000001).unwrap();
+        step(&mut c,&m,4).unwrap();assert_eq!(c.read(x(0,64,false)),Ok(0x100001001));
+        step(&mut c,&m,4).unwrap();assert_eq!(c.read(x(1,64,false)),Ok(0xfffff001));
+    }
+    #[test]fn a64_sp_and_wsp_are_not_zero_register(){
+        let (mut c,m)=a64_setup(&[0x910043ff,0x910003e0,0x110007ff]);
+        c.write(x(31,64,true),0x100002000).unwrap();
+        let r=step(&mut c,&m,4).unwrap();
+        assert_eq!(r.change,Some(RegisterChange{storage:Storage::Arm64Sp,before:0x100002000,after:0x100002010}));
+        step(&mut c,&m,4).unwrap();assert_eq!(c.read(x(0,64,false)),Ok(0x100002010));
+        step(&mut c,&m,4).unwrap();assert_eq!(c.read(x(31,64,true)),Ok(0x2011));
+        assert_eq!(c.read(x(31,64,false)),Ok(0));
+    }
+    #[test]fn a64_flags_unchanged_by_nonflag_operations(){
+        let (mut c,m)=a64_setup(&[0x52800020,0x11000400,0x51000400,0xd503201f]);
+        for (flag,bit) in [(Flag::Negative,Bit::Set),(Flag::Zero,Bit::Clear),(Flag::Carry,Bit::Set),(Flag::Overflow,Bit::Unknown)]{c.set_flag(flag,bit).unwrap();}
+        for _ in 0..4{step(&mut c,&m,4).unwrap();}
+        for (flag,bit) in [(Flag::Negative,Bit::Set),(Flag::Zero,Bit::Clear),(Flag::Carry,Bit::Set),(Flag::Overflow,Bit::Unknown)]{assert_eq!(c.flag(flag),Ok(bit));}
+        assert_eq!(c.read(x(0,64,false)),Ok(1));
+    }
+    #[test]fn a64_rejects_movk_reserved_zr_and_flag_setting(){
+        for word in [0xf2800020u32,0x52c00020,0x32800000,0xd280003f,0xb1000400,0xf100041f,0xd4000001,0x14000000]{
+            let (mut c,m)=a64_setup(&[word]);let before=c.clone();
+            assert_eq!(step(&mut c,&m,4),Err(Error::Unsupported));assert_eq!(c,before);
+        }
+    }
+    #[test]fn a64_high_register_and_width_boundaries(){
+        let (mut c,m)=a64_setup(&[0xd29ffffe,0x910007de,0x110003c1]);
+        step(&mut c,&m,4).unwrap();assert_eq!(c.read(x(30,64,false)),Ok(0xffff));
+        step(&mut c,&m,4).unwrap();assert_eq!(c.read(x(30,64,false)),Ok(0x10000));
+        step(&mut c,&m,4).unwrap();assert_eq!(c.read(x(1,64,false)),Ok(0x10000));
+    }
+    #[test]fn a64_instruction_extent_never_commits_partial_state(){
+        let (mut c,m)=a64_setup(&[0x91000400,0xd503201f]);let before=c.clone();
+        assert_eq!(step(&mut c,&m,8),Err(Error::Unsupported));assert_eq!(c,before);
+        assert_eq!(step(&mut c,&m,2),Err(Error::Unsupported));assert_eq!(c,before);
     }
 }
