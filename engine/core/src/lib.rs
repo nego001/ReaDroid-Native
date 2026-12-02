@@ -93,6 +93,7 @@ pub mod pe_reconstruction_fixups;
 pub mod pe_resource_rebuilding;
 pub mod pe_dependency_preservation;
 pub mod pe_binary_integrity;
+pub mod pe_rebuild_transactions;
 
 use std::fs::File;
 use std::io::{self, Read, Seek, SeekFrom};
