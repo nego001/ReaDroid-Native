@@ -1,0 +1,397 @@
+{
+  "schema_version": 1,
+  "status": "design_only_not_executed",
+  "description": "Proposed 122A acceptance vectors. Baseline is a fictitious capability declaration, not actual provider evidence. Each case deep-copies the baseline and replaces named dotted paths. No actual launch or authorization granted. Expected verdicts are design targets, not test results. Multi-fault precedence and concrete numeric maxima remain to be specified before implementation.",
+  "baseline": {
+    "artifact": {
+      "role": "application",
+      "format": "PE32+",
+      "architecture": "x64",
+      "abi": "win64",
+      "revision": 7,
+      "identity": "fixture-a"
+    },
+    "target": {
+      "guest": "windows",
+      "architecture": "x64",
+      "format": "PE32+",
+      "abi": "win64",
+      "provider": "fixture-provider",
+      "capability_revision": 3
+    },
+    "authorization": {
+      "granted": true,
+      "revoked": false,
+      "expired": false,
+      "artifact_identity": "fixture-a",
+      "artifact_revision": 7,
+      "provider": "fixture-provider",
+      "operation": "execute",
+      "scope": "fixture-project"
+    },
+    "policy": {
+      "wall_ms": 1000,
+      "memory_bytes": 67108864,
+      "output_bytes": 4096,
+      "io_bytes": 65536,
+      "processes": 1,
+      "network": false,
+      "host_files": false,
+      "host_credentials": false,
+      "privileged": false
+    },
+    "provider": {
+      "ready": true,
+      "isolated": true,
+      "enforces_limits": true,
+      "network_blocked": true,
+      "host_files_blocked": true,
+      "credentials_blocked": true,
+      "privilege_blocked": true,
+      "capability_revision": 3,
+      "tuples": [
+        [
+          "windows",
+          "x64",
+          "PE32+",
+          "win64"
+        ]
+      ]
+    }
+  },
+  "cases": [
+    {
+      "id": "A01",
+      "title": "Exact match",
+      "overrides": {},
+      "expected": "Planned",
+      "observed_execution": false
+    },
+    {
+      "id": "A02",
+      "title": "Unknown artifact architecture",
+      "overrides": {
+        "artifact.architecture": "unknown"
+      },
+      "expected": "Unsupported",
+      "observed_execution": false
+    },
+    {
+      "id": "A03",
+      "title": "Library not launchable",
+      "overrides": {
+        "artifact.role": "library"
+      },
+      "expected": "Unsupported",
+      "observed_execution": false
+    },
+    {
+      "id": "A04",
+      "title": "Archive not launchable",
+      "overrides": {
+        "artifact.role": "archive"
+      },
+      "expected": "Unsupported",
+      "observed_execution": false
+    },
+    {
+      "id": "A05",
+      "title": "Target architecture mismatch",
+      "overrides": {
+        "target.architecture": "arm64"
+      },
+      "expected": "Unsupported",
+      "observed_execution": false
+    },
+    {
+      "id": "A06",
+      "title": "ABI mismatch",
+      "overrides": {
+        "target.abi": "sysv64"
+      },
+      "expected": "Unsupported",
+      "observed_execution": false
+    },
+    {
+      "id": "A07",
+      "title": "Guest mismatch",
+      "overrides": {
+        "target.guest": "linux"
+      },
+      "expected": "Unsupported",
+      "observed_execution": false
+    },
+    {
+      "id": "A08",
+      "title": "Unrecognized format",
+      "overrides": {
+        "artifact.format": "unknown"
+      },
+      "expected": "Unsupported",
+      "observed_execution": false
+    },
+    {
+      "id": "A09",
+      "title": "No authorization",
+      "overrides": {
+        "authorization.granted": false
+      },
+      "expected": "Denied",
+      "observed_execution": false
+    },
+    {
+      "id": "A10",
+      "title": "Revoked authorization",
+      "overrides": {
+        "authorization.revoked": true
+      },
+      "expected": "Denied",
+      "observed_execution": false
+    },
+    {
+      "id": "A11",
+      "title": "Expired authorization",
+      "overrides": {
+        "authorization.expired": true
+      },
+      "expected": "Denied",
+      "observed_execution": false
+    },
+    {
+      "id": "A12",
+      "title": "Wrong artifact identity",
+      "overrides": {
+        "authorization.artifact_identity": "fixture-b"
+      },
+      "expected": "Denied",
+      "observed_execution": false
+    },
+    {
+      "id": "A13",
+      "title": "Stale artifact revision",
+      "overrides": {
+        "authorization.artifact_revision": 6
+      },
+      "expected": "Denied",
+      "observed_execution": false
+    },
+    {
+      "id": "A14",
+      "title": "Wrong provider authorization",
+      "overrides": {
+        "authorization.provider": "other"
+      },
+      "expected": "Denied",
+      "observed_execution": false
+    },
+    {
+      "id": "A15",
+      "title": "Read-only authorization",
+      "overrides": {
+        "authorization.operation": "inspect"
+      },
+      "expected": "Denied",
+      "observed_execution": false
+    },
+    {
+      "id": "A16",
+      "title": "Empty project scope",
+      "overrides": {
+        "authorization.scope": ""
+      },
+      "expected": "Denied",
+      "observed_execution": false
+    },
+    {
+      "id": "A17",
+      "title": "Zero timeout",
+      "overrides": {
+        "policy.wall_ms": 0
+      },
+      "expected": "Denied",
+      "observed_execution": false
+    },
+    {
+      "id": "A18",
+      "title": "Zero memory",
+      "overrides": {
+        "policy.memory_bytes": 0
+      },
+      "expected": "Denied",
+      "observed_execution": false
+    },
+    {
+      "id": "A19",
+      "title": "Zero output",
+      "overrides": {
+        "policy.output_bytes": 0
+      },
+      "expected": "Denied",
+      "observed_execution": false
+    },
+    {
+      "id": "A20",
+      "title": "Zero IO budget",
+      "overrides": {
+        "policy.io_bytes": 0
+      },
+      "expected": "Denied",
+      "observed_execution": false
+    },
+    {
+      "id": "A21",
+      "title": "Zero process limit",
+      "overrides": {
+        "policy.processes": 0
+      },
+      "expected": "Denied",
+      "observed_execution": false
+    },
+    {
+      "id": "A22",
+      "title": "Implicit network access",
+      "overrides": {
+        "policy.network": true
+      },
+      "expected": "Denied",
+      "observed_execution": false
+    },
+    {
+      "id": "A23",
+      "title": "Host filesystem access",
+      "overrides": {
+        "policy.host_files": true
+      },
+      "expected": "Denied",
+      "observed_execution": false
+    },
+    {
+      "id": "A24",
+      "title": "Host credentials access",
+      "overrides": {
+        "policy.host_credentials": true
+      },
+      "expected": "Denied",
+      "observed_execution": false
+    },
+    {
+      "id": "A25",
+      "title": "Privileged execution",
+      "overrides": {
+        "policy.privileged": true
+      },
+      "expected": "Denied",
+      "observed_execution": false
+    },
+    {
+      "id": "A26",
+      "title": "Provider unavailable",
+      "overrides": {
+        "provider.ready": false
+      },
+      "expected": "Unavailable",
+      "observed_execution": false
+    },
+    {
+      "id": "A27",
+      "title": "Isolation unsupported",
+      "overrides": {
+        "provider.isolated": false
+      },
+      "expected": "Denied",
+      "observed_execution": false
+    },
+    {
+      "id": "A28",
+      "title": "Limits not enforceable",
+      "overrides": {
+        "provider.enforces_limits": false
+      },
+      "expected": "Denied",
+      "observed_execution": false
+    },
+    {
+      "id": "A29",
+      "title": "Network cannot be blocked",
+      "overrides": {
+        "provider.network_blocked": false
+      },
+      "expected": "Denied",
+      "observed_execution": false
+    },
+    {
+      "id": "A30",
+      "title": "Host filesystem cannot be blocked",
+      "overrides": {
+        "provider.host_files_blocked": false
+      },
+      "expected": "Denied",
+      "observed_execution": false
+    },
+    {
+      "id": "A31",
+      "title": "Credentials cannot be blocked",
+      "overrides": {
+        "provider.credentials_blocked": false
+      },
+      "expected": "Denied",
+      "observed_execution": false
+    },
+    {
+      "id": "A32",
+      "title": "Privilege restriction unsupported",
+      "overrides": {
+        "provider.privilege_blocked": false
+      },
+      "expected": "Denied",
+      "observed_execution": false
+    },
+    {
+      "id": "A33",
+      "title": "Stale capability revision",
+      "overrides": {
+        "target.capability_revision": 2
+      },
+      "expected": "Unavailable",
+      "observed_execution": false
+    },
+    {
+      "id": "A34",
+      "title": "Unsupported tuple",
+      "overrides": {
+        "provider.tuples": [
+          [
+            "linux",
+            "x64",
+            "ELF",
+            "sysv64"
+          ]
+        ]
+      },
+      "expected": "Unsupported",
+      "observed_execution": false
+    },
+    {
+      "id": "A35",
+      "title": "Ambiguous duplicated tuple",
+      "overrides": {
+        "provider.tuples": [
+          [
+            "windows",
+            "x64",
+            "PE32+",
+            "win64"
+          ],
+          [
+            "windows",
+            "x64",
+            "PE32+",
+            "win64"
+          ]
+        ]
+      },
+      "expected": "Denied",
+      "observed_execution": false
+    }
+  ]
+}
