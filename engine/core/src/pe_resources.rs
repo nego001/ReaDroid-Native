@@ -52,7 +52,7 @@ fn file_range(image:&pe::Image,rva:u32,size:u32,length:u64)->Option<u64>{
     }
     None
 }
-struct Walker<'a>{bytes:&'a[u8],image:&'a pe::Image,length:u64,visited:BTreeSet<u32>,entries:usize,resources:Vec<Resource>,metadata:Vec<(u32,usize)>}
+struct Walker<'a>{bytes:&'a[u8],image:&'a pe::Image,length:u64,visited:BTreeSet<u32>,entries:usize,resources:Vec<Resource>,metadata:Vec<(u32,usize)>,records:Vec<u32>}
 impl Walker<'_>{
     fn identifier(&mut self,raw:u32)->Result<Identifier,Fault>{
         if raw&0x80000000==0{
@@ -94,6 +94,7 @@ impl Walker<'_>{
                 let d=range(self.bytes,target,16)?;
                 let rva=u32le(d,0);let size=u32le(d,4);let code_page=u32le(d,8);
                 self.metadata.push((target,16));
+                self.records.push(target);
                 let file_offset=file_range(self.image,rva,size,self.length).ok_or(Issue::PayloadBounds)?;
                 self.resources.push(Resource{resource_type:path[0].clone(),name:path[1].clone(),language:path[2].clone(),
                     kind:kind(&path[0]),data_rva:rva,file_offset,size,code_page});
@@ -109,7 +110,11 @@ pub fn inspect<R:Read+Seek>(s:&mut ReadSession<R>)->io::Result<Report>{
 /// Internal exact byte ranges of visited directory headers, rows, names and data records.
 /// Only populated when the inventory is checked; half-open file extents.
 pub(crate) fn inspect_with_metadata<R:Read+Seek>(s:&mut ReadSession<R>,metadata:&mut Vec<(u64,u64)>)->io::Result<Report>{
-    metadata.clear();
+    inspect_with_records(s,metadata,&mut Vec::new())
+}
+/// Data-entry file offsets in exactly the same order as Checked resources.
+pub(crate) fn inspect_with_records<R:Read+Seek>(s:&mut ReadSession<R>,metadata:&mut Vec<(u64,u64)>,records:&mut Vec<u64>)->io::Result<Report>{
+    metadata.clear();records.clear();
     let image=match pe::inspect(s)?{
         pe::Verdict::Checked(i)=>i,
         pe::Verdict::Malformed(i)=>return Ok(Report::MalformedPe(i)),
@@ -121,12 +126,13 @@ pub(crate) fn inspect_with_metadata<R:Read+Seek>(s:&mut ReadSession<R>,metadata:
     if u64::from(dir.size)>MAX_DIRECTORY_BYTES as u64{return Ok(Report::Unsupported(Unsupported::DirectoryBudget))}
     let Some(offset)=file_range(&image,dir.address,dir.size,s.len())else{return Ok(Report::Malformed(Issue::Mapping))};
     let bytes=s.read_window(offset,dir.size as usize)?.bytes;
-    let mut walker=Walker{bytes:&bytes,image:&image,length:s.len(),visited:BTreeSet::new(),entries:0,resources:Vec::new(),metadata:Vec::new()};
+    let mut walker=Walker{bytes:&bytes,image:&image,length:s.len(),visited:BTreeSet::new(),entries:0,resources:Vec::new(),metadata:Vec::new(),records:Vec::new()};
     let result=walker.walk(0,&mut Vec::new());
     s.cancellation.check()?;
     Ok(match result{
         Ok(())=>{
             metadata.extend(walker.metadata.iter().map(|&(at,n)|{let start=offset+u64::from(at);(start,start+n as u64)}));
+            records.extend(walker.records.iter().map(|&at|offset+u64::from(at)));
             Report::Checked(walker.resources)
         },
         Err(Fault::Malformed(i))=>Report::Malformed(i),
