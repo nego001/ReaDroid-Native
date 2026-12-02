@@ -35,6 +35,12 @@ impl Manager{
     pub(crate) fn release_thread(&mut self,r:&kernel::Reservation)->Result<(),Error>{
         self.kernel.release(r).map_err(Error::Kernel)
     }
+    pub(crate) fn reserve_storage(&mut self,bytes:u64)->Result<kernel::Reservation,Error>{
+        self.kernel.reserve(kernel::Resources{file_bytes:bytes,..kernel::Resources::default()}).map_err(Error::Kernel)
+    }
+    pub(crate) fn release_storage(&mut self,r:&kernel::Reservation)->Result<(),Error>{
+        self.kernel.release(r).map_err(Error::Kernel)
+    }
     pub fn advance(&mut self,ticks:u64)->Result<u64,Error>{self.kernel.advance(ticks).map_err(Error::Kernel)}
     pub fn create(&mut self,name:&str,memory_bytes:u64)->Result<Handle,Error>{
         if self.status().phase!=kernel::Phase::Running{return Err(Error::Phase)}
