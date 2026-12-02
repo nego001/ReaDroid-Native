@@ -15,6 +15,12 @@ pub struct Handle{owner:Arc<()>,inner:sessions::Handle}
 impl Handle{pub fn id(&self)->u64{self.inner.id()}}
 #[derive(Debug,Clone,Copy,PartialEq,Eq)]
 pub enum Operation{Execute,Observe,Cancel}
+/// Execution permission exposes only progress and outcome, never registers or PC.
+#[derive(Debug,Clone,Copy,PartialEq,Eq)]
+pub struct ExecutionReceipt{pub steps:u64,pub status:fixture::Status}
+impl From<fixture::Snapshot> for ExecutionReceipt{
+    fn from(s:fixture::Snapshot)->Self{Self{steps:s.steps,status:s.status}}
+}
 #[derive(Debug,Clone,Copy,PartialEq,Eq)]
 pub enum Error{Foreign,Missing,Time,Expired,Denied(Operation),Session(sessions::Error)}
 struct Record{handle:sessions::Handle,grant:Grant}
@@ -55,13 +61,13 @@ impl Guardian{
         Ok(Handle{owner:self.owner.clone(),inner})
     }
     pub fn usage(&self)->sessions::Usage{self.manager.usage()}
-    pub fn step(&mut self,h:&Handle,now:u64)->Result<fixture::Snapshot,Error>{
+    pub fn step(&mut self,h:&Handle,now:u64)->Result<ExecutionReceipt,Error>{
         let k=self.authorize(h,now,Operation::Execute)?;
-        self.manager.step(&k).map_err(Error::Session)
+        self.manager.step(&k).map(ExecutionReceipt::from).map_err(Error::Session)
     }
-    pub fn advance(&mut self,h:&Handle,now:u64,quantum:usize)->Result<fixture::Snapshot,Error>{
+    pub fn advance(&mut self,h:&Handle,now:u64,quantum:usize)->Result<ExecutionReceipt,Error>{
         let k=self.authorize(h,now,Operation::Execute)?;
-        self.manager.advance(&k,quantum).map_err(Error::Session)
+        self.manager.advance(&k,quantum).map(ExecutionReceipt::from).map_err(Error::Session)
     }
     pub fn summary(&mut self,h:&Handle,now:u64)->Result<sessions::Summary,Error>{
         let k=self.authorize(h,now,Operation::Observe)?;
@@ -124,6 +130,15 @@ mod tests{
         assert!(matches!(g.capture(&h,11,0,4),Err(Error::Denied(Operation::Observe))));
         assert_eq!(g.cancel(&h,11),Err(Error::Denied(Operation::Cancel)));
         assert_eq!(g.step(&h,11).unwrap().steps,1);
+    }
+    #[test]fn execute_only_returns_progress_not_register_snapshot(){
+        let mut g=guard();
+        let h=g.open(10,&[Set{reg:0,value:0xdeadbeef},Halt{code:0}],limits(),Grant{permissions:Permissions{execute:true,observe:false,cancel:false},..grant()}).unwrap();
+        let ExecutionReceipt{steps,status}=g.step(&h,11).unwrap();
+        assert_eq!(steps,1);assert_eq!(status,Status::Running);
+        assert_eq!(g.summary(&h,11),Err(Error::Denied(Operation::Observe)));
+        assert!(matches!(g.page(&h,11,1,8),Err(Error::Denied(Operation::Observe))));
+        assert_eq!(g.advance(&h,11,1).unwrap(),ExecutionReceipt{steps:2,status:Status::Exited(0)});
     }
     #[test]fn expired_grant_blocks_all_operations_and_releases_resources(){
         let mut g=guard();let h=g.open(10,&[Jump{target:0}],limits(),grant()).unwrap();
