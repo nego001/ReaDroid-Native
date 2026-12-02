@@ -78,11 +78,12 @@ pub enum Denial{Grant,Policy,Capability}
 #[derive(Debug,Clone,Copy,PartialEq,Eq)]
 pub enum Verdict{Denied(Denial),Unsupported,Unavailable,Planned(Plan)}
 #[derive(Debug,Clone,Copy,PartialEq,Eq)]
-pub struct Plan{artifact:Identity,target:Target,policy:Policy,expires:u64}
+pub struct Plan{artifact:Identity,target:Target,policy:Policy,admitted_at:u64,expires:u64}
 impl Plan{
     pub fn artifact(&self)->Identity{self.artifact}
     pub fn target(&self)->Target{self.target}
     pub fn policy(&self)->Policy{self.policy}
+    pub fn admitted_at(&self)->u64{self.admitted_at}
     pub fn expires(&self)->u64{self.expires}
 }
 /// Explicit precedence: authorization, policy, target tuple, availability,
@@ -106,7 +107,7 @@ pub fn admit(a:&Artifact,t:Target,g:Grant,p:Policy,v:&Provider,now:u64)->Verdict
     let mut seen=std::collections::BTreeSet::new();
     if v.tuples.iter().any(|t|!seen.insert(*t)){return Verdict::Denied(Denial::Capability)}
     if !seen.contains(&t.tuple){return Verdict::Unsupported}
-    Verdict::Planned(Plan{artifact:a.identity(),target:t,policy:p,expires:g.valid_until})
+    Verdict::Planned(Plan{artifact:a.identity(),target:t,policy:p,admitted_at:now,expires:g.valid_until})
 }
 #[cfg(test)]
 mod tests{
@@ -132,7 +133,7 @@ mod tests{
     }
     #[test]fn exact_match_is_only_plan(){
         let (a,t,g,p,v)=setup();let Verdict::Planned(plan)=admit(&a,t,g,p,&v,10)else{panic!("plan")};
-        assert_eq!(plan.artifact(),a.identity());assert_eq!(plan.target(),t);assert_eq!(plan.expires(),20);
+        assert_eq!(plan.artifact(),a.identity());assert_eq!(plan.target(),t);assert_eq!(plan.expires(),20);assert_eq!(plan.admitted_at(),10);
     }
     #[test]fn artifact_owns_exact_bytes_and_revision(){
         let mut b=fixture();let a=Artifact::inspect(&b,7).unwrap();b[0x201]=1;
