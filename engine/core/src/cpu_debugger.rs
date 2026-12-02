@@ -48,6 +48,14 @@ impl Debugger{
     pub fn memory(&self)->&mem::AddressSpace{self.engine.memory()}
     pub fn fault(&self)->Option<fault::Fault>{self.engine.fault()}
     pub fn committed(&self)->u64{self.engine.committed_steps()}
+    pub fn attempts(&self)->u64{self.engine.attempts()}
+    pub(crate) fn cancelled(&self)->bool{self.cancel.is_cancelled()}
+    /// Only local checkpoint code can use this. The immutable address
+    /// space, layout, breakpoints and cancellation token stay unchanged.
+    pub(crate) fn restore_cpu(&mut self,state:&cpu::Cpu)->bool{
+        if self.cancelled()||!(state.pc()==self.end||self.layout.contains_key(&state.pc())){return false}
+        self.engine.restore_cpu(state)
+    }
     pub fn breakpoints(&self)->Vec<u64>{self.breakpoints.iter().copied().collect()}
     pub fn add_breakpoint(&mut self,pc:u64)->Result<bool,Error>{
         if !self.layout.contains_key(&pc){return Err(Error::Boundary)}
