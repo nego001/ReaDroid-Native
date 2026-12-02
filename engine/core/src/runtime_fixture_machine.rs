@@ -41,6 +41,8 @@ impl Machine{
     }
     pub fn snapshot(&self)->Snapshot{self.state}
     pub fn output(&self)->&[u8]{&self.output}
+    pub(crate) fn memory_len(&self)->usize{self.memory.len()}
+    pub(crate) fn memory_window(&self,offset:usize,length:usize)->Option<&[u8]>{self.memory.get(offset..offset.checked_add(length)?)}
     fn fail(&mut self,e:Error)->Result<Snapshot,Error>{self.state.status=Status::Failed(e);Err(e)}
     pub fn step(&mut self)->Result<Snapshot,Error>{
         if matches!(self.state.status,Status::Exited(_)|Status::Failed(_)){return Err(Error::Terminal)}
