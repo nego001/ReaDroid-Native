@@ -107,6 +107,7 @@ pub mod cpu_address_space;
 pub mod cpu_instruction_execution;
 pub mod cpu_fault_engine;
 pub mod cpu_debugger;
+pub mod cpu_checkpoints;
 
 use std::fs::File;
 use std::io::{self, Read, Seek, SeekFrom};
