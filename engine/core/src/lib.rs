@@ -111,6 +111,7 @@ pub mod cpu_checkpoints;
 pub mod virtual_os_kernel;
 pub mod virtual_os_process;
 pub mod virtual_os_thread;
+pub mod virtual_os_vfs;
 #[cfg(test)]
 mod cpu_accuracy_contracts;
 
