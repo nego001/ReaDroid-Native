@@ -1,7 +1,7 @@
 name: OTA manifest validation
 on:
   push:
-    branches: [feature/ota-seguro]
+    branches: [feature/ota-seguro, validation/recovery-r02-android-baseline]
   pull_request:
   workflow_dispatch:
 permissions:

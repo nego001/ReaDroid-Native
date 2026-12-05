@@ -1,7 +1,7 @@
 name: Source checks
 on:
   push:
-    branches: [main, feature/v3-personalizacao, feature/ota-seguro, feature/v3-design-studio]
+    branches: [main, feature/v3-personalizacao, feature/ota-seguro, feature/v3-design-studio, validation/recovery-r02-android-baseline]
   pull_request:
   workflow_dispatch:
 permissions:
