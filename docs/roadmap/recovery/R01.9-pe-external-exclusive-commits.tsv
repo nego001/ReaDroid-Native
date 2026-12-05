@@ -1,0 +1,830 @@
+# Exact GitHub compare pagination: 9307da790deb0521586cf4e86c79690a37625c0b...b4f9a43eb2774b8a56c6c10e98d846e6bcf0c8ea; 828 exclusive commits, order as returned; titles are metadata not semantic dispositions. No execution.
+index	sha	parents	subject
+1	6556a262e7d717abe5488090bf9aaf09111f8887	9307da790deb0521586cf4e86c79690a37625c0b	feat(pe-sandbox): bind only explicitly configured JDK readonly inside private Bubblewrap namespace
+2	b6331d646edb28cb981d0acc648dbe67783c1376	6556a262e7d717abe5488090bf9aaf09111f8887	test(pe-sandbox): probe real Bubblewrap network and host file isolation inside mounted runtime
+3	d917e3cc6cbe1b15615ab23391beac12692df0c2	b6331d646edb28cb981d0acc648dbe67783c1376	ci(pe-sandbox): verify real Linux namespace and filesystem isolation then execute Ghidra under Bubblewrap
+4	75e59da2acd01b65689819a03ea59e84f60cfea6	d917e3cc6cbe1b15615ab23391beac12692df0c2	test(pe-sandbox): verify only a pinned JDK is mounted read-only, and reject unavailable JAVA_HOME
+5	bed3418d3c820547cd5dbe301c70149787f45ef4	75e59da2acd01b65689819a03ea59e84f60cfea6	docs(pe-sandbox): specify real namespace isolation evidence, JDK pinning and non-production limitations
+6	34f4a19d1f159bf9f25c758d44463a314ca15a2e	bed3418d3c820547cd5dbe301c70149787f45ef4	feat(pe): add fail-closed optional cgroup v2 systemd scope argv
+7	dfc50d503480b721d9a4523cfa568c305a8133a8	34f4a19d1f159bf9f25c758d44463a314ca15a2e	test(pe): cover cgroup scope budgets and fail-closed cases
+8	7bcd8dc234dd7e2a0458a9c01d42746016b48e1d	dfc50d503480b721d9a4523cfa568c305a8133a8	fix(pe): pass Ghidra heap budget through bwrap clearenv
+9	66504f642e5458408914ffc4b1f60f8924672d63	7bcd8dc234dd7e2a0458a9c01d42746016b48e1d	feat(pe): optional fail-closed cgroup resource budget for sandboxed Ghidra
+10	7ac1bff90591cfff9b8c792534e364fc756949a2	66504f642e5458408914ffc4b1f60f8924672d63	test(pe): enforce heap propagation and forbid strict-mode bypass
+11	160c0e28781d097d417f999ddf2ad50f08b049ea	7ac1bff90591cfff9b8c792534e364fc756949a2	test(pe): enforce heap propagation and forbid strict-mode bypass
+12	5ce107ec96525baa6741761b2baf373c671838c6	160c0e28781d097d417f999ddf2ad50f08b049ea	test(pe): enforce heap propagation and forbid strict-mode bypass
+13	086310e1b81a7262e2e648023c4f6b1d94354355	5ce107ec96525baa6741761b2baf373c671838c6	ci(pe): add nonroot Arch Linux userspace sandbox policy tests
+14	69897e868e8b1918c7dd63a70cc8d676df417a4f	086310e1b81a7262e2e648023c4f6b1d94354355	docs(pe): scope strict cgroup budgets and limited Arch userspace CI
+15	3599f3f8824a818225ff5b60a61757f3d140433f	69897e868e8b1918c7dd63a70cc8d676df417a4f	feat(pe): verify effective cgroup v2 budgets before executing bwrap
+16	c8b2d947c5adccbee534746351b03573061fe8ca	3599f3f8824a818225ff5b60a61757f3d140433f	feat(pe): require measured cgroup quotas before Ghidra startup
+17	8a1c12e8d98d2177569324f29239ee35fd071894	c8b2d947c5adccbee534746351b03573061fe8ca	test(pe): assert strict scopes invoke quota verifier before bwrap
+18	388c3f3ec9d3188972c829c4b69de870c8fccd48	8a1c12e8d98d2177569324f29239ee35fd071894	test(pe): reject unlimited memory, task and CPU cgroups
+19	83614ea744d9915fbdcc819ddb91d486482d7742	388c3f3ec9d3188972c829c4b69de870c8fccd48	ci(pe): test cgroup verifier in Arch and Ubuntu regression suites
+20	5ccafecf4ff1f83b58c6ad63d2fa4a454b0c683b	83614ea744d9915fbdcc819ddb91d486482d7742	docs(pe): describe in-scope quota verification and remaining Arch risks
+21	d741ec774d011fd2926f4bf3827544e5aac7aaf0	5ccafecf4ff1f83b58c6ad63d2fa4a454b0c683b	feat(pe): give every strict cgroup scope a unique name and hard runtime cap
+22	5e32fb886db6cd1e5d7753124a5dcf4f4a7972da	d741ec774d011fd2926f4bf3827544e5aac7aaf0	test(pe): verify named cgroup scope time limits and cleanup command
+23	ef5bdb6269e8884e713cde048e62dbf1b45e2d8d	5e32fb886db6cd1e5d7753124a5dcf4f4a7972da	fix(pe): stop named systemd scope on completion and timeout, add finite wait
+24	a01e5658c34216f761a407c1063da06bb6ee16a3	ef5bdb6269e8884e713cde048e62dbf1b45e2d8d	test(pe): prove strict scope stop on success and timeout without report
+25	dcf539f751be299ed2a6b36c99c0f75faffd996d	a01e5658c34216f761a407c1063da06bb6ee16a3	security(pe): verify exact named scope membership before Ghidra exec
+26	a55f61300c61d0c8965555567937ee46ada8dd88	dcf539f751be299ed2a6b36c99c0f75faffd996d	security(pe): pass assigned systemd scope ID to quota verifier
+27	229d1a5c84ccebb70a6cbcc7e9da67d3563cea65	a55f61300c61d0c8965555567937ee46ada8dd88	test(pe): bind quota proof to exact transient scope identity
+28	4e8ee42dcc236a0535f7026cb0c21d51bc221fa4	229d1a5c84ccebb70a6cbcc7e9da67d3563cea65	test(pe): ensure quota proof matches unique systemd scope
+29	e97c65403d2eb93b3ab9e01c364c1277182efca3	4e8ee42dcc236a0535f7026cb0c21d51bc221fa4	feat(pe): add native Arch nonroot effective cgroup smoke command
+30	f8c39500109a2f989db25478dd9b04b09e83fc54	e97c65403d2eb93b3ab9e01c364c1277182efca3	test(pe): native Arch smoke must reject missing cgroup proof
+31	0e27cba50bbf0bb43a3169fab4192260ff9c05ca	f8c39500109a2f989db25478dd9b04b09e83fc54	ci(pe): test native Arch smoke fail-closed proof contract
+32	340e4e0e2c21318b96c3f8f86861877e45e480fe	0e27cba50bbf0bb43a3169fab4192260ff9c05ca	docs(pe): document Arch native cgroup smoke, runtime cap, exact-scope checks
+33	2c53ee840bd1da32641dc46fc32f05f7a09ab867	340e4e0e2c21318b96c3f8f86861877e45e480fe	fix(pe): accept single executable argument in quota guard
+34	8258ea5a5c6a24514452b1c92af3b82ec621d1fd	2c53ee840bd1da32641dc46fc32f05f7a09ab867	security(pe): close inherited descriptors and null stdin for Ghidra launcher
+35	b4a847883519cacd4c895933c1eab5e538b4a409	8258ea5a5c6a24514452b1c92af3b82ec621d1fd	test(pe): assert no stdin and no inherited file descriptors at startup
+36	564c9591e38a22dd6ba812d443aa31f55c65b59b	b4a847883519cacd4c895933c1eab5e538b4a409	fix(pe): correct strict scope name regex escaping observed in Arch CI
+37	4041190e6edb149cd9d91304bd3526a0c5ea39d0	564c9591e38a22dd6ba812d443aa31f55c65b59b	security(pe): explicitly kill all processes in transient systemd cgroup
+38	fad5e19b2dd6664fa9f92216349c33029073f516	4041190e6edb149cd9d91304bd3526a0c5ea39d0	test(pe): pin KillMode control-group and force SIGKILL for strict scope
+39	9e99e109c33e56b8fadf9157ff4f279c53c1be79	fad5e19b2dd6664fa9f92216349c33029073f516	feat(pe): add native Arch real systemd scope descendant-kill diagnostic
+40	f30a7e3d17432b2915b96c27593c89160ef416b3	9e99e109c33e56b8fadf9157ff4f279c53c1be79	test(pe): require descendant SIGTERM-ignore readiness before scope stop
+41	08f2220cc78fc76fee2b7043c7e4b5d0898671f7	f30a7e3d17432b2915b96c27593c89160ef416b3	test(pe): require scope kill and quota proof for Arch detached descendant smoke
+42	5c1cee7aa252c2f69d2fc9feca399b9f6b1a486e	08f2220cc78fc76fee2b7043c7e4b5d0898671f7	ci(pe): add negative descendant cleanup contracts to Ubuntu and Arch userspace
+43	a148293fbd82ee36b1b7bd94cc0e7ee35802e195	5c1cee7aa252c2f69d2fc9feca399b9f6b1a486e	docs(pe): native Arch detached-descendant kill diagnostic with scope limitations
+44	9b78490afb02bf46d70328af37693c9bda1e4742	a148293fbd82ee36b1b7bd94cc0e7ee35802e195	security(pe): refuse strict report if systemd cgroup stop request fails
+45	bbe78c802cb324b6a58a83086609fdb1407ec0cd	9b78490afb02bf46d70328af37693c9bda1e4742	test(pe): reject strict results if systemd refuses cleanup on success or failure
+46	d64c63e6674a31a6d721e202924f7e625386d0cc	bbe78c802cb324b6a58a83086609fdb1407ec0cd	security(pe): validate private out-of-sandbox cgroup quota evidence
+47	13fc619166b14f93bb815ce674c59ecf319798bb	d64c63e6674a31a6d721e202924f7e625386d0cc	security(pe): pass guarded private proof path into transient scope
+48	b0a29ffba7b06e791de045e87282613ee8335fff	13fc619166b14f93bb815ce674c59ecf319798bb	security(pe): write exclusive fsynced quota proof before bwrap exec
+49	aff5ae5b466bd96aa044a39cb62829b6fbdd4daf	b0a29ffba7b06e791de045e87282613ee8335fff	test(pe): check private proof argv, reject existing paths and symlinks
+50	fb606aafe6ef7186ea99d3b25df05936284eea2d	aff5ae5b466bd96aa044a39cb62829b6fbdd4daf	security(pe): require private guard quota evidence before strict report publication
+51	52a304bcb12da1455291094ca4f67bf6975a121f	fb606aafe6ef7186ea99d3b25df05936284eea2d	test(pe): validate private quota proof with fail-closed negative cases
+52	eb87934953d3d9a0e2a664b482384ecfc3745e0a	52a304bcb12da1455291094ca4f67bf6975a121f	test(pe): require out-of-workspace guard proof for strict report and reject absent proof
+53	3a9126fbcb83cde911f7b4cd4a2a417b8360b8c2	eb87934953d3d9a0e2a664b482384ecfc3745e0a	test(pe): guard writes exclusive private attestation and never overwrites
+54	cf5b23f3b2ff8ceb45c0f57ff12a3d9b84f6c990	3a9126fbcb83cde911f7b4cd4a2a417b8360b8c2	ci(pe): assert strict mode has private cgroup attestation before report
+55	a2c33d3dd441cf2af94ae2a322b9aff58325aff0	cf5b23f3b2ff8ceb45c0f57ff12a3d9b84f6c990	docs(pe): document private quota evidence and strict fail-closed cleanup gate
+56	067c3826d88e8572a6b8d70f890b6652894373b6	a2c33d3dd441cf2af94ae2a322b9aff58325aff0	feat(pe): reject non-VM or root hosts before native Arch security validation
+57	f153b0b5854625c2dccf3bfd904ca7e7e78aae6b	067c3826d88e8572a6b8d70f890b6652894373b6	feat(pe): add native Arch VM-only cgroup and synthetic Ghidra acceptance command
+58	acef08a9358eda1adcc089db6574bee75f1487d9	f153b0b5854625c2dccf3bfd904ca7e7e78aae6b	test(pe): VM-only gate and mandatory real cgroup/Ghidra acceptance contracts
+59	2235b352f0451cb63d2022d78d6ec073c23a265f	acef08a9358eda1adcc089db6574bee75f1487d9	ci(pe): test native Arch VM gate without running host-side acceptance
+60	c6fa0abac4cc9f6dfc0d5be24c2941ee1acc2826	2235b352f0451cb63d2022d78d6ec073c23a265f	security(pe): insist on Ghidra 12.2 release metadata for Arch VM acceptance
+61	af635cb185c1a7cfc9b58c1f5cc90dff996516ff	c6fa0abac4cc9f6dfc0d5be24c2941ee1acc2826	test(pe): enforce exactly Ghidra 12.2 in native VM gate
+62	3722ae9db79b51cb36b3f66cc2883edef0bd7354	af635cb185c1a7cfc9b58c1f5cc90dff996516ff	fix(pe): emit newline-separated Ghidra 12.2 properties in test fixture
+63	108c4b3d810f5f7198959d8c980363602de117d5	3722ae9db79b51cb36b3f66cc2883edef0bd7354	docs(pe): instructions for real native Arch VM gated acceptance, no host bypass
+64	2f77457f45f3092d3cf8826581a8aecee4a3aebe	108c4b3d810f5f7198959d8c980363602de117d5	feat(pe): require real network/filesystem bwrap probe on Arch VM before strict Ghidra
+65	f7a6302cf37742dbbf444cd8cc3cb8cd6842aa26	2f77457f45f3092d3cf8826581a8aecee4a3aebe	test(pe): native Arch VM gate requires successful real bwrap namespace proof
+66	eac41a231ddcfb59b5224e59c72002f4e107c2ef	f7a6302cf37742dbbf444cd8cc3cb8cd6842aa26	test(pe): isolate native bwrap probe attempts in separate temporary workspaces
+67	372e057b1dde6d72a2a7888d8818c59b407821c7	eac41a231ddcfb59b5224e59c72002f4e107c2ef	docs(pe): require real Arch Bubblewrap network and filesystem probe before Ghidra
+68	7ad7e163c4f5688f546b27d673f3cc5019944431	372e057b1dde6d72a2a7888d8818c59b407821c7	security(pe): verify installed Ghidra tree byte-for-byte against pinned SHA256 release
+69	42b7da31f2176a8ad7294779171cf1abcb908609	7ad7e163c4f5688f546b27d673f3cc5019944431	security(pe): make pinned Ghidra release ZIP and exact extracted-tree integrity mandatory for Arch VM acceptance
+70	5372ed53a383f84bf236de44e56f6b6b30f14013	42b7da31f2176a8ad7294779171cf1abcb908609	test(pe): verify pinned Ghidra extracted files reject tampering, symlinks, and unlisted payloads
+71	e0333edeb3a4eb021b2f4bfe5cc1e84a0ec5ab65	5372ed53a383f84bf236de44e56f6b6b30f14013	test(pe): require Ghidra pinned archive during strict native Arch VM validation
+72	ff605387c64d2ed84a3523799a2d84cf16e190f9	e0333edeb3a4eb021b2f4bfe5cc1e84a0ec5ab65	ci(pe): add pinned Ghidra ZIP/tree attestation contract tests in Ubuntu and Arch userspace
+73	b03320b544ab29d5d12ba3516edcc05dfef68ca7	ff605387c64d2ed84a3523799a2d84cf16e190f9	docs(pe): mandate official pinned Ghidra ZIP with full extracted-tree attestation on Arch VM
+74	1060075fa80f1f422adc1f88630edfde5c22a20f	b03320b544ab29d5d12ba3516edcc05dfef68ca7	ci(pe): verify real Ghidra ZIP and all extracted files before running Ghidra in Bubblewrap
+75	68b7aa705de551fcec933ccd15afaf24805fe959	1060075fa80f1f422adc1f88630edfde5c22a20f	ci(pe): verify real pinned Ghidra tree rejects an injected file and reattests before analysis
+76	d8bc145f3190338d9c81d6abce1e72e750de49a9	68b7aa705de551fcec933ccd15afaf24805fe959	security(pe): instrument real sandbox probe for inherited host file descriptor leaks
+77	c68b401a69d0d889e46013eaa040626dd7948e3d	d8bc145f3190338d9c81d6abce1e72e750de49a9	ci(pe): prove sandbox child cannot inherit sensitive host FD from launcher
+78	ca62d726de43c93a4682e1ba5ca7466bf7986522	c68b401a69d0d889e46013eaa040626dd7948e3d	security(pe): require inherited host FD isolation proof in native Arch VM probe
+79	965edc5d9ce0d2e3db20bc57629f3becebfe5c40	ca62d726de43c93a4682e1ba5ca7466bf7986522	test(pe): require private FD isolation evidence in native Arch VM gate
+80	15b9af1369fe15d89b783998a8abe0e07d721216	965edc5d9ce0d2e3db20bc57629f3becebfe5c40	docs(pe): record real upstream tamper rejection and host FD inheritance checks
+81	4d77cfbbc1aadbf6f518488b21dd5fcf882741db	15b9af1369fe15d89b783998a8abe0e07d721216	feat(pe): compile narrow libseccomp BPF via sealed caller-owned memfd for Bubblewrap smoke
+82	2702952575832738b3ab061f1792286bf8567f47	4d77cfbbc1aadbf6f518488b21dd5fcf882741db	security(pe): seal immutable seccomp BPF memfd before passing to Bubblewrap
+83	8fbd7043fbdda5bb070c0e1e8c9f4c3e984fb978	2702952575832738b3ab061f1792286bf8567f47	test(pe): prove seccomp filter count increased and ptrace denied inside real Bubblewrap
+84	11b714f1d58c8bcf714cd68c74d86d1ee8ae0b20	8fbd7043fbdda5bb070c0e1e8c9f4c3e984fb978	test(pe): compile immutable seccomp cBPF using installed libseccomp without loading into CI host
+85	10332a4f4dde4017edd083782260cdbb1746c479	11b714f1d58c8bcf714cd68c74d86d1ee8ae0b20	test(pe): refuse empty child command when attaching cBPF to bwrap
+86	fe4e5a7d5998f552ec1011bb10ff0702006ca10f	10332a4f4dde4017edd083782260cdbb1746c479	ci(pe): execute real seccomp BPF denying ptrace in Bubblewrap, with host FD and namespace proof
+87	8f1d807bc73286d0c8c2957e73a5af9d238cf81b	fe4e5a7d5998f552ec1011bb10ff0702006ca10f	docs(pe): experimental sealed libseccomp profile tested in real Bubblewrap only
+88	335c997a351da1f5ab2bd77b0a1520349ef958b5	8f1d807bc73286d0c8c2957e73a5af9d238cf81b	feat(pe): real Ghidra 12.2 under sealed seccomp BPF with synthetic Windows PE only
+89	5ea0d8f47f75dba9b25fe137783ca4b3f7646965	335c997a351da1f5ab2bd77b0a1520349ef958b5	test(pe): seccomp Ghidra harness requires pinned ZIP, isolated fd, validated synthetic function evidence
+90	5fc1e4f3cc2f35b748c6b268a996ad2ed69c5550	5ea0d8f47f75dba9b25fe137783ca4b3f7646965	ci(pe): run real Ghidra 12.2 under seccomp BPF on synthetic PE, keeping production unchanged
+91	986d3e04f67f60da4f4abb3f7921537ef04d5ced	5fc1e4f3cc2f35b748c6b268a996ad2ed69c5550	docs(pe): separate real Ghidra-with-seccomp regression, do not enable production prematurely
+92	848e34e73e8dba88c73218167ca393ec6f44415b	986d3e04f67f60da4f4abb3f7921537ef04d5ced	feat(pe): opt-in fail-closed --require-seccomp for standalone Bubblewrap Ghidra only
+93	12c31fd9d1d37dc1448bc54cf478e3940b90b1a9	848e34e73e8dba88c73218167ca393ec6f44415b	test(pe): opt-in seccomp passes only sealed FD and refuses unsupported scope combination
+94	a0bc4f7a7cf86b5b59f4d78d32ffdfee03c77caa	12c31fd9d1d37dc1448bc54cf478e3940b90b1a9	ci(pe): prove actual Negresco PE runner --require-seccomp works with real Ghidra and synthetic PE
+95	7c68b4b69d487e4a0b1848074e172cee23d81107	a0bc4f7a7cf86b5b59f4d78d32ffdfee03c77caa	docs(pe): optional fail-closed seccomp flag and explicit untested cgroup combination
+96	3612ed6f62d5fdc0409e168d5443455a1d4074d9	7c68b4b69d487e4a0b1848074e172cee23d81107	feat(pe): compile seccomp after strict cgroup guard inside systemd scope, avoiding fd relay
+97	40083ee428950572162cd0015a0216e8bc7c3bdf	3612ed6f62d5fdc0409e168d5443455a1d4074d9	test(pe): verify seccomp created after quota check, FD confined to bwrap, and failed scopes reject
+98	08ef9b182ad18b335ae26bb6ac13d857313d2ee9	40083ee428950572162cd0015a0216e8bc7c3bdf	feat(pe): native Arch VM probe demands simultaneous cgroup, sealed seccomp, and Bubblewrap evidence
+99	f300234e6525bf588766dee4ea8fe08056afef66	08ef9b182ad18b335ae26bb6ac13d857313d2ee9	security(pe): require joint real cgroup and in-scope seccomp attestation before Arch VM Ghidra acceptance
+100	9355f065292815a8e456c6e8753b9fc9678539a4	f300234e6525bf588766dee4ea8fe08056afef66	test(pe): Arch VM acceptance refuses joint cgroup/seccomp failure before Ghidra
+101	4633ec5f0c2414482c5a59f194bb28718f201c5e	9355f065292815a8e456c6e8753b9fc9678539a4	test(pe): fail-closed Arch scope/BPF/joint-namespace attestation contracts
+102	a0c9edd5d466772e22fd02f2f30a53ff8979f3c5	4633ec5f0c2414482c5a59f194bb28718f201c5e	ci(pe): add fail-closed scoped seccomp relay contracts in Ubuntu and Arch userspace
+103	ca1ddf5c57b531b67a94a7713af89910fbaf8c06	a0c9edd5d466772e22fd02f2f30a53ff8979f3c5	test(pe): exercise absolute-workspace rejection with an existing synthetic fixture
+104	9a9606d0e3ddf04599c8b67750de672815546946	ca1ddf5c57b531b67a94a7713af89910fbaf8c06	docs(pe): explain in-scope seccomp bridge and fail-closed native Arch joint verification
+105	3fcfef937a4ae047f81f3d51778a8d2012ff6930	9a9606d0e3ddf04599c8b67750de672815546946	ci(pe): run real in-scope seccomp bridge and Bubblewrap with cgroup verifier explicitly mocked
+106	48882e3b1223130ff6708463131b49a80503e415	3fcfef937a4ae047f81f3d51778a8d2012ff6930	ci(pe): real scoped bridge FD smoke with explicit mock-only quota disclaimer
+107	808a098267c8278b7975f3f98d7a2ce2ef06c167	48882e3b1223130ff6708463131b49a80503e415	test(pe): reject actual unscoped CI process before BPF and close FD on attach failure
+108	bea1f50b60453ace1e85fb33bef8efca0a22e490	808a098267c8278b7975f3f98d7a2ce2ef06c167	security(pe): require systemd acceptance of full scope stop before native seccomp PASS
+109	70283095d825bca1dcc9bb0436e24c677c3be51d	bea1f50b60453ace1e85fb33bef8efca0a22e490	test(pe): native acceptance must fail if systemd rejects scoped stop request
+110	8f1f67faf2a5f0aed3c9ea78a4b3f1c0e1efc26c	70283095d825bca1dcc9bb0436e24c677c3be51d	docs(pe): distinguish real seccomp/FD bridge test from mocked cgroup quota and require scope cleanup
+111	b58482a0ac0fde9e578f561b67317e9cad9aa628	8f1f67faf2a5f0aed3c9ea78a4b3f1c0e1efc26c	feat(pe): native Arch VM proof of real Ghidra under the SAME cgroup and seccomp filter
+112	48fb67cfecddbb270980781ab4fd93b1bc87874f	b58482a0ac0fde9e578f561b67317e9cad9aa628	security(pe): Arch VM approval requires real Ghidra decompilation under cgroup and seccomp together
+113	d49151743af80199a6e50c11735ad4c662dc1933	48fb67cfecddbb270980781ab4fd93b1bc87874f	test(pe): native Arch real Ghidra combined cgroup/seccomp proof must fail closed on missing cleanup or decompilation
+114	72d81fe08c89b9db14f683c05b8d45a02403da27	d49151743af80199a6e50c11735ad4c662dc1933	test(pe): existing Arch VM quota rejection also stubs new separately required real combined Ghidra smoke
+115	a5676f2207caa34cb7fe047c52f2fbcd427a585d	72d81fe08c89b9db14f683c05b8d45a02403da27	ci(pe): exercise fail-closed real Ghidra in simultaneous seccomp/cgroup native VM contracts
+116	7d16326e1848e0f7f2fecdb46268582ddaf4dc22	a5676f2207caa34cb7fe047c52f2fbcd427a585d	docs(pe): real simultaneous Ghidra/seccomp/cgroup Arch VM acceptance without production toggle
+117	d476a46fb7994d1b3f8d080a465e03fc19bf4e9f	7d16326e1848e0f7f2fecdb46268582ddaf4dc22	ci(pe): real Ghidra decompilation through actual scoped seccomp bridge with explicit mocked quota
+118	fec29d355b315f5c3b478f4991ae80a1dae6b092	d476a46fb7994d1b3f8d080a465e03fc19bf4e9f	ci(pe): validate real Ghidra decompilation via exact scoped seccomp launcher and verified upstream release
+119	e918c6a52608dd723220047c94685113ca9d4570	fec29d355b315f5c3b478f4991ae80a1dae6b092	test(pe): reject missing Ghidra decompilation, upstream hash mismatch and false cgroup claims in bridge CI
+120	144f32091c5a538b6f67610b6c39d0a4ca1152db	e918c6a52608dd723220047c94685113ca9d4570	ci(pe): include explicit simulated quota versus real Ghidra bridge fail-closed regression tests
+121	72ed66b7d43dc2e6138bd72dd999fdccb1b7eb6b	144f32091c5a538b6f67610b6c39d0a4ca1152db	docs(pe): distinguish genuine end-to-end scoped seccomp Ghidra test from mocked cgroup quota
+122	bb59a4eb30138be6562d4ba1d6329af8254fc4bf	72ed66b7d43dc2e6138bd72dd999fdccb1b7eb6b	test(pe): mock actual two Ghidra postScript flags in bridge end-to-end contract
+123	bcc35b347daebf442aee22c9abb75ea762c3d182	bb59a4eb30138be6562d4ba1d6329af8254fc4bf	test(pe): mocked bridge must explicitly exercise cgroup verification contract instead of skipping guard
+124	8cc4c0fb9e3d880f4d533123bad7216c549b2710	bcc35b347daebf442aee22c9abb75ea762c3d182	ci(pe): require final structured Ghidra bridge proof despite earlier Java logs on stdout
+125	c498ba4bdbe04530fad3d74fd11f7e3b4a922ef7	8cc4c0fb9e3d880f4d533123bad7216c549b2710	security(pe): attest seccomp filter baseline before sealed BPF reaches Bubblewrap
+126	75f4dca08c90a245924025be82766dbab05a961a	c498ba4bdbe04530fad3d74fd11f7e3b4a922ef7	security(pe): trusted Ghidra headless postScript records seccomp status from the actual JVM
+127	88cbe25adcb80ea89e9b72c7ae7eb58a2d51d122	75f4dca08c90a245924025be82766dbab05a961a	security(pe): fail-closed JVM seccomp evidence compared with trusted pre-Bubblewrap baseline
+128	e3627dcb99616a94b8da5dc6b42ed8d9a31a42c6	88cbe25adcb80ea89e9b72c7ae7eb58a2d51d122	ci(pe): require runtime seccomp proof from actual decompiling Ghidra JVM
+129	dd371e6c8321f11b00b37cab2fe8f98698fcc4af	e3627dcb99616a94b8da5dc6b42ed8d9a31a42c6	security(pe): require Ghidra JVM seccomp kernel counters for native combined cgroup and BPF approval
+130	c6711c93ff1b08c0fee8ce810d95f1faca10491c	dd371e6c8321f11b00b37cab2fe8f98698fcc4af	test(pe): assert JVM filter attestation contract and model the real security postScript
+131	80ed9e3cbd3684f60a243afeb581a5ecd9d81e5f	c6711c93ff1b08c0fee8ce810d95f1faca10491c	test(pe): native combined Ghidra contracts demand seccomp status from the JVM itself
+132	b9b577e904f7604c2ccfcb7422b4b2a0290d2151	80ed9e3cbd3684f60a243afeb581a5ecd9d81e5f	test(pe): reject forged, duplicate, stale and non-JVM seccomp kernel evidence
+133	f84c8cbc470707b54f7d6282ff3c632470958d4a	b9b577e904f7604c2ccfcb7422b4b2a0290d2151	ci(pe): require real Ghidra JVM seccomp mode 2 and increased kernel filter count in end-to-end smoke
+134	792d2ccdce0a89547b3a5a48c9b43e2050147f37	f84c8cbc470707b54f7d6282ff3c632470958d4a	security(pe): VM acceptance refuses real Ghidra without JVM-level seccomp evidence
+135	4daa0a6ef5451a50975a11990ee879f7280f09a1	792d2ccdce0a89547b3a5a48c9b43e2050147f37	test(pe): VM acceptance mock includes actual-JVM seccomp attestation contract
+136	ec1e9ad0165d9b4538fd7afc958a655badd1a00b	4daa0a6ef5451a50975a11990ee879f7280f09a1	security(pe): read Ghidra JVM seccomp proof via single no-follow fd and bounded read
+137	e10bb3da59f39a790b96a1736901aa3e24e6f92d	ec1e9ad0165d9b4538fd7afc958a655badd1a00b	docs(pe): require kernel seccomp counters attested inside actual Ghidra JVM
+138	2d9cb9b1a8508ca4e8a18ce621a43f097505dd05	e10bb3da59f39a790b96a1736901aa3e24e6f92d	security(pe): native combined Ghidra test independently requires actual Arch VM preflight
+139	67bb2c28a899b66077fdb4bac94831ad6dc3364b	2d9cb9b1a8508ca4e8a18ce621a43f097505dd05	security(pe): prevent direct scoped-seccomp probe calls from bypassing native Arch VM gate
+140	ce6250f7534b1f1e3d38699f784cd106b58bac90	67bb2c28a899b66077fdb4bac94831ad6dc3364b	test(pe): refuse direct combined Ghidra lifecycle outside real Arch VM before launching systemd
+141	7bc1bd94c73349c872cc8852f195f98e1abc7902	ce6250f7534b1f1e3d38699f784cd106b58bac90	test(pe): independent VM gate blocks direct seccomp+cgroup probe before systemd scope creation
+142	1c8349abee74482eeab8f81100dc27507d56d5c1	7bc1bd94c73349c872cc8852f195f98e1abc7902	feat(pe): save explicit bounded native Arch VM acceptance receipt with source hashes, no overwrite
+143	47075df44d0be1bcf62139e6402183a6d5f3ca08	1c8349abee74482eeab8f81100dc27507d56d5c1	feat(pe): optional --evidence-output creates 0600 non-overwriting local Arch acceptance receipt
+144	28443a635abdb7c2199a9eeb5b34434637031e69	47075df44d0be1bcf62139e6402183a6d5f3ca08	test(pe): private 0600 native Arch receipts reject mocks, duplicate output, symlinks and missing proofs
+145	8c8eb9d58d9c14572702ab7bb0fb77788b6ad561	28443a635abdb7c2199a9eeb5b34434637031e69	ci(pe): exercise safe, auditable native VM receipt contracts on Ubuntu and Arch userspace
+146	895de7d562a4512899b176af98f1fd34f5eb35e2	8c8eb9d58d9c14572702ab7bb0fb77788b6ad561	docs(pe): native-only method gates and optional private unsigned Arch acceptance receipt
+147	c4b27235723e4e3645bf04d39378ef6c29e398fa	895de7d562a4512899b176af98f1fd34f5eb35e2	test(pe): expose native VM refusal exception for combined Ghidra gate regression
+148	d98c9c99594be9064faecf89d674f6dd583085de	c4b27235723e4e3645bf04d39378ef6c29e398fa	security(pe): include receipt generator itself and all native acceptance dependencies in source SHA256 manifest
+149	89573f8377167ca050f289c74ac49311d246a4ad	d98c9c99594be9064faecf89d674f6dd583085de	security(pe): distinguish garbage-collected systemd scopes from live populated cgroups
+150	0f0b975622c940a52e629a2ab13702190e8b4ae3	89573f8377167ca050f289c74ac49311d246a4ad	security(pe): attest quiescent and unpopulated systemd scopes instead of requiring stop after GC
+151	bc107f3a32e359fa3b9a79d2c84e088b491d6eb5	0f0b975622c940a52e629a2ab13702190e8b4ae3	security(pe): attest quiescent and unpopulated systemd scopes instead of requiring stop after GC
+152	8a9e164d058a8bbc6f7f92d440476fcd97918d19	bc107f3a32e359fa3b9a79d2c84e088b491d6eb5	security(pe): fail closed with native acceptance error on ambiguous systemd scope cleanup
+153	e4e9ea07f02bf16abd163b0785f000b466c65132	8a9e164d058a8bbc6f7f92d440476fcd97918d19	security(pe): fail closed with native acceptance error on ambiguous systemd scope cleanup
+154	2d554cd98224356acd7c8fb498dc643a9294a918	e4e9ea07f02bf16abd163b0785f000b466c65132	security(pe): native VM receipt gates on quiescent cgroup, not post-exit stop request status
+155	d430e3526bf26f739eb2b2e1bf5fa9550d18160e	2d554cd98224356acd7c8fb498dc643a9294a918	security(pe): native VM receipt gates on quiescent cgroup, not post-exit stop request status
+156	c1e90fe14fb406588b38649af6b9192eea1379a9	d430e3526bf26f739eb2b2e1bf5fa9550d18160e	test(pe): prove systemd GC handling and reject active or populated native cgroups
+157	402bc53456ad1006f22557f501bbdbb85416cf50	c1e90fe14fb406588b38649af6b9192eea1379a9	test(pe): native acceptance checks systemd quiescence rather than misleading stop exit status
+158	19fd4f10c8f6f0c28a24d07a80d61bc1f6de7fac	402bc53456ad1006f22557f501bbdbb85416cf50	test(pe): native acceptance checks systemd quiescence rather than misleading stop exit status
+159	610802d0ab190eafd45c8372fff1b34cf9002b05	19fd4f10c8f6f0c28a24d07a80d61bc1f6de7fac	test(pe): native VM receipts accept confirmed collected scope and reject running cgroups
+160	b588ae56e6fdfaf31c3b2f516c1d821085b19900	610802d0ab190eafd45c8372fff1b34cf9002b05	test(pe): native VM receipts accept confirmed collected scope and reject running cgroups
+161	b1a00ce620699132d7d2cf425cbd3d581d13eeb6	b588ae56e6fdfaf31c3b2f516c1d821085b19900	ci(pe): contract-test collected, active, and populated systemd user scope outcomes on Ubuntu and Arch
+162	855ce40745e5ea6f541a8e3eb1c9b2dfb04d9087	b1a00ce620699132d7d2cf425cbd3d581d13eeb6	docs(pe): explain verified systemd scope quiescence versus best-effort stop and native kernel gap
+163	4e3e50df40ebcfa48d5ce50dfba1c0e9cf0a6040	855ce40745e5ea6f541a8e3eb1c9b2dfb04d9087	fix(pe): force systemctl show --all to include empty ControlGroup in GC scope proof
+164	9964d20a639783aaad3f2ce8747340f55343bb44	4e3e50df40ebcfa48d5ce50dfba1c0e9cf0a6040	fix(pe): force systemctl show --all to include empty ControlGroup in GC scope proof
+165	7393956f953fc216171018be0b88474199cf3ddc	9964d20a639783aaad3f2ce8747340f55343bb44	security(pe): reject PATH-injected user-owned systemctl during native scope attestation
+166	863dfbf8956760a687aeef188fc3be1e7627adbc	7393956f953fc216171018be0b88474199cf3ddc	test(pe): default scope cleanup rejects user-controlled systemctl from PATH
+167	4643e1b77d728ef19f83b406a3fb698e7d64fa25	863dfbf8956760a687aeef188fc3be1e7627adbc	security(pe): native descendant lifecycle requires Arch VM gate and empty verified cgroup
+168	ca69561001f8419b292f384b66122e20be670e61	4643e1b77d728ef19f83b406a3fb698e7d64fa25	test(pe): descendant smoke refuses direct non-VM calls and verifies empty scope after kill
+169	7868664c6890f00ea2b3f176779f6632e660bddd	ca69561001f8419b292f384b66122e20be670e61	security(pe): final VM gate requires recorded quiescent descendant scope and kernel-empty cgroup
+170	d1387e32ae15a9f69623808efcb12324fa93844d	7868664c6890f00ea2b3f176779f6632e660bddd	security(pe): native receipt requires actual descendant lifecycle proof and rejects malformed nested reports
+171	74f1d45449abc7a4e4b6c29656def4d6851f21ba	d1387e32ae15a9f69623808efcb12324fa93844d	test(pe): acceptance includes descendant cgroup cleanup receipt only after verified lifecycle
+172	c75f7d12c534cab103ca2f20693325f0260d0485	74f1d45449abc7a4e4b6c29656def4d6851f21ba	test(pe): receipt must reject absent, forged and populated descendant cleanup evidence
+173	a5577893300096c189420d3efa9735f0bde54dab	c75f7d12c534cab103ca2f20693325f0260d0485	security(pe): bind finalized cleanup proof to exact transient systemd scope name
+174	f05a8e028de49f8c43556ccc9a63854247b568a5	a5577893300096c189420d3efa9735f0bde54dab	security(pe): bind finalized cleanup proof to exact transient systemd scope name
+175	02decbfe38500bc03d3d3c3ab6de1da867eae891	f05a8e028de49f8c43556ccc9a63854247b568a5	security(pe): bind finalized cleanup proof to exact transient systemd scope name
+176	b2900da6413df4aac9ba4c1d9a8b6069f8cddd12	02decbfe38500bc03d3d3c3ab6de1da867eae891	security(pe): bind finalized cleanup proof to exact transient systemd scope name
+177	4223abc69bad9d75a8b6784cae9e8e0d9951488e	b2900da6413df4aac9ba4c1d9a8b6069f8cddd12	test(pe): synthetic cleanup receipts identify the exact tested systemd scope
+178	46d56c1b660ea4fe2a23e93f7ebb1b762176a933	4223abc69bad9d75a8b6784cae9e8e0d9951488e	test(pe): synthetic cleanup receipts identify the exact tested systemd scope
+179	fad27b3c3013d94abeeaaac86d14166a4d095b51	46d56c1b660ea4fe2a23e93f7ebb1b762176a933	test(pe): synthetic cleanup receipts identify the exact tested systemd scope
+180	461ce1b11cdafb623032978a380d7a2132320ad7	fad27b3c3013d94abeeaaac86d14166a4d095b51	test(pe): synthetic cleanup receipts identify the exact tested systemd scope
+181	f79385d695ddcc865bef137d603560c658c22ffe	461ce1b11cdafb623032978a380d7a2132320ad7	security(pe): final Arch VM acceptance binds cleanup evidence to each exact validated scope
+182	fa140909a9cea4ba27fa891593e852c6e5b44823	f79385d695ddcc865bef137d603560c658c22ffe	security(pe): immutable local receipt rejects scope name mismatch across lifecycle proofs
+183	7a5b6836fe93073c043150ca850a24039f444ce9	fa140909a9cea4ba27fa891593e852c6e5b44823	test(pe): native VM acceptance mocks bind each scoped cleanup proof to unit id
+184	4f08f78f1047a2debc5d795cfe237c7fad4736c8	7a5b6836fe93073c043150ca850a24039f444ce9	test(pe): local VM receipt refuses cleanup evidence replayed from another scope
+185	ff777493dbb13e0973e8e96974623ffc2f090c8a	4f08f78f1047a2debc5d795cfe237c7fad4736c8	test(pe): descendant scope lifecycle rejects populated cgroup and cross-scope cleanup replay
+186	e1d856e4757559150ac6a7c161dbdaaeb2155c9b	ff777493dbb13e0973e8e96974623ffc2f090c8a	security(pe): VM acceptance also requires systemd stop while the detached child was live
+187	710afc2d73bb18e1cf6d818cf48e7aadb2a0c9a1	e1d856e4757559150ac6a7c161dbdaaeb2155c9b	docs(pe): explain Arch VM descendant lifetime proof, exact scope binding and remaining native gap
+188	a010d8bb0cad7104c2f5277e9b526d4da9dd1848	710afc2d73bb18e1cf6d818cf48e7aadb2a0c9a1	security(pe): deny direct untrusted descendant worker modes outside disposable Arch VM
+189	cb92527508407f28483487186f8faea7099bb766	a010d8bb0cad7104c2f5277e9b526d4da9dd1848	test(pe): direct SIGTERM-resistant worker modes cannot run outside gated Arch VM
+190	0866edce31bc25631d319e8dadb5800042a9c353	cb92527508407f28483487186f8faea7099bb766	docs(pe): explain direct worker/grandchild CLI safety gate in Arch VM lifecycle
+191	1ab4d0098f061ec984f457aa284f75e24963ebe3	0866edce31bc25631d319e8dadb5800042a9c353	security(pe): require private, validated finite cgroup quotas before stopping synthetic detached child
+192	76e0fd9e7f721cb2821fbc8f505f86778d1a1b19	1ab4d0098f061ec984f457aa284f75e24963ebe3	test(pe): descendant proof uses private quota file validated before scope termination
+193	51524e02d3c1aa4e73f4f9851f96a7256fd70ce0	76e0fd9e7f721cb2821fbc8f505f86778d1a1b19	security(pe): require verified private finite-quota evidence in native descendant approval and receipt
+194	3fb7e910d3682c7970e3675dcced5a243aca5ce9	51524e02d3c1aa4e73f4f9851f96a7256fd70ce0	security(pe): require verified private finite-quota evidence in native descendant approval and receipt
+195	54194ce1029da0be3f77f3a176f3be06cee0eec1	3fb7e910d3682c7970e3675dcced5a243aca5ce9	test(pe): native VM fixtures require private measured cgroup quota receipt for descendants
+196	bd665fdeb7c7cb20fe5c589dfd92eeeeb041ffcb	54194ce1029da0be3f77f3a176f3be06cee0eec1	test(pe): native VM fixtures require private measured cgroup quota receipt for descendants
+197	d254df44a4f498ca812a848d2da18c2c2f99a8c3	bd665fdeb7c7cb20fe5c589dfd92eeeeb041ffcb	test(pe): reject native Arch receipt without finite private cgroup quota evidence
+198	892846269273924aef55065dc72ea9080a5c0e7e	d254df44a4f498ca812a848d2da18c2c2f99a8c3	docs(pe): native descendant attestation requires private finite quotas, VM-only workers, and empty scope
+199	b7b2dbde69797b086ba0c8a66e81e71d97a47219	892846269273924aef55065dc72ea9080a5c0e7e	test(pe): quota attestation precedes failed descendant termination as designed
+200	79a4aefc8eff75209c345b554407852573c6ace1	b7b2dbde69797b086ba0c8a66e81e71d97a47219	security(pe): read owner-only cgroup proof by bounded nofollow FD and corroborate all guard limits
+201	9041f5b0245e581ec3649fc2c836af5b7aeb1b06	79a4aefc8eff75209c345b554407852573c6ace1	security(pe): pin trusted quota parent directory and proof via no-follow dirfds
+202	95af0d1f717e5b57147e7b7ec76a382b0e96c888	9041f5b0245e581ec3649fc2c836af5b7aeb1b06	security(pe): use corroborated pre-sandbox kernel quotas in native acceptance
+203	27adb8318d19ef8dfce197cbdc24db306fe313f9	95af0d1f717e5b57147e7b7ec76a382b0e96c888	security(pe): use corroborated pre-sandbox kernel quotas in native acceptance
+204	f659886641015ac06e9b67589d8668bc2c7ed8e6	27adb8318d19ef8dfce197cbdc24db306fe313f9	security(pe): use corroborated pre-sandbox kernel quotas in native acceptance
+205	34303e04bd2187d3a35f191ce399400c93160f83	f659886641015ac06e9b67589d8668bc2c7ed8e6	security(pe): reject mismatch between cgroup guard stdout and immutable private quota proof
+206	d12919ad1a1bd78c80281cc40b943b8db9d1c727	34303e04bd2187d3a35f191ce399400c93160f83	security(pe): reject mismatch between cgroup guard stdout and immutable private quota proof
+207	e6e61dc86eac2a2dd0bf8d114a10c12f3c167f21	d12919ad1a1bd78c80281cc40b943b8db9d1c727	security(pe): reject mismatch between cgroup guard stdout and immutable private quota proof
+208	8355a532595991f85c3849981cb9cf004f34f2ae	e6e61dc86eac2a2dd0bf8d114a10c12f3c167f21	test(pe): native synthetic guard records include exact finite memory tasks and CPU budgets
+209	e890a984972c8fd6b7e8cf9ffdaffa5b560b30cb	8355a532595991f85c3849981cb9cf004f34f2ae	test(pe): native synthetic guard records include exact finite memory tasks and CPU budgets
+210	0818ca58fd2ef4d60d3a764b9f4b29544260ac64	e890a984972c8fd6b7e8cf9ffdaffa5b560b30cb	test(pe): native synthetic guard records include exact finite memory tasks and CPU budgets
+211	65e8e701a00152df9365e9f55d82f9f4d7c5398d	0818ca58fd2ef4d60d3a764b9f4b29544260ac64	test(pe): native synthetic guard records include exact finite memory tasks and CPU budgets
+212	413f6a690be441b731fc2345d43781abcacc633e	65e8e701a00152df9365e9f55d82f9f4d7c5398d	test(pe): reject duplicated cgroup proof keys, symlink directories and mismatched guard receipts
+213	c940bb8488095f43c9e3b9204918bc3bf01dafeb	413f6a690be441b731fc2345d43781abcacc633e	fix(pe): close raw directory FD safely without trying to fdopen a directory
+214	fa88083319148fd43c961fb576c2a204ce5d0b68	c940bb8488095f43c9e3b9204918bc3bf01dafeb	docs(pe): document atomic cgroup proof FD validation and exact guard receipt correlation
+215	62388c14ee13181393c2a85ee047e2c9ce625fa2	fa88083319148fd43c961fb576c2a204ce5d0b68	security(pe): main strict Ghidra runner now requires proven inactive and unpopulated systemd scope
+216	b66aaddc322db7f7283b98f488b3c2044b631ffa	62388c14ee13181393c2a85ee047e2c9ce625fa2	test(pe): main runner cleanup accepts collected scopes and rejects live, missing or mismatched cgroups
+217	8df4d8053d527d962a1a6c2bd4672a1a9e6e6901	b66aaddc322db7f7283b98f488b3c2044b631ffa	docs(pe): main strict runner now requires actual inactive/unpopulated systemd cgroup cleanup proof
+218	26aae015715a6cd335ea9bf30bd42f1486c80585	8df4d8053d527d962a1a6c2bd4672a1a9e6e6901	security(pe): native Arch acceptance receipt rejects unbounded quotas and replayed scope IDs across stages
+219	0aa329140b82d7e71831b9a3859b80efc472373e	26aae015715a6cd335ea9bf30bd42f1486c80585	test(pe): reject unbounded native quotas, duplicate scope reuse and forged JVM seccomp counters
+220	a02c48d5dd5b15374dbb2716ff5e651001e3ff46	0aa329140b82d7e71831b9a3859b80efc472373e	security(pe): native Arch VM CLI must pass full receipt policy even without evidence-output
+221	505dcae417f1fab70aa27f99e027f62d97d0b20a	a02c48d5dd5b15374dbb2716ff5e651001e3ff46	test(pe): CLI cannot emit native Arch PASS if strict receipt policy would reject it
+222	fb081ffcd97439edbeb091a04c752cb4413016ca	505dcae417f1fab70aa27f99e027f62d97d0b20a	docs(pe): native acceptance must validate all finite cgroup budgets and unique scopes before CLI PASS
+223	906f7ef63386525ede6c696f91246e2cf9b99fa3	fb081ffcd97439edbeb091a04c752cb4413016ca	security(pe): pin cgroup v2 event reads to nofollow directory FDs and reject unbounded or malformed kernel status
+224	2d9d6d546a2499372660b9c9ec9c312cc09b3ede	906f7ef63386525ede6c696f91246e2cf9b99fa3	test(pe): reject symlinked, oversized, truncated, and ambiguous kernel cgroup.events evidence
+225	c945f546491606d2c2038afd089573cc67279041	2d9d6d546a2499372660b9c9ec9c312cc09b3ede	test(pe): use real newline-terminated synthetic cgroup events for positive and rejection coverage
+226	f3320aadf13cc4aef864ee0bff7b51ab5d746cc8	c945f546491606d2c2038afd089573cc67279041	security(pe): reject missing/nonstring cgroup paths rather than interpreting them as collected scope
+227	22e6a1fb1a8a078eb2a909b7dbfbd040f49f194c	f3320aadf13cc4aef864ee0bff7b51ab5d746cc8	docs(pe): kernel cgroup.events attestation uses pinned no-follow directory FDs and bounded parsing
+228	2d1dff8171cdce17e4fc7daa7129b72db5f6f765	22e6a1fb1a8a078eb2a909b7dbfbd040f49f194c	security(pe): native Arch initial cgroup smoke now requires private quota and final systemd/kernel cleanup evidence
+229	b396d77dfbe3f2de8893122cf3bd8576b0b3c738	2d1dff8171cdce17e4fc7daa7129b72db5f6f765	test(pe): initial Arch cgroup smoke rejects fake stdout, absent private budgets and live scopes
+230	d5feec81684fbd09d5e21e85c2fb7afb063e9c58	b396d77dfbe3f2de8893122cf3bd8576b0b3c738	security(pe): gate risky Arch VM descendant tests on initial cgroup quota and cleanup proof
+231	8354ad164c46f7dd0aac0ee9d1f6afe111918a25	d5feec81684fbd09d5e21e85c2fb7afb063e9c58	security(pe): signed-off local receipt requires four separate finite, private and closed Arch cgroup lifecycles
+232	040c7b32d994158bd194051d74b1495ef4b3a20c	8354ad164c46f7dd0aac0ee9d1f6afe111918a25	test(pe): final native VM receipt requires independent initial cgroup lifecycle evidence and exact budget matching
+233	68385807f3751cdbd9a128aed406278790b91d0c	040c7b32d994158bd194051d74b1495ef4b3a20c	test(pe): invalid initial cgroup blocks risky descendant launch and full receipt retains first lifecycle
+234	f481063677e92be46e7628b1fa063a37254dc7ce	68385807f3751cdbd9a128aed406278790b91d0c	docs(pe): initial native Arch scope now requires private quotas and empty cgroup before descendants
+235	e0875431133347401f94fda98cda13671d90a9cb	f481063677e92be46e7628b1fa063a37254dc7ce	security(pe): add independent offline audit of unsigned native Arch receipt and exact source hashes
+236	b56633de3e0095cef3e66783bdeadcf1689e1fcd	e0875431133347401f94fda98cda13671d90a9cb	security(pe): include independent unsigned receipt verifier in source hash manifest
+237	98686b9f51b85b48f92efcaa932a2a313b025749	b56633de3e0095cef3e66783bdeadcf1689e1fcd	test(pe): independent receipt audit rejects tampered reports, forged SHA, symlinks and oversized input
+238	3e24f1b66f1d141f9789b789ac0f764c1a8979b7	98686b9f51b85b48f92efcaa932a2a313b025749	docs(pe): independent offline receipt review, reproducible source hashes and explicit non-attestation limits
+239	cf16387f9cc3e2445040327b49a55188d64bf1f7	3e24f1b66f1d141f9789b789ac0f764c1a8979b7	docs(pe): render native receipt reviewer command and code references correctly
+240	26095f9a9136781d4bcba66fa9416401196949b2	cf16387f9cc3e2445040327b49a55188d64bf1f7	fix(pe): refuse symlink ancestors in native VM receipts and source hashes
+241	db031bd97c8abac51d0b96fbe0256098e061249d	26095f9a9136781d4bcba66fa9416401196949b2	fix(pe): require complete Arch VM isolation and Ghidra identity evidence in receipts
+242	308aba306dffc9435d467876f1d84fb341ff7832	db031bd97c8abac51d0b96fbe0256098e061249d	fix(pe): pin Ghidra integrity verification to nofollow descriptors
+243	d9a98f2ee29c31417b95e068e8480c4ef7f870f1	308aba306dffc9435d467876f1d84fb341ff7832	test(pe): preserve explicit symlink denial diagnostics for Ghidra integrity
+244	62e4a1d63f83a156ced908d1ca6855d72ec41737	d9a98f2ee29c31417b95e068e8480c4ef7f870f1	feat(pe): bind unsigned Arch VM receipts to an external reviewer challenge
+245	df7a2b47f29f613a0e4309ffaed2152c631a19ad	62e4a1d63f83a156ced908d1ca6855d72ec41737	fix(pe): recognize canonical 256-bit reviewer challenges
+246	3a0a54f1d4980cffe460a2a96bbc129b3aa30d2c	df7a2b47f29f613a0e4309ffaed2152c631a19ad	fix(pe): pin JVM seccomp and cgroup proof reads to nofollow directory descriptors
+247	0f262fb66c44f782c89d72fd2b2391d1e1f819e8	3a0a54f1d4980cffe460a2a96bbc129b3aa30d2c	test(pe): make private cgroup proof fixtures and drift check deterministic
+248	abd5f4641d453a3a5a0bc68510b8c31d31cd2ab7	0f262fb66c44f782c89d72fd2b2391d1e1f819e8	fix(pe): cross-check all native scope cleanup receipts for internal contradictions
+249	6350a2e5adb3d86c4dcf5ba127585775b000f13a	abd5f4641d453a3a5a0bc68510b8c31d31cd2ab7	fix(pe): require matching Ghidra function inventories across native stages
+250	164e502c858828bb97a6d8f99ade231060dc6e27	6350a2e5adb3d86c4dcf5ba127585775b000f13a	test(pe): write proper multiline Ghidra version fixture
+251	4c4d9848bc15ae0617eb54334381ab0d7ab92f67	164e502c858828bb97a6d8f99ade231060dc6e27	fix(pe): fail closed on contradictory cgroup and seccomp stdout receipts
+252	2d6fdb340a0b44088db6597970847488ede9db42	4c4d9848bc15ae0617eb54334381ab0d7ab92f67	fix(pe): reject unsupported security claims in native Arch VM report schema
+253	ba490f8e894cd2c79d2fa26c14b19f9e0ede8423	2d6fdb340a0b44088db6597970847488ede9db42	test(pe): deterministically change JVM proof timestamp in race regression
+254	4c90d54d39aa374cfec80d58a4ab2893f265c208	ba490f8e894cd2c79d2fa26c14b19f9e0ede8423	fix(pe): refuse FIFO receipt and source inputs before blocking open
+255	bf50787e859add54cdee64dca2c88de9f6bd4b60	4c90d54d39aa374cfec80d58a4ab2893f265c208	fix(pe): enforce Linux CFS cpu.max bounds from guard through offline receipts
+256	3939df4f40c9f3f331c104dc4ff09b36776b101f	bf50787e859add54cdee64dca2c88de9f6bd4b60	test(pe): cover impossible CFS quota periods in three verification layers
+257	950e728d4014f1c12410e8bb2aa808de19396c2f	3939df4f40c9f3f331c104dc4ff09b36776b101f	fix(pe): snapshot validated report before receipt hashing and embedding
+258	608249a507180eab6c55c20a30ff40c7be29eb8f	950e728d4014f1c12410e8bb2aa808de19396c2f	test(pe): ensure native receipts keep canonical validated snapshots
+259	d203a93050fc7b791b3a94d3cce4ebe17055d3b6	608249a507180eab6c55c20a30ff40c7be29eb8f	fix(pe): reject over-nested local receipt JSON as controlled review failure
+260	3734216a937f21665012452a22bf67a1c6212deb	d203a93050fc7b791b3a94d3cce4ebe17055d3b6	docs(pe): document PE-S1.32 canonical receipt snapshot and limitations
+261	fe580b0da177e134b8bced4bf96980fb31121aea	3734216a937f21665012452a22bf67a1c6212deb	test(pe): identify receipt snapshot regression tests as PE-S1.32
+262	4850a030cb3295b81439b540ac2bde172744d399	fe580b0da177e134b8bced4bf96980fb31121aea	fix(pe): publish private Arch VM receipts atomically after fsync
+263	1c68dd01f0d52122dbff35258627d010e1c53815	4850a030cb3295b81439b540ac2bde172744d399	feat(pe): conservative opt-in cleanup of stale private receipt stages
+264	b6f9973b616d39b84a593a66b0e2ab18a3fe94dd	1c68dd01f0d52122dbff35258627d010e1c53815	fix(pe): serialize private receipt cleanup and writes with fail-closed directory flock
+265	13335238007ed9efa29498253317c67f34663999	b6f9973b616d39b84a593a66b0e2ab18a3fe94dd	fix(pe): pin receipt and manifest filenames during offline review
+266	d453f0ce27b70f1693cb07a246f0d0d6423383cd	13335238007ed9efa29498253317c67f34663999	feat(pe): allow offline reviewers to pin an earlier receipt SHA-256
+267	e99d4a9c9077ece342f2676321c33d4ac4f7322e	d453f0ce27b70f1693cb07a246f0d0d6423383cd	security(pe-s1.38): reject hardlinked private acceptance receipts
+268	557c3c8b08ef0a7d19a1860523ad51bb521ba5e6	e99d4a9c9077ece342f2676321c33d4ac4f7322e	test(pe-s1.38): cover hardlinks before, during and after receipt review
+269	da80c2f50074ecc86805dcf2c3e18282dabfd44a	557c3c8b08ef0a7d19a1860523ad51bb521ba5e6	docs(pe-s1.38): explain single-link receipt invariant and remaining limits
+270	ce50756ade3b4f26eade9545e20420fc00951b3d	da80c2f50074ecc86805dcf2c3e18282dabfd44a	security(pe-s1.39): pin intermediate manifest directories through offline read
+271	38ab3636e8e5d1d2aca70e0aaed045455f8c2f8e	ce50756ade3b4f26eade9545e20420fc00951b3d	test(pe-s1.39): reject manifest directory renames and symlink races
+272	13ba5aecb6665d40ed07ea05d99e36e176b8e12f	38ab3636e8e5d1d2aca70e0aaed045455f8c2f8e	docs(pe-s1.39): explain descriptor-pinned intermediate source directories
+273	0f3979a7e5c8b851389fce71d0bc2ee518c3bd28	13ba5aecb6665d40ed07ea05d99e36e176b8e12f	security(pe-s1.40): verify checkout absolute ancestor identities while reading sources
+274	c25ba820498bd27284e5923d52ae6995cc87dfd1	0f3979a7e5c8b851389fce71d0bc2ee518c3bd28	test(pe-s1.40): regression for absolute checkout ancestors and symlink replacement
+275	30e323149bbdb2f5aab319e0edb8218b66dc8e2a	c25ba820498bd27284e5923d52ae6995cc87dfd1	docs(pe-s1.40): document absolute ancestor identity gate and its limits
+276	973e8eeea134a9403e1e6fd90a93ebcc7dc5563a	30e323149bbdb2f5aab319e0edb8218b66dc8e2a	security(pe-s1.41): double-check whole source manifest with inode identities
+277	5034b65e4035355381166c6fd45dc310b4f8d684	973e8eeea134a9403e1e6fd90a93ebcc7dc5563a	test(pe-s1.41): reject late source mutations and identical inode swaps
+278	68e704bec72e8756107da7bc6bd8c450f1bdf78f	5034b65e4035355381166c6fd45dc310b4f8d684	docs(pe-s1.41): explain whole-manifest double-pass integrity and limitations
+279	6f778c9a1a2a82bd510e4e183cd23840077be1c9	68e704bec72e8756107da7bc6bd8c450f1bdf78f	security(pe-s1.42): opt-in fail-closed readonly mount view for offline source review
+280	9c998855cbcc1a73e40c55ff7defc21e5e4f6546	6f778c9a1a2a82bd510e4e183cd23840077be1c9	test(pe-s1.42): fail-closed source mounts and readonly view regression cases
+281	bef916cd48c076a5ad76c112577e8a636aeebd9a	9c998855cbcc1a73e40c55ff7defc21e5e4f6546	docs(pe-s1.42): clarify read-only source view policy and limits
+282	4962bacb8d515c98b28f5188876d8cba38ec13f3	bef916cd48c076a5ad76c112577e8a636aeebd9a	test(pe-s1.43): run actual readonly, writable and nested bind policy probes in Bubblewrap
+283	d33e2be005450ed55a2194184d9a41fecd96eb7f	4962bacb8d515c98b28f5188876d8cba38ec13f3	ci(pe-s1.43): gate real Bubblewrap source mount tests before seccomp/Ghidra
+284	d10683ca69aa0023ea7759ae87d911662edb1f73	d33e2be005450ed55a2194184d9a41fecd96eb7f	docs(pe-s1.43): distinguish real Bubblewrap bind evidence from Arch VM attestation
+285	84f9f363017e9d7a69d618deab6f6954b1c4fc05	d10683ca69aa0023ea7759ae87d911662edb1f73	test(pe-s1.44): complete signed-offline receipt CLI on real readonly Bubblewrap source mounts
+286	f91ca44e1b82cc9138194aa62c9635d6f15dde54	84f9f363017e9d7a69d618deab6f6954b1c4fc05	ci(pe-s1.44): enforce six real full-receipt CLI mount and pin scenarios
+287	fe81fac5c11a62d1c342192581b41453499450d4	f91ca44e1b82cc9138194aa62c9635d6f15dde54	docs(pe-s1.44): document full receipt readonly integration and non-attestation caveats
+288	a47df3dd23d0de121e0b7ca04c631befe3e75414	fe81fac5c11a62d1c342192581b41453499450d4	docs(pe-s1.44): render inline evidence paths as code
+289	d08d5d1bb11a6f135ab4726a039294d63eef9b2b	a47df3dd23d0de121e0b7ca04c631befe3e75414	fix(pe-s1.44): include offline receipt validator import dependencies inside sandbox
+290	61d0a3e439d1de95c954cdb540fb38a138842408	d08d5d1bb11a6f135ab4726a039294d63eef9b2b	security(pe-s1.45): offline reviewer-pinned Git source checkout preflight
+291	8d1eb60892ea30c34cdf2b5f7441c8fc204ed17f	61d0a3e439d1de95c954cdb540fb38a138842408	security(pe-s1.45): gate native acceptance on reviewer-selected clean Git commit
+292	df50b2d42890005403ae083f45bf5536ac1f1843	8d1eb60892ea30c34cdf2b5f7441c8fc204ed17f	fix(pe-s1.45): keep Git checkout pin outside strict native receipt v2
+293	d5a6357d277534032d5901a6900ad31e222a8c28	df50b2d42890005403ae083f45bf5536ac1f1843	test(pe-s1.45): reviewer checkout pin, dirty tree and native run gates
+294	d159acf3c7e2a280379ae6b7b6a8f2cec9e2b767	d5a6357d277534032d5901a6900ad31e222a8c28	security(pe-s1.45): bind reviewer checkout gate module into v2 source manifest
+295	a8fc799373066801f1c2adfa7733c8b46a70d6eb	d159acf3c7e2a280379ae6b7b6a8f2cec9e2b767	ci(pe-s1.45): exercise real clean Git commit pin and fail-closed VM gate tests
+296	332f5417e5f2b26c4505edb25f33d7225444f4f7	a8fc799373066801f1c2adfa7733c8b46a70d6eb	docs(pe-s1.45): two-party native Arch VM review runbook without false attestation
+297	621a7ea8925bbcd79710cdbf9cd704355ec47220	332f5417e5f2b26c4505edb25f33d7225444f4f7	docs(pe-s1.45): link explicit independent Arch VM review protocol
+298	8c78c9da89ace4a2f1cc12d236c995e6b968c2d4	621a7ea8925bbcd79710cdbf9cd704355ec47220	fix(pe-s1.45): keep native checkout preflight from generating Python bytecode
+299	5b3016eda64282d5c1eb9a8bd77b7933696c56b5	8c78c9da89ace4a2f1cc12d236c995e6b968c2d4	fix(pe-s1.45): keep native checkout preflight from generating Python bytecode
+300	12d8f3ee3466feb333d1abb64bd91349308baacb	5b3016eda64282d5c1eb9a8bd77b7933696c56b5	ci(pe-s1.45): pin clean Git checkout first, run Python without bytecode cache
+301	f409b6c5bda1e75a36ac96848990122ea7bcd5e5	12d8f3ee3466feb333d1abb64bd91349308baacb	docs(pe-s1.45): avoid Python bytecode side effects in clean VM checkout
+302	fceaa03fe39f5a41b638a08748961f4aa8652e83	f409b6c5bda1e75a36ac96848990122ea7bcd5e5	security(pe-s1.46): reject ignored checkout artifacts, Git symlinks and gitlinks
+303	752bccafe686283ac02cdc2b72000ac4bf8df111	fceaa03fe39f5a41b638a08748961f4aa8652e83	test(pe-s1.46): rejected ignored artifacts, gitlinks, symlinks and unmerged index
+304	8805b22893ed8543865c6b4de524669b0ae75fa2	752bccafe686283ac02cdc2b72000ac4bf8df111	security(pe-s1.46): revalidate reviewer checkout pin after native run before receipt
+305	d55d21d5246a64a71d89b28b6a027d3e91a457c0	8805b22893ed8543865c6b4de524669b0ae75fa2	test(pe-s1.46): real Git ignored and symlink cases plus post-run receipt refusal
+306	12422f05188924236691c2c829fc4dec11463a5a	d55d21d5246a64a71d89b28b6a027d3e91a457c0	docs(pe-s1.46): require no ignored artifacts, regular tracked sources and post-run pin
+307	11f1533083d85845242f5b148a13688e1cd06575	12422f05188924236691c2c829fc4dec11463a5a	test(pe-s1.46): use real newline-separated gitignore rules in Git regression
+308	a83490c79b467fbb481693feedac1d8253686382	11f1533083d85845242f5b148a13688e1cd06575	security(pe-s1.47): separately pinned operator stdout and receipt handoff checker
+309	7e4ad0103c3895b8ce5a256572f8aef35fee7bc5	a83490c79b467fbb481693feedac1d8253686382	test(pe-s1.47): receipt and operator two-pin correlation without fake VM attestation
+310	d77a7d0cfa689b2d1ee57f66641bc3669916eb65	7e4ad0103c3895b8ce5a256572f8aef35fee7bc5	security(pe-s1.47): include independent handoff reviewer in receipt source hashes
+311	5b7fc64a066b21ba89968f79662aa777460c8e5d	d77a7d0cfa689b2d1ee57f66641bc3669916eb65	ci(pe-s1.47): gate offline two-pin operator handoff regression tests in both jobs
+312	b490e947e99918b57e297310a753bbc6edeed224	5b7fc64a066b21ba89968f79662aa777460c8e5d	test(pe-s1.47): validate full operator handoff in real readonly Bubblewrap with Git
+313	1dfbd658b6eb089779763a158e99f922e182685b	b490e947e99918b57e297310a753bbc6edeed224	test(pe-s1.47): preserve escaped JSON strings when emitting independent operator data
+314	85bb1594a6383c99843b1ac71496ad5610c89863	1dfbd658b6eb089779763a158e99f922e182685b	ci(pe-s1.47): require real Bubblewrap operator handoff and fail-closed negatives
+315	1224e8bc87c4ce1a079604fae3be3f985d640c19	85bb1594a6383c99843b1ac71496ad5610c89863	docs(pe-s1.47): independent two-pin operator handoff review instructions
+316	6267e01e5d18992da75f52da1940f05f1d46d7bc	1224e8bc87c4ce1a079604fae3be3f985d640c19	security(pe-s1.48): reviewer-held custody index with bounded artifact hash review
+317	feff5dc8ada2a38f4574f54d7b356ef10e1dab34	6267e01e5d18992da75f52da1940f05f1d46d7bc	test(pe-s1.48): twelve fail-closed tests for pinned four-artifact custody review
+318	bb5ef338743581cf17dd15ba4ff381cec43ea010	feff5dc8ada2a38f4574f54d7b356ef10e1dab34	security(pe-s1.48): bind custody reviewer source into v2 evidence manifest
+319	f9434bab4f667887c5ed15d681399524d2ff05f2	bb5ef338743581cf17dd15ba4ff381cec43ea010	ci(pe-s1.48): gate twelve private custody manifest regression tests on both runners
+320	26715ba5055dde2c94a46cc66ea03568512b96a3	f9434bab4f667887c5ed15d681399524d2ff05f2	test(pe-s1.48): exercise pinned four-artifact custody in real readonly Bubblewrap
+321	61b2b7fb7089a54a89d957fe24872e89311037ce	26715ba5055dde2c94a46cc66ea03568512b96a3	fix(pe-s1.48): use canonical operator-output artifact name in real custody fixture
+322	fa8c619beaab39684dc5b9ba3fabd1af94608a6b	61b2b7fb7089a54a89d957fe24872e89311037ce	ci(pe-s1.48): validate real readonly custody inventory with three mandatory scenarios
+323	5e629f00bb3de8bfee551b632ba182d2813a1378	fa8c619beaab39684dc5b9ba3fabd1af94608a6b	docs(pe-s1.48): strict four-artifact reviewer custody index and untrusted guest logs
+324	aaa980d975f58df1eeaa8021046d9c20836cc2f0	5e629f00bb3de8bfee551b632ba182d2813a1378	security(pe-s1.49): verify pinned OpenSSH Ed25519 detached custody witness signature
+325	a58c5e2c4d97024ead09a34b8392c108dac2e0fd	aaa980d975f58df1eeaa8021046d9c20836cc2f0	test(pe-s1.49): witness custody Ed25519 detached signature and fail-closed regressions
+326	fef640777bf7fff3cfe369f4105c38811274565b	a58c5e2c4d97024ead09a34b8392c108dac2e0fd	security(pe-s1.49): cover signed custody acknowledgement verifier in source manifest
+327	c1e8b569ee87b2c8b37730514a2990921009d854	fef640777bf7fff3cfe369f4105c38811274565b	ci(pe-s1.49): require real OpenSSH signature verification and regressions on Ubuntu
+328	4b48abf9f7e6f234187f1153d845d0f216d19c4c	c1e8b569ee87b2c8b37730514a2990921009d854	docs(pe-s1.49): detached Ed25519 witness signature protocol without VM claim
+329	52d9c2be990217e26ddfb3c418b2c366badd0d4e	4b48abf9f7e6f234187f1153d845d0f216d19c4c	fix(pe-s1.49): avoid recursive custody mock and pin signer hash before deleting signature
+330	3e4541500f76998321abd6d15abbf2b9fb77a26a	52d9c2be990217e26ddfb3c418b2c366badd0d4e	security(pe-s1.50): require reviewer-pinned active key policy with revocation and revision checks
+331	d7e2e2068acef02ea5053047e3c42227626a0b7e	3e4541500f76998321abd6d15abbf2b9fb77a26a	test(pe-s1.50): active suspended revoked and real Ed25519 witness key rotation
+332	7e0aa1f049a564279289363767978982a98b4ec0	d7e2e2068acef02ea5053047e3c42227626a0b7e	security(pe-s1.50): bind key trust lifecycle verifier to v2 evidence source manifest
+333	290a2267b0e09577f2c57afadcdd90bab8609bb7	7e0aa1f049a564279289363767978982a98b4ec0	ci(pe-s1.50): test active revoked suspended keys and real OpenSSH rotation
+334	3be793d1e90850b22c92640582d3ca91669cdcc6	290a2267b0e09577f2c57afadcdd90bab8609bb7	docs(pe-s1.50): reviewer key lifecycle protocol with external policy and rollback limits
+335	2d59ff3bc7bed6898522cd6c17265275672cdab5	3be793d1e90850b22c92640582d3ca91669cdcc6	security(pe-s1.51): support purpose-bound reviewer policy namespace in SSH verifier
+336	d4f82b48bbdbc8dff812d3f1a2fcc87f5d56e5d9	2d59ff3bc7bed6898522cd6c17265275672cdab5	security(pe-s1.51): require distinct Ed25519 reviewer signature on witness trust policy
+337	b4a4533877045bad5b3bb1d9b1fb585f1ace2286	d4f82b48bbdbc8dff812d3f1a2fcc87f5d56e5d9	test(pe-s1.51): distinct reviewer and witness signature real OpenSSH dual-control
+338	aa2e734fcc3f70052b07fffa3d371b1667f900ab	b4a4533877045bad5b3bb1d9b1fb585f1ace2286	test(pe-s1.51): assert chained fail-closed errors and re-sign updated policy
+339	582cd50a26df6ac9054e50e8854e5abd74c393ca	aa2e734fcc3f70052b07fffa3d371b1667f900ab	security(pe-s1.51): include two-party trust verifier in v2 source manifest
+340	c89debaa8dc12071e806ce32f872810ab04fe1b1	582cd50a26df6ac9054e50e8854e5abd74c393ca	ci(pe-s1.51): require two-key independent namespace signature tests on Arch and Ubuntu
+341	2c1ce8ea1114d61ee155dc7dc8d2e9ebcb0b09e0	c89debaa8dc12071e806ce32f872810ab04fe1b1	docs(pe-s1.51): independent reviewer signature workflow and limitations of two keys
+342	d023e0c5c4bd1f13bd828b1f917ed3bb4f35795e	2c1ce8ea1114d61ee155dc7dc8d2e9ebcb0b09e0	fix(pe-s1.51): resolve legacy SSH namespace dynamically without weakening new purpose scope
+343	fc34c9622ab61c6fa367d0489988a15999f7803a	d023e0c5c4bd1f13bd828b1f917ed3bb4f35795e	security(pe-s1.52): bounded native Arch VM observation with clean Git and private no-overwrite evidence
+344	bed0f6816a453c9a8dcc64622bcf80bed4a09c3e	fc34c9622ab61c6fa367d0489988a15999f7803a	test(pe-s1.52): native gate rejection, sanitized observations and no-overwrite private publication
+345	18310ded9cbebd4b10c9cbe1e2afa3fe2cd9d029	bed0f6816a453c9a8dcc64622bcf80bed4a09c3e	security(pe-s1.52): bind native VM observation collector to v2 source manifest
+346	c27bb2a3f7f3aa5dc1a21ca1395031d206a1730e	18310ded9cbebd4b10c9cbe1e2afa3fe2cd9d029	ci(pe-s1.52): test observer fail-closed contracts and reject real Ubuntu non-VM runtime
+347	c1a7ae8eb2e6d5beeedcd49e25560b44bd930c1a	c27bb2a3f7f3aa5dc1a21ca1395031d206a1730e	docs(pe-s1.52): guest observation collector and private handoff procedure
+348	0e7e9a7a0d8968ca0e09f393e230fd857e447fcb	c1a7ae8eb2e6d5beeedcd49e25560b44bd930c1a	fix(pe-s1.52): permit empty root cgroup subtree controls without weakening controller checks
+349	692cdb0ef5f59aa0223e9da16e7c244c27864b21	0e7e9a7a0d8968ca0e09f393e230fd857e447fcb	test(pe-s1.52): distinguish empty cgroup subtree setting from missing controllers
+350	357796220e8c0fd8bcf7b7a36baa76bfabfe0569	692cdb0ef5f59aa0223e9da16e7c244c27864b21	docs(pe-s1.52): document empty cgroup subtree control and sixteen regressions
+351	8c506db00c0af8af513ac29c8bbdcf5c1df25b6f	357796220e8c0fd8bcf7b7a36baa76bfabfe0569	security(pe-s1.53): strict offline cross-check of guest observations against reviewer-pinned custody
+352	e02f9dfb3f7e52e3c8dd63939d6f18c73df148d6	8c506db00c0af8af513ac29c8bbdcf5c1df25b6f	test(pe-s1.53): prove strict observation-to-custody binding and reject replayed or forged logs
+353	443d046e64d63d37dfb9ce0492ebd806dc1e009b	e02f9dfb3f7e52e3c8dd63939d6f18c73df148d6	security(pe-s1.53): hash structured observation reviewer with source manifest
+354	104a24aaf902f6021420b7c3a646261bbb652178	443d046e64d63d37dfb9ce0492ebd806dc1e009b	ci(pe-s1.53): require structured guest observation custody regression tests
+355	fec666f909457ba618863b23eaa792fa6d95c14d	104a24aaf902f6021420b7c3a646261bbb652178	ci(pe-s1.53): require structured guest observation custody regression tests
+356	5a3f88d5be4b24cbe44999409516cb2796511fe7	fec666f909457ba618863b23eaa792fa6d95c14d	security(pe-s1.53): keep offline reviewer independent of guest execution preflight imports
+357	3126b3fd869528dc8a4234c30a9828d27deff13e	5a3f88d5be4b24cbe44999409516cb2796511fe7	test(pe-s1.53): exercise structured guest logs and rehashed replay in genuine readonly Bubblewrap
+358	f26fe6e8e07627768d55b704f513cb142ec67f8c	3126b3fd869528dc8a4234c30a9828d27deff13e	ci(pe-s1.53): gate three real readonly observation custody scenarios
+359	1a63b58fd0c788178c61fc324349d74e1a87505d	f26fe6e8e07627768d55b704f513cb142ec67f8c	docs(pe-s1.53): strict optional guest-log correlation and non-attestation boundaries
+360	2978d851d544af79d125448bd3c9c98947a76307	1a63b58fd0c788178c61fc324349d74e1a87505d	security(pe-s1.54): require same-pinned guest custody and independent reviewer witness signatures end-to-end
+361	f6585362716e7ffa2ff7a6f05b5f5039abbad576	2978d851d544af79d125448bd3c9c98947a76307	test(pe-s1.54): enforce cross-signed end-to-end observation custody and claimed time order
+362	f37a0bd0254a64900dfc35347b7b165a6935a072	f6585362716e7ffa2ff7a6f05b5f5039abbad576	security(pe-s1.54): bind full cross-signed evidence review into source hashes
+363	2ba6a6b6f1475df75c298330329f7bfbfcfd5150	f37a0bd0254a64900dfc35347b7b165a6935a072	ci(pe-s1.54): require full signed guest evidence review on Ubuntu
+364	12ef8442f13d45635289d692dbb84f0ca39bd928	2ba6a6b6f1475df75c298330329f7bfbfcfd5150	ci(pe-s1.54): gate signed guest review on Arch userspace
+365	57491cce22d30cfd9749da9d9912923ee8edcb1a	12ef8442f13d45635289d692dbb84f0ca39bd928	docs(pe-s1.54): full signed structured guest custody handoff and clock limits
+366	152cc0e99c178ce33c8ea65bed7c3afff2dd02fb	57491cce22d30cfd9749da9d9912923ee8edcb1a	test(pe-s1.55): real readonly Bubblewrap review with two Ed25519 signers
+367	ab114c060d13450cc82faba6c5ff4ac30433e99e	152cc0e99c178ce33c8ea65bed7c3afff2dd02fb	ci(pe-s1.55): gate actual readonly signed reviewer integration on Ubuntu
+368	c862b941519efc118bb7f8ec1421a5d8a10cbb1e	ab114c060d13450cc82faba6c5ff4ac30433e99e	docs(pe-s1.55): scope and limitations of real signed readonly test
+369	ac2fc48db6e4b2b6afb2a65b661b861f1d39aec4	c862b941519efc118bb7f8ec1421a5d8a10cbb1e	fix(pe-s1.55): use required UTC Z format for signed witness receipt
+370	4b31735f0de6f2f7d1ba21124437af06a482c89c	ac2fc48db6e4b2b6afb2a65b661b861f1d39aec4	test(pe-s1.55): diagnose synthetic CI failure without weakening reviewer rejection
+371	997e92cb827f99643df943cf3f41802c569c0f64	4b31735f0de6f2f7d1ba21124437af06a482c89c	test(pe-s1.55): inspect OpenSSH verification stderr in synthetic-only CI
+372	c66b1d174d00147b2de7f32c28350bc28f54585f	997e92cb827f99643df943cf3f41802c569c0f64	fix(pe-s1.55): supply synthetic passwd/group to isolated OpenSSH verifier
+373	a8e782153b3c6922022d5457ce12ba4440d65202	c66b1d174d00147b2de7f32c28350bc28f54585f	test(pe-s1.56): verify distinct signature roles and unmounted private keys in real Bubblewrap
+374	e1b53ffb321ba20e761dd96411be230b2324f6a3	a8e782153b3c6922022d5457ce12ba4440d65202	ci(pe-s1.56): gate eight real signed readonly and key-separation scenarios
+375	3b85172dd9f2a4a7a4e421dbfbe95d248772a3e0	e1b53ffb321ba20e761dd96411be230b2324f6a3	docs(pe-s1.56): real Bubblewrap role-boundary and private-key isolation tests
+376	49bcd5df2a3d9b0df5da5aa59ece79a5640381a2	3b85172dd9f2a4a7a4e421dbfbe95d248772a3e0	feat(pe-s1.57): fail-closed release guard for signed-but-not-attested Arch evidence
+377	0fb4480e4379b2aeee95adde1a633cc59ae0b727	49bcd5df2a3d9b0df5da5aa59ece79a5640381a2	test(pe-s1.57): fail-closed local signed proof release scenarios
+378	87ec3dffc4c9580f7f825c615f18753c1dda7806	0fb4480e4379b2aeee95adde1a633cc59ae0b727	security(pe-s1.57): pin the release guard in native Arch evidence source manifest
+379	56609d219ba89925b7c13f53142d36be54a3cabc	87ec3dffc4c9580f7f825c615f18753c1dda7806	test(pe-s1.57): hold real signed Bubblewrap review and reject forged VM promotion
+380	e3f2d2ade39417b135cd18033e479de9953eac17	56609d219ba89925b7c13f53142d36be54a3cabc	ci(pe-s1.57): assert real Bubblewrap signed result cannot authorize VM release
+381	55c87d8120fbfffb50db276e880a9325bbf4eb82	e3f2d2ade39417b135cd18033e479de9953eac17	docs(pe-s1.57): describe signed-evidence release HOLD and independent Arch VM runbook
+382	db7f99d182ae8abd40c808cba19d0c5d5c5c2e52	55c87d8120fbfffb50db276e880a9325bbf4eb82	feat(pe-s1.58): read-only native Arch VM acceptance preflight with external pins
+383	604364f98ace3d37bac0e9818cfe4c907b32b35c	db7f99d182ae8abd40c808cba19d0c5d5c5c2e52	test(pe-s1.58): 18 native readiness fail-closed and Ubuntu refusal cases
+384	2d0d584e8b67891d9e8e66e84ff5112a4eba9734	604364f98ace3d37bac0e9818cfe4c907b32b35c	hardening(pe-s1.58): require full user-systemd and exact Git pin contracts
+385	5ca470d7928ecb3bdd0a31324c63fd8011118654	2d0d584e8b67891d9e8e66e84ff5112a4eba9734	security(pe-s1.58): include native readiness preflight in source custody manifest
+386	477dae6dc223a16460c6f10a994dd3f54263835f	5ca470d7928ecb3bdd0a31324c63fd8011118654	ci(pe-s1.58): 18 safe preflight contracts and real Ubuntu non-VM refusal
+387	7acde11fe37980713b921b463045868389e866a3	477dae6dc223a16460c6f10a994dd3f54263835f	docs(pe-s1.58): safe manual Arch VM preflight and independent reviewer protocol
+388	7412d79fe1a734e59314c36e64411ad28ca5e25f	7acde11fe37980713b921b463045868389e866a3	docs(pe-s1.58): render native Arch preflight shell commands correctly
+389	2f71ca71886a5c2abfbec50e1381ad7643243a4f	7412d79fe1a734e59314c36e64411ad28ca5e25f	ci(pe-s1.58): deny Arch container VM identity in real userspace job
+390	807d5a08fdc03b071308b4d2201e879d1a26cb62	2f71ca71886a5c2abfbec50e1381ad7643243a4f	hardening(pe-s1.58): require typed self-report contracts from all preflight stages
+391	8f5e81f5d955a97d8630e522b1628ec4ea42e2be	807d5a08fdc03b071308b4d2201e879d1a26cb62	security(pe-s1.59): mandatory strict readiness gate before reviewer-pinned VM workloads
+392	7d942e593c2e1a6a923334d2d1dcbb88462b7b9d	8f5e81f5d955a97d8630e522b1628ec4ea42e2be	test(pe-s1.59): enforce reviewer-pinned preflight before native workloads and receipts
+393	2e2da556cf9e1e61d121ffe67136ffdcbcb12d7f	7d942e593c2e1a6a923334d2d1dcbb88462b7b9d	ci(pe-s1.59): run mandatory reviewer-pinned readiness contracts on Ubuntu and Arch userspace
+394	d35d6797f5e93ce1be43db4b68c5022706590797	2e2da556cf9e1e61d121ffe67136ffdcbcb12d7f	docs(pe-s1.59): require preflight inside reviewer-pinned native acceptance route
+395	76cf780d5f4a3f231d65f7db135e4953570784c7	d35d6797f5e93ce1be43db4b68c5022706590797	test(pe-s1.59): preserve historical checkout race tests through mocked readiness gate
+396	6f4b5a33f83c9073e7fb901432b8c4e2629aa08a	76cf780d5f4a3f231d65f7db135e4953570784c7	feat(pe-s1.60): reviewer-issued random request and pinned offline custody correlation
+397	9f135c36b25c7e27fdfbc8a7e2a69ebd7ea0f1eb	6f4b5a33f83c9073e7fb901432b8c4e2629aa08a	fix(pe-s1.60): match explicit local custody verifier status contract
+398	2629a1fbae965bcf18e2d6be1cce5ca218916b77	9f135c36b25c7e27fdfbc8a7e2a69ebd7ea0f1eb	test(pe-s1.60): reviewer challenge issuance and custody refusal contracts
+399	a10c48f7a49ce66b78c80c0f16d7140593e666aa	2629a1fbae965bcf18e2d6be1cce5ca218916b77	security(pe-s1.60): pin reviewer request tool in Arch VM evidence source manifest
+400	1c524edb2974e0c7f42fd4102efb2c47eeb54928	a10c48f7a49ce66b78c80c0f16d7140593e666aa	ci(pe-s1.60): test real challenge issuance, external-pin rejection and contract matrix
+401	afed2620afb66c2348172c98d4353144c813d1be	1c524edb2974e0c7f42fd4102efb2c47eeb54928	docs(pe-s1.60): independent reviewer request and local custody cross-check runbook
+402	4b22ef74fba217da672ba6174082859c9b02693f	afed2620afb66c2348172c98d4353144c813d1be	docs(pe-s1.60): fix reviewer shell code block formatting
+403	7383f5d5e4dd61f9706bbe15aeb7c91213583629	4b22ef74fba217da672ba6174082859c9b02693f	security(pe-s1.60): strict complete custody schema and independent-claims denial
+404	7d88410459e21436b1a9993353b51cca19c5886f	7383f5d5e4dd61f9706bbe15aeb7c91213583629	test(pe-s1.60): complete custody data contract and contradictory-proof refusal
+405	8a5eaa6ca1d2159a20f6ffd8551ceceb61acc27b	7d88410459e21436b1a9993353b51cca19c5886f	docs(pe-s1.60): describe strict custody proof contract and 23 tests
+406	4a6a8dfbad7cf2f89fb0cdf0996465ae1fecc38d	8a5eaa6ca1d2159a20f6ffd8551ceceb61acc27b	feat(pe-s1.61): offline four-scope and Ghidra seccomp runtime correlation with reviewer pins
+407	efe2f8f0b9a981953e37272163e94f91a1745a86	4a6a8dfbad7cf2f89fb0cdf0996465ae1fecc38d	test(pe-s1.61): runtime scope reuse, forged seccomp, changed guest logs and release refusal
+408	87f4f9e1e358f5007475e360a0b6b39a616815a4	efe2f8f0b9a981953e37272163e94f91a1745a86	security(pe-s1.61): bind offline runtime reviewer into manifest custody
+409	63e89205b14f58cbfb6d9707277a34f26b5cad1b	87f4f9e1e358f5007475e360a0b6b39a616815a4	ci(pe-s1.61): run offline runtime-custody tests on Ubuntu and Arch userspace
+410	3eb139008df3b30171ded4cf180332141eff4021	63e89205b14f58cbfb6d9707277a34f26b5cad1b	docs(pe-s1.61): reviewer runtime claims matrix, scope reuse checks, and VM proof limits
+411	5a7ac87f8f3385d8bbc8c567696ab42684c09429	3eb139008df3b30171ded4cf180332141eff4021	feat(pe-s1.62): require dual signed custody and runtime matrix with mandatory release HOLD
+412	438ef18b93ead795afc7a0992d7e508101b406cb	5a7ac87f8f3385d8bbc8c567696ab42684c09429	fix(pe-s1.62): validate external pins in function scope and remove derived source count
+413	81017b97e3a3d99b2425ce44e80b44175109c1c9	438ef18b93ead795afc7a0992d7e508101b406cb	test(pe-s1.62): real dual temporary Ed25519 signed runtime always HOLD and tamper refusal
+414	c92339fa1ca3445a117bbc1464e8389c1578500e	81017b97e3a3d99b2425ce44e80b44175109c1c9	security(pe-s1.62): bind signed runtime HOLD verifier to source manifest
+415	66e60b270b230c445c5ce93c1352477068ec7c7f	c92339fa1ca3445a117bbc1464e8389c1578500e	ci(pe-s1.62): dual signed OpenSSH runtime HOLD regressions on Ubuntu and Arch userspace
+416	1c6a6fcf4698081722f6766b2f3bfa4380099a28	66e60b270b230c445c5ce93c1352477068ec7c7f	docs(pe-s1.62): reviewer guide for double-signed local runtime mandatory HOLD
+417	948059f47bacb0a63dfa0756f5d0f7fdef2d8ede	1c6a6fcf4698081722f6766b2f3bfa4380099a28	ci(pe-s1.62): require real OpenSSH signature verification in Arch matrix, no skips
+418	15a8805efe2d25ade99dea8270dd52d668dbb9e5	948059f47bacb0a63dfa0756f5d0f7fdef2d8ede	feat(pe-s1.63): verify third-key signed reviewer-host observation inventory with mandatory HOLD
+419	40ee2fb24f99a5f38ef83bc029eaa1b84f031d90	15a8805efe2d25ade99dea8270dd52d668dbb9e5	test(pe-s1.63): three real Ed25519 keys, host artifact pinning and mandatory non-release
+420	8e1d2965b2d014105e27f9354224f843c98a6588	40ee2fb24f99a5f38ef83bc029eaa1b84f031d90	security(pe-s1.63): pin reviewer-host signature verifier in manifest
+421	9096967f2c5fb029201805a7851dc1ad819ff9d4	8e1d2965b2d014105e27f9354224f843c98a6588	ci(pe-s1.63): require real third-key signature checks on Ubuntu and Arch userspace
+422	0f4efbd51cb15e3ef5e1e3dabcec27a95fb4b194	9096967f2c5fb029201805a7851dc1ad819ff9d4	docs(pe-s1.63): external host capture, third-key signing and fail-closed review procedure
+423	f56b6477e2df42ad64f5fa5d2b95731df3076342	0f4efbd51cb15e3ef5e1e3dabcec27a95fb4b194	feat(pe-s1.64): strictly correlate three signed local/host packages and always HOLD
+424	249c92db3bb2fbb92a28141f6272d28ff814051d	f56b6477e2df42ad64f5fa5d2b95731df3076342	test(pe-s1.64): reconcile three signed key chains, catch cross-stage tampering and HOLD release
+425	482fa98080fffc9258c71d2180e9a7c7bf6ee839	249c92db3bb2fbb92a28141f6272d28ff814051d	security(pe-s1.64): pin three-way signed evidence validator to source manifest
+426	78917271ef74f5c41fc55ab5825c3f01d826b68d	482fa98080fffc9258c71d2180e9a7c7bf6ee839	ci(pe-s1.64): exercise signed local and third-party correlation in Ubuntu/Arch userspace
+427	bd0a93bdc8b6ba903fc42fac479321cd48ac48e7	78917271ef74f5c41fc55ab5825c3f01d826b68d	docs(pe-s1.64): tri-signature correlation protocol and mandatory independent VM hold
+428	0596ba54acc9af72d49bc4e123a2bb0e5af3d926	bd0a93bdc8b6ba903fc42fac479321cd48ac48e7	feat(pe-s1.65): safely prepare unsigned reviewer-host evidence manifest without overwrite or VM claims
+429	61a2e33407f01c90f78cf6a6c9cd4d20de894e66	0596ba54acc9af72d49bc4e123a2bb0e5af3d926	test(pe-s1.65): 17 safe host manifest preparation scenarios and real S1.63 signature verification
+430	77cd2683c2d9e389de0180940a4b250b1c9bd53c	61a2e33407f01c90f78cf6a6c9cd4d20de894e66	security(pe-s1.65): pin reviewer-side manifest preparation tool in manifest
+431	d2f52025e09c8032b8eae92aa04a5cfcf4c41c09	77cd2683c2d9e389de0180940a4b250b1c9bd53c	ci(pe-s1.65): run host observation manifest preparation contracts on Ubuntu and Arch
+432	0f971c61dc9712332be60dad6e50fc91e8a0c961	d2f52025e09c8032b8eae92aa04a5cfcf4c41c09	docs(pe-s1.65): operational reviewer-side host manifest preparation and externally signed handoff
+433	b33aff97650e5e6add86c2ad733f7d35a41fb5b4	0f971c61dc9712332be60dad6e50fc91e8a0c961	feat(pe-s1.66): explicit reviewer-owned native VM synthetic acceptance launcher, no-execution default
+434	48f4ed10ca8ed494b066fa2d1671364723a28f3c	b33aff97650e5e6add86c2ad733f7d35a41fb5b4	test(pe-s1.66): 18 reviewer native launch safety contracts without real VM execution
+435	c97ded2a16cd6ba208851dda50f4fe6dcc687479	48f4ed10ca8ed494b066fa2d1671364723a28f3c	security(pe-s1.66): pin opt-in native VM reviewer launcher in source integrity manifest
+436	7a78ab184ae3167255b4658fdd2f5daca2b6c434	c97ded2a16cd6ba208851dda50f4fe6dcc687479	ci(pe-s1.66): assert no native VM acceptance from hosted Ubuntu/Arch userspace
+437	f99d89a15458f6662f093b5497852bcb45043ee4	7a78ab184ae3167255b4658fdd2f5daca2b6c434	docs(pe-s1.66): manual real native Arch VM synthetic acceptance steps and independent host caveats
+438	f83a0975730723cff5c5926bf447950dd1887b7c	f99d89a15458f6662f093b5497852bcb45043ee4	security(pe-s1.67): strict full report equality and native receipt/source validation, no VM attestation
+439	420e5511ebbdbbc45468fb844f093c673edca8ae	f83a0975730723cff5c5926bf447950dd1887b7c	fix(pe-s1.67): freeze exact eight-field native acceptance report schema
+440	a1408fc761e954094c97fc7dfe00528672fb24b9	420e5511ebbdbbc45468fb844f093c673edca8ae	security(pe-s1.67): require complete strict local receipt/source verification before S1.66 success
+441	b5257ea257112af4135d8dbb51f7808d7548e431	a1408fc761e954094c97fc7dfe00528672fb24b9	test(pe-s1.67): keep legacy S1.66 runner mocks isolated from strict receipt verifier
+442	7eeb26a131609b2192618debbd1865f886c1f38c	b5257ea257112af4135d8dbb51f7808d7548e431	test(pe-s1.67): bind mocked strict result to dynamically created receipt digest
+443	30810183c4337af6db0be523a1de892db09cb293	7eeb26a131609b2192618debbd1865f886c1f38c	test(pe-s1.67): 16 real synthetic full-receipt/source checks reject forged success and VM claims
+444	48fc5fcd1f6e5e8ee899635d5fde78a706beddb6	30810183c4337af6db0be523a1de892db09cb293	security(pe-s1.67): include full native acceptance receipt correlator in source pin
+445	1d5719eb22ab0da02be04c58ce82b5967437585a	48fc5fcd1f6e5e8ee899635d5fde78a706beddb6	ci(pe-s1.67): require strict full receipt/CLI binding cases on Ubuntu and Arch
+446	c59297f44fafab81e185df421aadbb573dc14180	1d5719eb22ab0da02be04c58ce82b5967437585a	docs(pe-s1.67): full stdout/receipt/source binding and false-pass defense
+447	b73d0bd7bb7dd51546ee3d5395911050c20ab70e	c59297f44fafab81e185df421aadbb573dc14180	security(pe-s1.68): reject ambiguous native JSON and independently repin Git before and after child
+448	24a38292a372837f6eee272e0b0de6934e774a98	b73d0bd7bb7dd51546ee3d5395911050c20ab70e	test(pe-s1.68): preserve legacy mock suite with parent Git repinning
+449	e489e3e15fd619ff1630d6ae659a5d212a90726f	24a38292a372837f6eee272e0b0de6934e774a98	test(pe-s1.68): 15 fail-closed JSON ambiguity and parent checkout revalidation scenarios
+450	306fc4a68f61a18f0eda000b0c8d7f3d0dce6fc8	e489e3e15fd619ff1630d6ae659a5d212a90726f	ci(pe-s1.68): require strict JSON and parent Git re-pin regression tests on both runners
+451	aa75be70c0e844d7c76f18c1abb35b57cf1fe096	306fc4a68f61a18f0eda000b0c8d7f3d0dce6fc8	docs(pe-s1.68): strict JSON and parent worktree pin with no native VM attestation claim
+452	c83da46c077029efb4e65b8d7315bb6c68de328b	aa75be70c0e844d7c76f18c1abb35b57cf1fe096	ci(pe-s1.68): install Git in Arch userspace and remove silent Git test skips
+453	0f16f6ba5276d7c3f9e4ac6cd960600f23880a33	c83da46c077029efb4e65b8d7315bb6c68de328b	security(pe-s1.69): bound native child output while reading and kill isolated process session on overflow
+454	a77a9fc81a9ffd9454b0e3a16f87afbdb17c70e7	0f16f6ba5276d7c3f9e4ac6cd960600f23880a33	security(pe-s1.69): invoke native verifier under isolated Python and bounded captured pipes
+455	cb68bf0f0dcfc6f5061305a6129cfa960d211085	a77a9fc81a9ffd9454b0e3a16f87afbdb17c70e7	test(pe-s1.69): adapt mocked native child contracts to bounded isolated launcher
+456	2fcaa0314cd935809645503178bd4be80c566df4	cb68bf0f0dcfc6f5061305a6129cfa960d211085	test(pe-s1.69): adapt mocked native child contracts to bounded isolated launcher
+457	6beaf5520fd707e02071ed00301f9fb22ff8da29	2fcaa0314cd935809645503178bd4be80c566df4	security(pe-s1.69): restore only pinned tool imports under Python isolated -I mode
+458	b26c7053cae5d55760abeef07578fb14eab63666	6beaf5520fd707e02071ed00301f9fb22ff8da29	test(pe-s1.69): 14 real harmless bounded child, timeout, isolation and launch-contract checks
+459	38b2b83bb9f24600a5df0c9b6561db3e97459c08	b26c7053cae5d55760abeef07578fb14eab63666	security(pe-s1.69): pin bounded native child implementation into source manifest
+460	1f6ab0e8fb37c8c33ad505377b42e5819dd1da8b	38b2b83bb9f24600a5df0c9b6561db3e97459c08	ci(pe-s1.69): exercise real bounded harmless Python children in Ubuntu and Arch userspace
+461	d1e3f89ae6d751f4b5ac16053433142e98180b53	1f6ab0e8fb37c8c33ad505377b42e5819dd1da8b	docs(pe-s1.69): document isolated Python and bounded native process I/O with unchanged HOLD
+462	f5c0cb1763abd531d08ab7044889567dceb126fc	d1e3f89ae6d751f4b5ac16053433142e98180b53	feat(pe-s1.70): reviewer-controlled readonly libvirt domain snapshot to one genuine host evidence file
+463	b912753932608043867210649e8015805ae8e5d1	f5c0cb1763abd531d08ab7044889567dceb126fc	test(pe-s1.70): 19 readonly libvirt capture and fail-closed host evidence contracts
+464	177cd9e54a4aa6e8192cac0e42cdea973a24a3a6	b912753932608043867210649e8015805ae8e5d1	security(pe-s1.70): include independent-host readonly libvirt capture in pinned sources
+465	f3c330b9fc23d9f2bdb0d1ce952bcba98c03f931	177cd9e54a4aa6e8192cac0e42cdea973a24a3a6	ci(pe-s1.70): enforce mocked read-only host probe contracts; never connect to real VM in CI
+466	b62d81fbb54a5a11d52dd2c1dfae174f33153fa2	f3c330b9fc23d9f2bdb0d1ce952bcba98c03f931	security(pe-s1.70): cross-check dominfo name UUID state and refuse empty host outputs
+467	7077fac67a70ee88ecaed02990281627d608b89d	b62d81fbb54a5a11d52dd2c1dfae174f33153fa2	test(pe-s1.70): reject inconsistent dominfo identity/state and empty libvirt responses
+468	794e63622579a054df457c8da2851213acf14cb9	7077fac67a70ee88ecaed02990281627d608b89d	docs(pe-s1.70): operational read-only reviewer libvirt host capture and explicit 3-log evidence gap
+469	16aa5fedfef8f43894cb8df0aed8b4562b67763d	794e63622579a054df457c8da2851213acf14cb9	fix(test-pe-s1.70): rename helper run to avoid overriding unittest.TestCase.run
+470	ced240a911b3406a7feb7f910fabd0207592e212	16aa5fedfef8f43894cb8df0aed8b4562b67763d	feat(pe-s1.71): collect bounded read-only libvirt guestinfo OS self-report bound to pinned S1.70 host snapshot
+471	3f4162e190b4c9207c12f5b5f8575dadba37ba62	ced240a911b3406a7feb7f910fabd0207592e212	test(pe-s1.71): 23 guest agent OS self-report host-capture contracts with mocked virsh
+472	2558a2c67c76ee5522f398b95c144556507e9446	3f4162e190b4c9207c12f5b5f8575dadba37ba62	security(pe-s1.71): pin host-side guestinfo read-only tool in source integrity manifest
+473	7a1dc84e8d74d5d7b13c9982c304422aec10c099	2558a2c67c76ee5522f398b95c144556507e9446	ci(pe-s1.71): validate 23 safe bounded guestinfo contracts on Ubuntu and Arch userspace
+474	2f2426adb2183a277a15dd63544ebd3965e42c7d	7a1dc84e8d74d5d7b13c9982c304422aec10c099	docs(pe-s1.71): document guestinfo OS self-report on readonly reviewer host and remaining evidence gaps
+475	1ee9af22340d9d9e7ce0d3d8b19b179b979cf4f5	2f2426adb2183a277a15dd63544ebd3965e42c7d	test(pe-s1.72): exercise real bounded subprocess path with a fake read-only virsh fixture
+476	2452769507771e693910696d75b36b95a6b6c9ff	1ee9af22340d9d9e7ce0d3d8b19b179b979cf4f5	fix(pe-s1.72): emit actual newlines in fake virsh subprocess output
+477	ce48cac5769a3fbeee43b84568d2b0382ba36a01	2452769507771e693910696d75b36b95a6b6c9ff	ci(pe-s1.72): exercise bounded fake-virsh subprocess integration on Ubuntu and Arch userspace
+478	22163b7ef09eff10e9f701676e4fb3d8f47bfe24	ce48cac5769a3fbeee43b84568d2b0382ba36a01	docs(pe-s1.72): distinguish real subprocess integration from native VM evidence
+479	931e1ad5d28dfe608dbde88282780cec37210890	22163b7ef09eff10e9f701676e4fb3d8f47bfe24	feat(pe-s1.73): independently pinned read-only semantic review of first two host records
+480	1e60fb0ae7ad01e974e53c49cdf9f8f2e035615d	931e1ad5d28dfe608dbde88282780cec37210890	test(pe-s1.73): reject mismatched and tampered host records without querying libvirt
+481	d11d65e1c9e2c77687c2394c24a431ff3efda60b	1e60fb0ae7ad01e974e53c49cdf9f8f2e035615d	ci(pe-s1.73): enforce offline two-record HOLD regression in Ubuntu and Arch userspace
+482	2db81055c21a0191c216b36efda0c067e9a70748	d11d65e1c9e2c77687c2394c24a431ff3efda60b	docs(pe-s1.73): document offline two-record HOLD and external-host evidence limits
+483	c0f9c2958b782ad541cd93d6167572521ed4c6f4	2db81055c21a0191c216b36efda0c067e9a70748	security(pe-s1.74): mandate externally pinned S1.73 two-record review before observer manifest
+484	e70dbabdf4e68ded7cd245442682dc5887481bd7	c0f9c2958b782ad541cd93d6167572521ed4c6f4	test(pe-s1.74): replace placeholder logs with structured fixtures and reject unsigned semantic bypasses
+485	30caa2a37a8601257559f6d1caaf6150426d4b51	e70dbabdf4e68ded7cd245442682dc5887481bd7	docs(pe-s1.74): require external host pins and semantic review before manifest
+486	a60064983deda67027ce98ff262acee25ebbbd90	30caa2a37a8601257559f6d1caaf6150426d4b51	security(pe-s1.75): enforce post-signature host-record semantics in three-way HOLD
+487	64122e774caf55fe9f7a0a504cbd7fbe3ed2720c	a60064983deda67027ce98ff262acee25ebbbd90	test(pe-s1.75): prove signed malformed guest logs fail aggregate review while crypto alone passes
+488	f16a52bc291e4c3719454ccb94b2dcbc0d105380	64122e774caf55fe9f7a0a504cbd7fbe3ed2720c	docs(pe-s1.75): require post-signature semantics and out-of-band host pins for S1.64
+489	27a2931111f81ea47dd9999ef9df28419c565b00	f16a52bc291e4c3719454ccb94b2dcbc0d105380	fix(pe-s1.76): retire subprocess session after normal completion, not only timeout
+490	01205ccc56048e2d9e6e1a333113e0f5d7df3dea	27a2931111f81ea47dd9999ef9df28419c565b00	refactor(pe-s1.76): remove obsolete completed flag after unconditional session cleanup
+491	63efc5182413457864b1e40124b21fdc4a9c4ebd	01205ccc56048e2d9e6e1a333113e0f5d7df3dea	test(pe-s1.76): real Linux grandchild cannot survive normal parent completion
+492	e1727beca174342d351c9e60f0d8a6f977c6dfaf	63efc5182413457864b1e40124b21fdc4a9c4ebd	fix(test pe-s1.76): use actual newline escapes for isolated Python fixture
+493	84361f101df2f7427035354cc96971bba761c0d8	e1727beca174342d351c9e60f0d8a6f977c6dfaf	docs(pe-s1.76): explain success-path process group leak fix and residual scope limits
+494	8e24a21affe2b9a14aacbe51398eb1240526c9c2	84361f101df2f7427035354cc96971bba761c0d8	security(pe-s1.77): refuse successful native child result if process-group termination fails
+495	373c5cce759b63ef15aebc67865d9a01dab97a35	8e24a21affe2b9a14aacbe51398eb1240526c9c2	test(pe-s1.77): process-group kill denial fails closed and ESRCH remains harmless
+496	1b1f9384e1c953b9f4bfe00065c6cb697dd47071	373c5cce759b63ef15aebc67865d9a01dab97a35	docs(pe-s1.77): fail closed on killpg permission errors without claiming host attestation
+497	eb376aeadc789ded4e0da9f4810215b752da8bee	1b1f9384e1c953b9f4bfe00065c6cb697dd47071	test(pe-s1.77): handle ESRCH race when a watched Linux process exits during procfs read
+498	86600f1bf8af6265d065f0392c300008e848779f	eb376aeadc789ded4e0da9f4810215b752da8bee	security(pe-s1.78): keep session-leader PID unreaped until safe group termination
+499	331986c3821741eecd4d06a76f37c8a0f4a24ebf	86600f1bf8af6265d065f0392c300008e848779f	test(pe-s1.78): assert zombie PID held until killpg and preserve EOF/signal exit semantics
+500	07d21d7c387afd211d8761137f13aa14c86c4e9a	331986c3821741eecd4d06a76f37c8a0f4a24ebf	docs(pe-s1.78): explain non-reaping wait, process-group ID reuse defense and external proof limits
+501	d38510cdab4242256591494133811907e2ef73c7	07d21d7c387afd211d8761137f13aa14c86c4e9a	security(pe-s1.79): preflight Linux WNOWAIT and default SIGCHLD before native child launch
+502	a02a4db82b4aaaeabbc0a6cfa4b7db0a1b46ca16	d38510cdab4242256591494133811907e2ef73c7	test(pe-s1.79): verify ignored SIGCHLD, unavailable WNOWAIT and non-Linux fail before spawn
+503	fc737bbad0d2f550a9ae6bebc50f90eb5a9f9707	a02a4db82b4aaaeabbc0a6cfa4b7db0a1b46ca16	docs(pe-s1.79): require non-auto-reaping SIGCHLD preflight, document residual reaper limits
+504	072de797f9d33fb43dfbcfb193296aecdc65d34b	fc737bbad0d2f550a9ae6bebc50f90eb5a9f9707	security(pe-s1.80): reject missing cgroup ancestors when attesting scope cleanup
+505	67e11075dd0e7942e96ecae1ce2c8104ed021e7a	072de797f9d33fb43dfbcfb193296aecdc65d34b	test(pe-s1.80): reject absent ancestor but allow GC of final inactive scope
+506	b5dbdba1a3324abe27314a56b954de8514e6f77c	67e11075dd0e7942e96ecae1ce2c8104ed021e7a	docs(pe-s1.80): distinguish GC of scope leaf from missing cgroup ancestor
+507	73aa05be8b2353dffc4e0a8efd905b7ce712a298	b5dbdba1a3324abe27314a56b954de8514e6f77c	security(pe-s1.81): recheck systemd scope identity after cgroup.events probe
+508	7511eb1d04d02270cabc0e5e491bbc6c1df89490	73aa05be8b2353dffc4e0a8efd905b7ce712a298	test(pe-s1.81): reject systemd reactivation, cgroup path churn and second-query failure
+509	c77ef0cb508b738c1254e395fd119d52203ffaee	7511eb1d04d02270cabc0e5e491bbc6c1df89490	test(pe-s1.81): fix synthetic cgroup.events newline fixtures
+510	08db77cabd9fd27e4060ba90ac4146c9ec106729	c77ef0cb508b738c1254e395fd119d52203ffaee	docs(pe-s1.81): document post-cgroup systemd revalidation and conservative HOLD
+511	bc0fd1d8225381db1c077d3a4da473d3be5f1c38	08db77cabd9fd27e4060ba90ac4146c9ec106729	security(pe-s1.82): bound systemctl state capture before allocation via isolated subprocess
+512	d5f6fa18d5ab4517cb5be34910123ff6e856fbe2	bc0fd1d8225381db1c077d3a4da473d3be5f1c38	test(pe-s1.82): assert bounded two-query systemctl with real Python fixture and overflow rejection
+513	45344d446a81cd1a9da8ca637aceb960e02d2693	d5f6fa18d5ab4517cb5be34910123ff6e856fbe2	docs(pe-s1.82): document bounded systemctl capture, limits, and non-attestation
+514	0b7e4cc6b7622f8577b84cdb4453bcc514767560	45344d446a81cd1a9da8ca637aceb960e02d2693	security(pe-s1.83): refuse loaded scope with no kernel cgroup path
+515	f59adc61bd76692a88eb6ad1379de178415a29e7	0b7e4cc6b7622f8577b84cdb4453bcc514767560	test(pe-s1.83): reject loaded empty ControlGroup without kernel probe; retain collected scope GC
+516	c3d7d2cd92f853520dbc1af6073d57f6de9a9d5d	f59adc61bd76692a88eb6ad1379de178415a29e7	docs(pe-s1.83): require kernel cgroup path when systemd still reports loaded scope
+517	bc51607e99a755a206ddb1fb72d323223bd29db3	c3d7d2cd92f853520dbc1af6073d57f6de9a9d5d	security(pe-s1.84): require zero cgroup.stat descendants and nonblocking kernel record reads
+518	aef39a3ca7b004e43f54af36318c3ec7ba847be7	bc51607e99a755a206ddb1fb72d323223bd29db3	test(pe-s1.84): verify cgroup.stat descendants, malformed status, symlinks and FIFO refusal
+519	9a98765e8cc8de9f2b4ceb4a2283f633f66ab121	aef39a3ca7b004e43f54af36318c3ec7ba847be7	test(pe-s1.84): ensure substituted cgroup.stat FIFO fails without blocking
+520	e3a2705e80fd690b088eed978bf3a2646d94a281	9a98765e8cc8de9f2b4ceb4a2283f633f66ab121	docs(pe-s1.84): distinguish cgroup.events live processes from cgroup.stat dying descendants
+521	3b739077a0baac8d9dacac5177df32b2f255c3bb	e3a2705e80fd690b088eed978bf3a2646d94a281	security(pe-s1.85): structurally verify pinned S1.70 host snapshot before guestinfo
+522	247db20ad9b04747a0e24a18664be73bb2843cb2	3b739077a0baac8d9dacac5177df32b2f255c3bb	fix(pe-s1.85): use literal newline and NUL escape bytes for snapshot parser
+523	05513f030361bd6b4a6924b19f3cf9c8cfd18add	247db20ad9b04747a0e24a18664be73bb2843cb2	test(pe-s1.85): real S1.70 shape and pinned tampered dominfo fail before guest query
+524	9dbeb65010e9becaa8efc32d392772885a719482	05513f030361bd6b4a6924b19f3cf9c8cfd18add	docs(pe-s1.85): semantic S1.70 snapshot checks before S1.71 guest-agent observation
+525	15eb5cb50f197b4b33b3ca88747de1592f973844	9dbeb65010e9becaa8efc32d392772885a719482	security(pe-s1.86): share strict S1.70 snapshot gate with offline two-record review
+526	37edc8cbab77a7000188b6563b062ce8408015d3	15eb5cb50f197b4b33b3ca88747de1592f973844	test(pe-s1.86): reject re-pinned injected S1.70 authority markers with coherent two-file hashes
+527	c5f443f681f2ef266d007ebf23da502ee4ce68bc	37edc8cbab77a7000188b6563b062ce8408015d3	test(pe-s1.86): use actual newline bytes in re-pinned host snapshot fixtures
+528	5d7021e2daa8332f7c3e049190f480414693c12a	c5f443f681f2ef266d007ebf23da502ee4ce68bc	docs(pe-s1.86): align offline host-log review with S1.71 strict snapshot gate
+529	1799c69fb4b3b2835d25e0424c489bca122cc643	5d7021e2daa8332f7c3e049190f480414693c12a	security(pe-s1.87): pin detached descendant with pidfd before stop; never SIGKILL recycled PID
+530	8a2e8c712e2823d47d12b27509d2bfb013e2cea1	1799c69fb4b3b2835d25e0424c489bca122cc643	test(pe-s1.87): require pidfd and pin exact descendant; refuse PID reuse without numeric kill
+531	5d461484b7fb968ccd55ff7d771f5aa34ac3bfa4	8a2e8c712e2823d47d12b27509d2bfb013e2cea1	docs(pe-s1.87): kernel-pinned pidfd cleanup and explicit native safety limits
+532	cc456f1b816025195ca9bc62b7e4fe261dbfc2bd	5d461484b7fb968ccd55ff7d771f5aa34ac3bfa4	test(pe-s1.87): exercise kernel pidfd signal on harmless owned Python child
+533	a75aaf355f90f43942bd0a14a49d00c4a7cdbb7d	cc456f1b816025195ca9bc62b7e4fe261dbfc2bd	docs(pe-s1.87): distinguish real pidfd syscall test from simulated VM cgroup tests
+534	48bc1cb589d07c6a574081921ef87be4a5e4640a	a75aaf355f90f43942bd0a14a49d00c4a7cdbb7d	security(pe-s1.88): bound scope output reads before allocation and reject unsafe stderr
+535	becdeb552ae4a180f233f8c9a1f67168d4060c44	48bc1cb589d07c6a574081921ef87be4a5e4640a	test(pe-s1.88): bound guard log bytes; refuse symlinks/FIFOs and trigger pidfd cleanup
+536	7b71f8d1fea0d20a12fecbc4546c3be4d8de5058	becdeb552ae4a180f233f8c9a1f67168d4060c44	docs(pe-s1.88): document bounded log ingestion and residual disk-write limits
+537	90040b61b6d4d2a4c364f1f7f9d72aeb8b031eed	7b71f8d1fea0d20a12fecbc4546c3be4d8de5058	test(pe-s1.88): expect early rejection before quota proof on oversized or stderr logs
+538	77b72d7ff14292cc2ffc3c9821ef804dff660ce0	90040b61b6d4d2a4c364f1f7f9d72aeb8b031eed	security(pe-s1.89): enforce inherited hard RLIMIT_FSIZE before native systemd-run
+539	13fa8e900ce8488f28f6e96c5f6cb4fecc0e64bf	77b72d7ff14292cc2ffc3c9821ef804dff660ce0	security(pe-s1.89): preflight root-owned prlimit and trusted parent directories
+540	d6633d89e1748bf0a4d4187c3951bc9f7585e096	13fa8e900ce8488f28f6e96c5f6cb4fecc0e64bf	test(pe-s1.89): require trusted prlimit before scope and prove real Linux file hard limit
+541	9f8cb7605953032250a07a6787c3b45973ccbce2	d6633d89e1748bf0a4d4187c3951bc9f7585e096	docs(pe-s1.89): document kernel RLIMIT_FSIZE hard cap and remaining total-disk limitations
+542	2c808e75729b21bc35b98f61ed1e86d403fa2a38	9f8cb7605953032250a07a6787c3b45973ccbce2	fix(pe-s1.89): use canonical /usr/bin/prlimit and reject PATH/symlink ambiguity
+543	56fa88093cdb4081ac184c737e8911293b60cf04	2c808e75729b21bc35b98f61ed1e86d403fa2a38	test(pe-s1.89): require actual non-skipped kernel fsize test using canonical prlimit
+544	2ee65fe3b2b1f95634cd8d0aa7b904df982721ce	56fa88093cdb4081ac184c737e8911293b60cf04	test(pe-s1.89): align missing canonical binary rejection assertion
+545	dd87dbaa4d4a503b642a86a3b8a97fde94599e5d	2ee65fe3b2b1f95634cd8d0aa7b904df982721ce	docs(pe-s1.89): pin Arch prlimit path and record initial skipped real-kernel test
+546	e431a388f9caf103d6d4b131604c11670599907e	dd87dbaa4d4a503b642a86a3b8a97fde94599e5d	security(pe-s1.89): verify effective RLIMIT_FSIZE inside scoped worker and grandchild
+547	fc5cda7da86bf2d1fc0524062c5b7e5dbf9d09ec	e431a388f9caf103d6d4b131604c11670599907e	test(pe-s1.89): workers fail closed if kernel file-size cap was not inherited
+548	d57f842053f189ff9691795f1096e95f1b5b8c2e	fc5cda7da86bf2d1fc0524062c5b7e5dbf9d09ec	docs(pe-s1.89): scope worker and grandchild must confirm inherited hard file-size limit
+549	43d9f1e0f1b7cb9885aa2a2abeec5646005048b7	d57f842053f189ff9691795f1096e95f1b5b8c2e	security(pe-s1.90): bound and strictly validate scope child markers
+550	a72b04b4773a56fcc0bc567ebf73115bad5bebed	43d9f1e0f1b7cb9885aa2a2abeec5646005048b7	test(pe-s1.90): reject oversized, linked and forged descendant markers
+551	c5488a7744b0040f69391dea4c771953428767d3	a72b04b4773a56fcc0bc567ebf73115bad5bebed	security(pe-s1.91): exclusively create bounded private descendant markers
+552	e6e17fbb89fc69eca924036cfc6542bdca498041	c5488a7744b0040f69391dea4c771953428767d3	test(pe-s1.91): reject marker clobbering and unsafe paths
+553	8fab243835947a145bac3cad560e314aa9c7d932	e6e17fbb89fc69eca924036cfc6542bdca498041	security(pe-s1.92): publish scoped child readiness only after atomic fsynced staging
+554	22520c379bea4f217ffcc3964eea908635b8727d	8fab243835947a145bac3cad560e314aa9c7d932	test(pe-s1.92): verify atomic readiness and no-clobber failure cases
+555	ca1da280719fc43ac997f144e47c61723cface0c	22520c379bea4f217ffcc3964eea908635b8727d	security(pe-s1.93): corroborate pinned descendant RLIMIT_FSIZE via kernel procfs
+556	2239885f58fcb79af99afd13d32ecdb8e44f8f05	ca1da280719fc43ac997f144e47c61723cface0c	fix(pe-s1.93): reject actual NUL bytes in procfs resource evidence
+557	a1c48fec8f965247c3dfa36dc6cd17d9ef66b110	2239885f58fcb79af99afd13d32ecdb8e44f8f05	test(pe-s1.93): kernel procfs resource witness and fail-closed descendant cleanup
+558	740c0d38e2f82f97569900b0ef3ee61159e75a73	a1c48fec8f965247c3dfa36dc6cd17d9ef66b110	fix(pe-s1.93): correct newline and binary fixtures in kernel limit tests
+559	ac0b47db0f2ce7b2a29963eee4cf3949cc2f6cf3	740c0d38e2f82f97569900b0ef3ee61159e75a73	security(pe-s1.94): reject ambiguous and duplicate-key cgroup guard receipts
+560	aac3fcab8d099109a207f8c5175ba4fbb243b93a	ac0b47db0f2ce7b2a29963eee4cf3949cc2f6cf3	test(pe-s1.94): reject duplicate or nonfinite guard JSON before quota attestation
+561	ee0ab3876bcaf81ebd3d5a26e93506cc9270bcef	aac3fcab8d099109a207f8c5175ba4fbb243b93a	security(pe-s1.95): bound procfs PID and cgroup evidence reads
+562	d3db6b307cdf4add4efc03935702848c44b2ed0b	ee0ab3876bcaf81ebd3d5a26e93506cc9270bcef	test(pe-s1.95): real and synthetic bounded procfs identity/cgroup probes
+563	e84f7cdec2c83cb33c1e763c5fa6a2120281de31	d3db6b307cdf4add4efc03935702848c44b2ed0b	security(pe-s1.96): fail closed and reap direct grandchild on worker startup errors
+564	2b73bebbf6ab3ad67879b5480ff3cfdf924a39cf	e84f7cdec2c83cb33c1e763c5fa6a2120281de31	test(pe-s1.96): pre-spawn marker checks and failure-time pidfd/direct-child cleanup
+565	0e065d4c71316033bcdcef8fab949ba7041168a5	2b73bebbf6ab3ad67879b5480ff3cfdf924a39cf	fix(pe-s1.96): pin unpatched subprocess constructor in direct-child regression
+566	95f22e4a1cbcd6c6da50429091bf2a2eeb418893	0e065d4c71316033bcdcef8fab949ba7041168a5	security(pe-s1.97): defer worker SIGTERM until direct child cleanup is possible
+567	14875754bc96473d2496c7d965c44d79aa32b983	95f22e4a1cbcd6c6da50429091bf2a2eeb418893	test(pe-s1.97): SIGTERM during spawn, readiness and failed launcher restores safe cleanup
+568	ba0d8e83bd9a10e2f592ae8c1b8add1767a75b02	14875754bc96473d2496c7d965c44d79aa32b983	security(pe-s1.98): defer supervisor SIGTERM through scoped cleanup
+569	36d44262431b31ea7b4797617c0eca1fc8efab19	ba0d8e83bd9a10e2f592ae8c1b8add1767a75b02	fix(pe-s1.98): fail closed if supervisor receives SIGTERM during stop or attestation
+570	19e33c4c85efbe70543411d82380e2095065a6ad	36d44262431b31ea7b4797617c0eca1fc8efab19	test(pe-s1.98): supervisor SIGTERM fail-closed at five scope lifecycle stages
+571	ada57d6ef2078764fc0cfbbf185af24da88532ce	19e33c4c85efbe70543411d82380e2095065a6ad	fix(pe-s1.98): reject cancellation received during supervisor final cleanup
+572	eb2570e51a3df5f52bbdc1ccbb230a71d31394cd	ada57d6ef2078764fc0cfbbf185af24da88532ce	test(pe-s1.98): reject late SIGTERM during final scope reap
+573	33d641b4cbe9fa85eda740025f9c0a3da195b285	eb2570e51a3df5f52bbdc1ccbb230a71d31394cd	security(pe-s1.99): require full native scope cleanup contract before PASS
+574	f8a4656aa90220ddc2d8ae95bf7feacfe7220e74	33d641b4cbe9fa85eda740025f9c0a3da195b285	test(pe-s1.99): require exact complete systemd scope cleanup contract before PASS
+575	540a2cea0cb86e39eb34f6d2e15b17e51eaf50a6	f8a4656aa90220ddc2d8ae95bf7feacfe7220e74	security(pe-s2.00): publish descendant markers atomically without destination clobber
+576	1410092529f10c45f4af766a90842827a6a41fd9	540a2cea0cb86e39eb34f6d2e15b17e51eaf50a6	test(pe-s2.00): verify no-clobber marker publication under injected races
+577	39d38d7e00088146b4eb1a0428f8daaa4a97ec12	1410092529f10c45f4af766a90842827a6a41fd9	security(pe-s2.01): distrust PATH-injected systemd launchers and writable ancestors
+578	a8092d7f738040c2399962d03073f70f34bbc5b9	39d38d7e00088146b4eb1a0428f8daaa4a97ec12	test(pe-s2.01): block PATH-injected systemd tools and unsafe binary ancestors
+579	774fd8e9f2d0601e9867e16de2f8ebb54165dac5	a8092d7f738040c2399962d03073f70f34bbc5b9	security(pe-s2.02): pin trusted system binaries throughout native Arch VM gate
+580	a7ebe595c516c4cc66349dc65de95df254d9f2c8	774fd8e9f2d0601e9867e16de2f8ebb54165dac5	test(pe-s2.02): fail closed for PATH spoofing in native VM security gate
+581	58bd1ddaecadb104d9dd994005bbaf961a4b1e1a	a7ebe595c516c4cc66349dc65de95df254d9f2c8	fix(pe-s2.02): allow single trusted root-owned same-dir Arch binary alias
+582	890760ff10369464a46ea206e1340f80f800f9c1	58bd1ddaecadb104d9dd994005bbaf961a4b1e1a	test(pe-s2.02): accept trusted Arch aliases, reject poisoned symlink targets
+583	496c2f9c623e0b2b74d9fde35017b93afef95319	890760ff10369464a46ea206e1340f80f800f9c1	test(pe-s2.02): model PATH poisoning outside Arch's legitimate python3 alias
+584	c44b6e0581e23b1c56381f0bf032fbf212cfa26d	496c2f9c623e0b2b74d9fde35017b93afef95319	test(pe-s2.02): explicitly mock trusted binary precondition in legacy VM gate tests
+585	fc7a759a63cb431610e5fa52b53a4cdb1495d4ef	c44b6e0581e23b1c56381f0bf032fbf212cfa26d	security(pe-s2.03): require trusted ancestor chain for cleanup systemctl attestation
+586	9f34787480a00cde43fa6f3de85d1a5f6b3bc584	fc7a759a63cb431610e5fa52b53a4cdb1495d4ef	test(pe-s2.03): refuse root-owned systemctl under mutable ancestor paths
+587	43b600a455f566482b8433c3849fddc10dd9a127	9f34787480a00cde43fa6f3de85d1a5f6b3bc584	security(pe-s2.04): enforce complete systemd cleanup contract in pe_arch_cgroup_smoke.py
+588	1111ce82d5ed8f3c58fef35368a27b140ca9c40f	43b600a455f566482b8433c3849fddc10dd9a127	security(pe-s2.04): enforce complete systemd cleanup contract in pe_arch_scoped_seccomp_smoke.py
+589	4b6a8134684d4fdee171a2f74f0eb9d2e2822535	1111ce82d5ed8f3c58fef35368a27b140ca9c40f	security(pe-s2.04): enforce complete systemd cleanup contract in pe_arch_scoped_ghidra_smoke.py
+590	b3f4a67c0b293e17bf5b356edc24c14835ae692f	4b6a8134684d4fdee171a2f74f0eb9d2e2822535	test(pe-s2.04): reject incomplete and contradictory native cgroup cleanup PASS
+591	34cd18b41634d123a4e7d412ddfaf8140462f854	b3f4a67c0b293e17bf5b356edc24c14835ae692f	test(pe-s2.04): reject malformed joint scoped seccomp cleanup receipts
+592	62e7d00e2be1576b0a651a60dc09f73aae97e1fe	34cd18b41634d123a4e7d412ddfaf8140462f854	test(pe-s2.04): full cleanup contract before scoped Ghidra interim PASS
+593	fb04c1bda29f6755918bc7b240edc5bc54d91e35	62e7d00e2be1576b0a651a60dc09f73aae97e1fe	security(pe-s2.05): bound native scope output at source in pe_arch_cgroup_smoke.py
+594	553df3fa03759a643bcf835e9a11e04551cdb5b6	fb04c1bda29f6755918bc7b240edc5bc54d91e35	security(pe-s2.05): bound native scope output at source in pe_arch_scoped_seccomp_smoke.py
+595	6d903ca8c4fb23e39ac0ad85f6ffc312bc8dfdc0	553df3fa03759a643bcf835e9a11e04551cdb5b6	security(pe-s2.05): bound native scope output at source in pe_arch_scoped_ghidra_smoke.py
+596	3561c1b9b19624b43b26a4537e7bbe3befb46ad6	6d903ca8c4fb23e39ac0ad85f6ffc312bc8dfdc0	test(pe-s2.05): cap native cgroup probe output at read-time and attest cleanup on overflow
+597	cf98c89bca3bdc4a662894f16650974086118c46	3561c1b9b19624b43b26a4537e7bbe3befb46ad6	test(pe-s2.05): bounded capture and verified scope cleanup in test_pe_arch_scoped_seccomp_smoke.py
+598	df79f97e05d342ce4eb525f56237c92a10f3d909	cf98c89bca3bdc4a662894f16650974086118c46	test(pe-s2.05): bounded capture and verified scope cleanup in test_pe_arch_scoped_ghidra_smoke.py
+599	23be95ec9f8f9a9f316c7a2c546abd476f3585f2	df79f97e05d342ce4eb525f56237c92a10f3d909	test(pe-s2.05): gate refusal asserts bounded collector never launched (test_pe_arch_scoped_seccomp_smoke.py)
+600	19e40e8b51d572bd5240786cd591e468441b9104	23be95ec9f8f9a9f316c7a2c546abd476f3585f2	test(pe-s2.05): gate refusal asserts bounded collector never launched (test_pe_arch_scoped_ghidra_smoke.py)
+601	31aa3ae0370e078478974602db8d08cb4e5452a9	19e40e8b51d572bd5240786cd591e468441b9104	security(pe-s2.06): bound native fixture staging and audit retained workspace bytes
+602	d1723a933bbd20c03ec4398835b37ae3d0132313	31aa3ae0370e078478974602db8d08cb4e5452a9	fix(pe-s2.06): rollback incomplete destination on rejected bounded copy
+603	82342580165d5a92e34eb386e931d65030baacc9	d1723a933bbd20c03ec4398835b37ae3d0132313	security(pe-s2.06): bound pre-scope fixture copies and audit final workspace in pe_arch_scoped_seccomp_smoke.py
+604	ed19eb27d67666c87cdd3c91d00354f0f263d55f	82342580165d5a92e34eb386e931d65030baacc9	security(pe-s2.06): bound pre-scope fixture copies and audit final workspace in pe_arch_scoped_ghidra_smoke.py
+605	d871fc0f8bf31fb9362cec4b8b5cbd1112ac4a4c	ed19eb27d67666c87cdd3c91d00354f0f263d55f	security(pe-s2.06): bound pre-scope fixture copies and audit final workspace in pe_arch_vm_validation.py
+606	e5d64625fc461ef64ad5a7c376cab7d579b9d07e	d871fc0f8bf31fb9362cec4b8b5cbd1112ac4a4c	test(pe-s2.06): defend bounded fixture copies and post-run workspace accounting
+607	68b51ce9451cc10cef8dee52b05c3031fa3d54a3	e5d64625fc461ef64ad5a7c376cab7d579b9d07e	test(pe-s2.06): isolate mocked uid contracts from real filesystem ownership checks
+608	b23e1fcea321a0b613d50aaf0642a9ebda9fbb4a	68b51ce9451cc10cef8dee52b05c3031fa3d54a3	ci(pe-s2.06): execute bounded storage tests in both Arch and Ubuntu suites
+609	f0ffdb5319e0cbdd781b75da27dc458851755c7e	b23e1fcea321a0b613d50aaf0642a9ebda9fbb4a	test(pe-s2.06): reject oversized seccomp staging before launch and workspace after stop
+610	8280ed4138b2f2f2d2847c368c88304bffb0496d	f0ffdb5319e0cbdd781b75da27dc458851755c7e	test(pe-s2.06): fail closed for native Ghidra stage and post-run disk footprint
+611	b4c7907b3ad3e16f91caf89ebb93da0b73e39730	8280ed4138b2f2f2d2847c368c88304bffb0496d	test(pe-s2.06): native Bubblewrap rejects fixture oversize and post-run disk overage
+612	88c8059bea5cffb9113a79b865bfed4663b19697	b4c7907b3ad3e16f91caf89ebb93da0b73e39730	security(pe-s2.06): bind new storage guard module into pinned VM source manifest
+613	c1e496b7f46f37414e89cc1196b1e84b68193986	88c8059bea5cffb9113a79b865bfed4663b19697	security(pe-s2.06): create native temporary work root as owner-only 0700
+614	48c5e3cb1936892b0586101f9a81403960be37c7	c1e496b7f46f37414e89cc1196b1e84b68193986	security(pe-s2.06): create native temporary work root as owner-only 0700
+615	401bbc94c3cb9bf6e4451aa70c4c0027771ac4ef	48c5e3cb1936892b0586101f9a81403960be37c7	security(pe-s2.06): create native temporary work root as owner-only 0700
+616	91f68cdcfa6a2d5113f48a9bfc0ac3b753af776b	401bbc94c3cb9bf6e4451aa70c4c0027771ac4ef	security(pe-s2.07): apply kernel-enforced Bubblewrap tmpfs size ceilings for /tmp and /home
+617	7cacff0c6fdebbec2d5a8e127683a0c5a057772d	91f68cdcfa6a2d5113f48a9bfc0ac3b753af776b	test(pe-s2.07): every Bubblewrap tmpfs mount must have exact explicit size
+618	ee927a656c82897153e53fb4b06ea077eb1f778f	7cacff0c6fdebbec2d5a8e127683a0c5a057772d	test(pe-s2.07): verify actual Bubblewrap tmpfs ENOSPC at runtime without Windows PE
+619	869984d7096df5fb52bdc88ae9b28552b043fe3a	ee927a656c82897153e53fb4b06ea077eb1f778f	ci(pe-s2.07): enforce real tmpfs ENOSPC test in Ubuntu Bubblewrap job
+620	1a2cc9c6277d3974ad06b9332f48cc700f26e7bf	869984d7096df5fb52bdc88ae9b28552b043fe3a	ci(pe-s2.07): pin and verify upstream Bubblewrap 0.13.1 with tmpfs size support
+621	d4d4318d01f76f779452be139d9c809ae08f2fff	1a2cc9c6277d3974ad06b9332f48cc700f26e7bf	security(pe-s2.08): confine Ghidra verbose log to bounded sandbox tmpfs
+622	5638428cd6454f8fb5ec99373f898e6e52c0c68e	d4d4318d01f76f779452be139d9c809ae08f2fff	security(pe-s2.08): fail closed on native work without dedicated sized private tmpfs mount
+623	f6a83ce477246916ffaeeb336cbfae5e670a4a1b	5638428cd6454f8fb5ec99373f898e6e52c0c68e	security(pe-s2.08): enforce live filesystem quota before native scope start
+624	e29c28797aa92b1c51d3ceeef4054446c5b8dfe6	f6a83ce477246916ffaeeb336cbfae5e670a4a1b	security(pe-s2.08): enforce live filesystem quota before native scope start
+625	3d801315498b4a0c980063d17a45a49985423103	e29c28797aa92b1c51d3ceeef4054446c5b8dfe6	security(pe-s2.08): require dedicated live-capped work mount for native acceptance and probes
+626	172d4df5cf2bb7bc825580a653d87a5e48e1fa69	3d801315498b4a0c980063d17a45a49985423103	security(pe-s2.08): make reviewer native launcher require locally verified quota mount
+627	f1a87b3bb15300e663029852d254b345e79ea1df	172d4df5cf2bb7bc825580a653d87a5e48e1fa69	security(pe-s2.08): strict Ghidra and cgroup proof workspace must use bounded tmpfs
+628	2ddeb60e143a87b2c274178fd23c8f245a5a9930	f1a87b3bb15300e663029852d254b345e79ea1df	test(pe-s2.08): native mock contracts account for mandatory private work quota
+629	1f4a4d80b8394f4974b68ce649809362d158dffe	2ddeb60e143a87b2c274178fd23c8f245a5a9930	test(pe-s2.08): native mock contracts account for mandatory private work quota
+630	1b9577a200a7fe82ccf43e142721bed59985db45	1f4a4d80b8394f4974b68ce649809362d158dffe	test(pe-s2.08): native mock contracts account for mandatory private work quota
+631	6262a1668bc70f4d0722b1016248dacf6c4f51bf	1b9577a200a7fe82ccf43e142721bed59985db45	test(pe-s2.08): confirm strict storage root propagation and bounded internal log
+632	d52ef96cafa488ce6efdc15d8a3237ecbc084f0f	6262a1668bc70f4d0722b1016248dacf6c4f51bf	test(pe-s2.08): reviewer launcher forwards externally chosen work quota mount
+633	80329989d220444d773b9a06a1e74068d5de0d54	d52ef96cafa488ce6efdc15d8a3237ecbc084f0f	test(pe-s2.08): Ghidra diagnostic log stays on kernel-capped /tmp
+634	df0ce954ec0752cb543d7dbc665cf425b5f2ca05	80329989d220444d773b9a06a1e74068d5de0d54	test(pe-s2.08): reject forged shared unbounded or nested native work mounts
+635	518b64f30c9b39c39c90a640e80d1daef204c08d	df0ce954ec0752cb543d7dbc665cf425b5f2ca05	ci(pe-s2.08): run strict mountinfo quota trust contracts on Arch and Ubuntu
+636	a42dc36716c0e647b663b51023ea50e44e2c09a6	518b64f30c9b39c39c90a640e80d1daef204c08d	test(pe-s2.08): fail closed before native scope when /work has no proven runtime quota
+637	8045061aaa9b51805ff8d770c7b7d7290acc8f05	a42dc36716c0e647b663b51023ea50e44e2c09a6	test(pe-s2.08): fail closed before native scope when /work has no proven runtime quota
+638	39ed23899f28be9bb5d0546c39807f9dedb37373	8045061aaa9b51805ff8d770c7b7d7290acc8f05	test(pe-s2.08): fail closed before native scope when /work has no proven runtime quota
+639	faadce0d449a531051b7a48217753aeb6cd8fc54	39ed23899f28be9bb5d0546c39807f9dedb37373	test(pe-s2.08): fail closed before native scope when /work has no proven runtime quota
+640	9fdc86ba466f6b5ba3e7109aa457888a29a5fec4	faadce0d449a531051b7a48217753aeb6cd8fc54	test(pe-s2.08): fail closed before native scope when /work has no proven runtime quota
+641	82a7a7b9dc8f8da8442847ae88fe2f4a9888af6e	9fdc86ba466f6b5ba3e7109aa457888a29a5fec4	test(pe-s2.08): pinned preflight passes explicit bounded work mount into native acceptance
+642	bb38f53904a5f9a464e84c331e96f0a583b9df34	82a7a7b9dc8f8da8442847ae88fe2f4a9888af6e	security(pe-s2.08): never use trusted source, Ghidra or evidence paths as writable quota mount
+643	cf8e6a53ec5651e2e986dbc77cdf37b005bd6d28	bb38f53904a5f9a464e84c331e96f0a583b9df34	security(pe-s2.09): fail closed on unbounded declared journald policy before native scopes
+644	1ba0acb410c4fd164a2f83a0b6eada1bef4bcf6a	cf8e6a53ec5651e2e986dbc77cdf37b005bd6d28	security(pe-s2.09.1): observe live journald service and cgroup before native scopes
+645	d54b38b37c06e39515c5ba4708c3ae76a4915cac	1ba0acb410c4fd164a2f83a0b6eada1bef4bcf6a	test(pe-s2.10): exercise real isolated work tmpfs ENOSPC and native verifier in CI
+646	7d07138680bc76c881075f6e9e087259769b2ce9	d54b38b37c06e39515c5ba4708c3ae76a4915cac	security(pe-s2.11): require native work tmpfs fallocate ENOSPC and cleanup before scopes
+647	f88604037d0ccaa711864bea30458a93aaf23bff	7d07138680bc76c881075f6e9e087259769b2ce9	test(pe-s2.11.1): exercise native fallocate ENOSPC helper on real CI tmpfs
+648	aa63495acaa5338dd9f19b2a4d74f4f44cd963a7	f88604037d0ccaa711864bea30458a93aaf23bff	security(pe-s2.12): fail closed on in-run work mount and journald state drift
+649	90dca534e88e99b8a873100db4046d7e0f1c0cb3	aa63495acaa5338dd9f19b2a4d74f4f44cd963a7	test(pe-s2.12): reject post-scope drift before final receipt validation
+650	11790076eecbcc58e3ea29dd2008f9f4b9b59bc4	90dca534e88e99b8a873100db4046d7e0f1c0cb3	security(pe-s2.13): enforce chained runtime/cleanup host text semantics after signatures
+651	892f43e91c66199c44ac323bc53ec60fc6bd26af	11790076eecbcc58e3ea29dd2008f9f4b9b59bc4	security(pe-s2.14): require out-of-band session pin across signed host runtime and cleanup
+652	f813a2414c0d1a8a8fe3e47a2e6bca02bbe81c2d	892f43e91c66199c44ac323bc53ec60fc6bd26af	test(pe-s2.14): reject reused session nonces before signed package review
+653	20b38d1dbe1bf883736b69d3f35d0b5ea3235e51	f813a2414c0d1a8a8fe3e47a2e6bca02bbe81c2d	test(pe-s2.14): give synthetic session a nonce distinct from reviewer challenge
+654	c02817677969da8a4d486bd25c2f9d0337e67397	20b38d1dbe1bf883736b69d3f35d0b5ea3235e51	test(pe-s2.14): keep out-of-band session pin out of signature-only S1.63 call
+655	1c7f2cff5a8d22406161d60c64904aa55bcd8385	c02817677969da8a4d486bd25c2f9d0337e67397	security(pe-s2.15): add opt-in readonly libvirt host domstats sidecar and offline HOLD review
+656	c5b035bdbcfedbab578996270c04e2ba74ddea14	1c7f2cff5a8d22406161d60c64904aa55bcd8385	security(pe-s2.16): add separately signed v2 host domstats supplement with HOLD gate
+657	975f342ea638b3ddd800a348425ddde2e4c4336a	c5b035bdbcfedbab578996270c04e2ba74ddea14	fix(pe-s2.16): report sidecar signed by v2 only, leave v1 untouched
+658	05c599632c0c791337caacc39182d02516d4e293	975f342ea638b3ddd800a348425ddde2e4c4336a	security(pe-s2.17): add reviewer host two-phase libvirt counter sampling with external first-hash gate
+659	90cf6ee925a53b082704248be83cef44adb5f3b2	05c599632c0c791337caacc39182d02516d4e293	security(pe-s2.18): sign two-phase host session evidence in separate v3 namespace, always HOLD
+660	affed098e29be9511b6fb424587402b4057a0401	90cf6ee925a53b082704248be83cef44adb5f3b2	security(pe-s2.19): cross-check signed V3 host session with pinned local native guest receipt, always HOLD
+661	88b18c77f05bfe924ebfedfd733328e069262521	affed098e29be9511b6fb424587402b4057a0401	test(pe-s2.20): exercise fully signed host chain with real readonly mounts and unmocked native receipt plus Git
+662	ad800bce90c308206efe5dc369bd075342853b98	88b18c77f05bfe924ebfedfd733328e069262521	test(pe-s2.20): expose bounded synthetic-only rejection chain for readonly integration
+663	fac0fb4a9ea36dc3650a5afd8e7f86c913cf62e3	ad800bce90c308206efe5dc369bd075342853b98	fix(pe-s2.20): provide isolated synthetic readonly NSS identity for real OpenSSH verification
+664	17841f48ae5f216acbe465b67ef0a905a331af4c	fac0fb4a9ea36dc3650a5afd8e7f86c913cf62e3	security(pe-s2.20): hide repository metadata and credentials from readonly reviewer sandbox
+665	e81a97bb1ee6c6d95095af8027b002f917bfa25c	17841f48ae5f216acbe465b67ef0a905a331af4c	fix(pe-s2.20): mount minimal reviewer code outside evidence parent to preserve S1.70 separation gate
+666	ce94bc1f55caffd9c961a4a1e9507bcde66dc495	e81a97bb1ee6c6d95095af8027b002f917bfa25c	security(pe-s2.21): gate reviewer-host readiness before any readonly libvirt evidence capture
+667	7f78c628e84c01d1267b76c5a3ad856436d2d7dd	ce94bc1f55caffd9c961a4a1e9507bcde66dc495	security(pe-s2.22): require separately pinned readonly reviewer hash bundle for V1-V3/native handoff, HOLD
+668	562534ef8814f27d2654328f3160b719773ca611	7f78c628e84c01d1267b76c5a3ad856436d2d7dd	fix(pe-s2.22): reject malformed external commit/domain/UUID before signed review
+669	5ccaf842bb045c2bb05af65bd54a47bc1fc33aa7	562534ef8814f27d2654328f3160b719773ca611	security(pe-s2.23): report seven unverified independent host and Arch VM proof classes after signed offline review
+670	3857599aafe263892bcceec2e320c1ffd6d4e037	5ccaf842bb045c2bb05af65bd54a47bc1fc33aa7	fix(pe-s2.23): import external gap register in CI host summary path
+671	b708ffbcbcf386c967c9d8cca17dd80ad3a3871d	3857599aafe263892bcceec2e320c1ffd6d4e037	docs(pe-s2.24): prepare independent Arch VM reviewer execution handoff (HOLD)
+672	59e341ce0c6cc6ba00111a2489ac93e0eef881d2	b708ffbcbcf386c967c9d8cca17dd80ad3a3871d	docs(pe-s2.24): link external reviewer operational handoff from gap register
+673	13cf7509a19919f90675661f07b747825ec1ee47	59e341ce0c6cc6ba00111a2489ac93e0eef881d2	feat(pe-s2.25): add opt-in bounded same-PID cgroup/seccomp kernel snapshot (HOLD)
+674	4d971b7a5eaaa906f0a31903f088b937e8d56550	13cf7509a19919f90675661f07b747825ec1ee47	test(pe-s2.25): cover local PID reuse, quotas, seccomp and no-attestation HOLD
+675	4b10343c2ed66611675d3f59c98866e15f15d4ba	4d971b7a5eaaa906f0a31903f088b937e8d56550	build(pe-s2.25): pin PID snapshot source in reviewer checkout manifest
+676	ec05b816b45b04ddd0e352eee34dfd3416ddf872	4b10343c2ed66611675d3f59c98866e15f15d4ba	ci(pe-s2.25): run bounded PID kernel observation contracts on Ubuntu and Arch userspace
+677	6acba0d82a2a129632435477cced6409c8e91c04	ec05b816b45b04ddd0e352eee34dfd3416ddf872	docs(pe-s2.25): describe live guest PID snapshot and independent review HOLD
+678	54d54a93538a05085cd59b4ebbd1c1818908ad05	6acba0d82a2a129632435477cced6409c8e91c04	docs(pe-s2.25): link live PID observer from independent reviewer handoff
+679	cb2b90165b95d5edef4a6737be6a16c8a3a2813b	54d54a93538a05085cd59b4ebbd1c1818908ad05	feat(pe-s2.26): add read-only dedicated journald tmpfs capacity observer (HOLD)
+680	04f74943df5700d2196d16640004ec44c7fec1ee	cb2b90165b95d5edef4a6737be6a16c8a3a2813b	test(pe-s2.26): reject unbounded or replaced journal mounts, keep attestation HOLD
+681	8cc2daa184d4f19b96b167eb6b68aa693ef2e957	04f74943df5700d2196d16640004ec44c7fec1ee	fix(pe-s2.26): reject noncanonical mountinfo octal escapes before decoding
+682	fcf1ec41b62b00f10c56be8f57b5336dd231e160	8cc2daa184d4f19b96b167eb6b68aa693ef2e957	build(pe-s2.26): pin journald mount capacity observer in native source manifest
+683	a7a94723bfbbfdd429be403979c1b51fc0a08266	fcf1ec41b62b00f10c56be8f57b5336dd231e160	ci(pe-s2.26): test journald mount cap with Ubuntu and Arch userspace negatives
+684	54d872b14b366740d534a30633e8d3787996a95f	a7a94723bfbbfdd429be403979c1b51fc0a08266	docs(pe-s2.26): explain journald retention versus kernel tmpfs capacity and reviewer HOLD
+685	e99f58e2075e772f6fab71105d4f54116733381e	54d872b14b366740d534a30633e8d3787996a95f	docs(pe-s2.26): include kernel journal storage evidence in external reviewer handoff
+686	e59e2e6bc961c511fa51ae1215b41ceacf1feb88	e99f58e2075e772f6fab71105d4f54116733381e	feat(pe-s2.27): correlate live journald mount namespace with bounded journal tmpfs (HOLD)
+687	af73d2cfa64c57dc5fcdd6003f3ce317d830eef8	e59e2e6bc961c511fa51ae1215b41ceacf1feb88	fix(pe-s2.27): reject journal store inode replacement across live snapshot
+688	b150a289f44ff192d0347c7af73dc3ca928a249f	af73d2cfa64c57dc5fcdd6003f3ce317d830eef8	test(pe-s2.27): reject wrong mount namespace, journald PID reuse, swapped tmpfs and false release
+689	fcb65453495e200796c8fc88758c944e864ecc2d	b150a289f44ff192d0347c7af73dc3ca928a249f	fix(pe-s2.27): convert corrupt procfs PID records to structured HOLD rejection
+690	83cbe34a110e78caaec9dbd98ee77648a5c0164d	fcb65453495e200796c8fc88758c944e864ecc2d	build(pe-s2.27): pin journald same-namespace observer in reviewer checkout
+691	b63771c95d308dc5d296c1cd390a2a28e9577cd8	83cbe34a110e78caaec9dbd98ee77648a5c0164d	ci(pe-s2.27): test process mount namespace correlation in Ubuntu and Arch userspace
+692	bce38b443932b01cf700a44adbaa254fc95810d9	b63771c95d308dc5d296c1cd390a2a28e9577cd8	docs(pe-s2.27): document live journald mount-namespace correlation without external attestation
+693	e29f18ab30907dab158f073aa6365cd0ac41f298	bce38b443932b01cf700a44adbaa254fc95810d9	docs(pe-s2.27): include same-namespace journald observation in external handoff
+694	b9198bfab0e3d5b29631b3004b859bf4622c5a3a	e29f18ab30907dab158f073aa6365cd0ac41f298	fix(pe-s2.27): reject readonly tmpfs superblock despite rw VFS mount
+695	dde0a09db02e85531290286833017c467c08bd54	b9198bfab0e3d5b29631b3004b859bf4622c5a3a	test(pe-s2.27): refuse read-only/missing tmpfs superblock write permission
+696	e92612c3028ac1ffab41cb5723629157fdec2479	dde0a09db02e85531290286833017c467c08bd54	docs(pe-s2.27): require both VFS and tmpfs superblock rw in journal cap observer
+697	d64e7dfd7fce94eb6cfe677cb58ec17871b5cb42	e92612c3028ac1ffab41cb5723629157fdec2479	fix(pe-s2.27): refuse statvfs read-only journal filesystem despite rw mountinfo
+698	f31d1895ac73271e1d416fc88c86bc98fee3d205	d64e7dfd7fce94eb6cfe677cb58ec17871b5cb42	test(pe-s2.27): reject statvfs readonly and missing/invalid flags in journal cap
+699	d27df01abd1e73f55551bc3c91a677159b205e1a	f31d1895ac73271e1d416fc88c86bc98fee3d205	docs(pe-s2.27): explain statvfs ST_RDONLY fail-closed filesystem check
+700	d262d1bd8a7ea8ef5822e682f6f9b1ffff78836c	d27df01abd1e73f55551bc3c91a677159b205e1a	fix(pe-s2.28): bound journald procfs cgroup read and refuse symlinks
+701	253bebc247375303c320e46f4ae8a3462a4abe2b	d262d1bd8a7ea8ef5822e682f6f9b1ffff78836c	fix(pe-s2.28): reject actual NUL byte in bounded procfs record
+702	cf1b15bb2784d8c1fadc627fae94a5272c245a91	253bebc247375303c320e46f4ae8a3462a4abe2b	test(pe-s2.28): bounded procfs read, nofollow, fd cleanup, NUL and oversized rejection
+703	1e2c4697a147b30be120bdb9167bcea524440c12	cf1b15bb2784d8c1fadc627fae94a5272c245a91	fix(test-pe-s2.28): use actual newline in bounded procfs fixture
+704	c8190779ce67c742e3bcfa34b5986f6d20feb4f2	1e2c4697a147b30be120bdb9167bcea524440c12	docs(pe-s2.28): document bounded nofollow journald procfs read and HOLD
+705	bf427953ed8e9210f36ae841b8b42f3c545c83de	c8190779ce67c742e3bcfa34b5986f6d20feb4f2	fix(pe-s2.28): read procfs cgroup to EOF within hard cap, reject partial-prefix records
+706	384f32be7c2cde8ddcbd7003d8a74e6b808c5bfd	bf427953ed8e9210f36ae841b8b42f3c545c83de	test(pe-s2.28): require EOF and reject contradictory procfs record after valid prefix
+707	7d19f343f694c0dc6b075ae5c16eaa7e5ed12151	384f32be7c2cde8ddcbd7003d8a74e6b808c5bfd	docs(pe-s2.28): explain EOF requirement for short procfs reads
+708	dc4056c5c035e017f63ab12deedfbab63bb38cf4	7d19f343f694c0dc6b075ae5c16eaa7e5ed12151	fix(pe-s2.29): require bounded EOF for all procfs mountinfo observations
+709	1a2d26aa733d96a53edd2bc7ca33d71cb4fd33d5	dc4056c5c035e017f63ab12deedfbab63bb38cf4	fix(pe-s2.29): use shared EOF-bounded procfs mountinfo reader for live journald PID
+710	435f57ca570c1aa13807627184b0a9814ace8d95	1a2d26aa733d96a53edd2bc7ca33d71cb4fd33d5	test(pe-s2.29): catch hidden mountinfo tail, short reads, overflow, symlink and fd cleanup
+711	f1c8279d0be76773a7f8783c693f81f01b4b280b	435f57ca570c1aa13807627184b0a9814ace8d95	test(pe-s2.29): confirm journald PID mountinfo uses bounded EOF reader
+712	a71938d2cba3deae40828c1e04a196fef532eff6	f1c8279d0be76773a7f8783c693f81f01b4b280b	docs(pe-s2.29): explain EOF-bounded mountinfo reading and hidden nested mount risk
+713	fd014817052668999c71f8d12e6512750023c78a	a71938d2cba3deae40828c1e04a196fef532eff6	docs(pe-s2.29): document full EOF procfs mountinfo for live service comparison
+714	acd30c8de0cdab3a449588c8eac8a31ce1b40e1b	fd014817052668999c71f8d12e6512750023c78a	fix(pe-s2.30): cap systemctl stdout/stderr while streaming, terminate on timeout/overflow
+715	39a690edf18b6e3ecd0a22e207b28da94d650777	acd30c8de0cdab3a449588c8eac8a31ce1b40e1b	test(pe-s2.30): bound live systemctl output, reject timeout and oversized streams
+716	84c12a1b53ceb9f8a7955fb474cf2e6f6b5f6d5d	39a690edf18b6e3ecd0a22e207b28da94d650777	docs(pe-s2.30): describe runtime bounded systemctl capture and fail-closed timeout
+717	8a2dee687e2006338ff257f727ce3674bb518a6b	84c12a1b53ceb9f8a7955fb474cf2e6f6b5f6d5d	fix(pe-s2.31): require EOF for bounded kernel PID and cgroup quota reads
+718	f4f967269fabfeebd12e347874b8a0b24e0bad3a	8a2dee687e2006338ff257f727ce3674bb518a6b	test(pe-s2.31): reject hidden PID/cgroup/quota tails, overflow and unreadable procfs
+719	9795f16235d22cdce2cacf27dd96b4fe21612c6b	f4f967269fabfeebd12e347874b8a0b24e0bad3a	docs(pe-s2.31): document bounded EOF kernel PID quota review HOLD
+720	ba7881fcd7aeece6f04fc40711168be73fbab166	9795f16235d22cdce2cacf27dd96b4fe21612c6b	docs(pe-s2.31): reference PID cgroup EOF hardening in external reviewer handoff
+721	873723786931d425f360af17d0fc979b5dea2114	ba7881fcd7aeece6f04fc40711168be73fbab166	fix(pe-s2.32): reject drifting cgroup v2 quotas across PID observation
+722	1d4e83b9238fcb8790312da9e9d1d55eaa799ab1	873723786931d425f360af17d0fc979b5dea2114	test(pe-s2.32): reject memory pids cpu quota drift and preserve fail-closed PID gate
+723	92fcaf417f70f33bb4a44e31303a2049ba59663f	1d4e83b9238fcb8790312da9e9d1d55eaa799ab1	docs(pe-s2.32): record two-pass bounded kernel cgroup quota consistency HOLD
+724	507d819e47bd24fda46363ccad12706717820f94	92fcaf417f70f33bb4a44e31303a2049ba59663f	docs(pe-s2.32): link quota drift guard in independent reviewer handoff
+725	95e1783a47bb7aab6714a0f49265e6abb5cc6ce4	507d819e47bd24fda46363ccad12706717820f94	test(pe-s2.32): match exact fail-closed invalid max quota rejection
+726	911e255543a8f69be1689035b32848c4beb6d011	95e1783a47bb7aab6714a0f49265e6abb5cc6ce4	fix(pe-s2.33): pin every kernel path directory FD, reject intermediate symlinks
+727	8b258f726d3e7f6dd28b2db12f3c522603a14159	911e255543a8f69be1689035b32848c4beb6d011	test(pe-s2.33): refuse symlinked PID/cgroup ancestors and noncanonical paths
+728	9049ab6927b8d5cb9032a92eef47cdba0a737291	8b258f726d3e7f6dd28b2db12f3c522603a14159	docs(pe-s2.33): pin procfs and cgroup ancestor directories, HOLD external attestation
+729	128968c601f23977163096a90b87041eb6d0501a	9049ab6927b8d5cb9032a92eef47cdba0a737291	docs(pe-s2.33): include nofollow ancestor path requirement in reviewer handoff
+730	53969ae326087b65d96e5318f0b6905352aaf0e2	128968c601f23977163096a90b87041eb6d0501a	fix(pe-s2.34): revalidate PID seccomp cgroup after final quota read
+731	1f3ce1006fc6d73d15165ac7596f27432d5faf0a	53969ae326087b65d96e5318f0b6905352aaf0e2	test(pe-s2.34): fail closed on PID seccomp and cgroup drift during last quota pass
+732	3a043df17f1d9b2779e3ba1389b0d0cfd353a02b	1f3ce1006fc6d73d15165ac7596f27432d5faf0a	docs(pe-s2.34): document final PID seccomp identity recheck after quotas and HOLD
+733	1c519fba4b4c28be206d7c6f68f5772d7ab00088	3a043df17f1d9b2779e3ba1389b0d0cfd353a02b	docs(pe-s2.34): include post-quota PID revalidation in independent handoff
+734	37aaa9e5a76c848625e593f92847a842cf3130d4	1c519fba4b4c28be206d7c6f68f5772d7ab00088	fix(pe-s2.35): reject zombie dead and stopped PIDs in kernel stat snapshots
+735	b7c0324be13c1902ea361f5efeaa32f3d951eed8	37aaa9e5a76c848625e593f92847a842cf3130d4	test(pe-s2.35): reject dead or stopped stat states and zombie transition at final PID pass
+736	49b53697d22e8b4215369aae18f07b69258db8b5	b7c0324be13c1902ea361f5efeaa32f3d951eed8	docs(pe-s2.35): document kernel stat live task state guard and external HOLD
+737	cdd65d65f0053a2403bc150017b030f28529b6a9	49b53697d22e8b4215369aae18f07b69258db8b5	docs(pe-s2.35): require live task-state witness in external native Arch handoff
+738	364dcf4b23efc4c50b44096eb3c16835162763dc	cdd65d65f0053a2403bc150017b030f28529b6a9	fix(pe-s2.36): pin Linux process identity via pidfd across entire read-only snapshot
+739	717c5cf4927114f457d89866daa84ecabb568568	364dcf4b23efc4c50b44096eb3c16835162763dc	test(pe-s2.36): real pidfd check plus simulated exit, missing kernel support and FD cleanup
+740	525b3d5785050c28e4559e82133b1344a0ad200e	717c5cf4927114f457d89866daa84ecabb568568	docs(pe-s2.36): document pidfd process pin, poll liveness and strict external HOLD
+741	7913af59972c0e7395b3cf5ab44ef10b2aa8c3ee	525b3d5785050c28e4559e82133b1344a0ad200e	docs(pe-s2.36): include PIDFD identity in independent reviewer handoff
+742	bb82dc88e09f8f9b543071399dd594532ab1486d	7913af59972c0e7395b3cf5ab44ef10b2aa8c3ee	fix(pe-s2.37): reject nonregular procfs/cgroup sources and nonblocking FIFO opens
+743	c6382491434689fd0515484b59637e9eaa10d9d1	bb82dc88e09f8f9b543071399dd594532ab1486d	test(pe-s2.37): reject FIFO/directories, fstat failure and verify real Linux procfs stat
+744	d09ea33564b025c8676a91937bc8c681066111fa	c6382491434689fd0515484b59637e9eaa10d9d1	docs(pe-s2.37): record nonblocking regular kernel evidence file checks and HOLD
+745	f60af0168c032851541a7245a67d6e14ac94c747	d09ea33564b025c8676a91937bc8c681066111fa	docs(pe-s2.37): require nonblocking regular inode read in reviewer handoff
+746	d74dd0f0f2b68e66984cb20f50783727f4577866	f60af0168c032851541a7245a67d6e14ac94c747	fix(pe-s2.38): reject symlinked and wrong-device /dev/kvm reviewer host probes
+747	1fdde64224c6bde042e8f01db735b044fa08132b	d74dd0f0f2b68e66984cb20f50783727f4577866	test(pe-s2.38): reject fake /dev/kvm symlink and wrong major minor devices
+748	17bb94cf19d73cebaada99cc4d512ca70c3586ad	1fdde64224c6bde042e8f01db735b044fa08132b	docs(pe-s2.38): document strict KVM 10:232 host-device preflight and HOLD
+749	4395d71c88670d03bddf0cb5ded3bfb1f6030f3d	17bb94cf19d73cebaada99cc4d512ca70c3586ad	docs(pe-s2.38): note KVM device identity in original host readiness runbook
+750	d2256d55a5b5f8133db249e188b2f33fa52aa795	4395d71c88670d03bddf0cb5ded3bfb1f6030f3d	docs(pe-s2.38): add KVM char device 10:232 to reviewer handoff
+751	e1768e307759d8909f98df257cd62ccddcc93d32	d2256d55a5b5f8133db249e188b2f33fa52aa795	fix(pe-s2.39): require pinned KVM fd and read-only API v12 ioctl on reviewer host
+752	9a83c94a72761cf0db14f478e13284eccef81842	e1768e307759d8909f98df257cd62ccddcc93d32	test(pe-s2.39): reject swapped KVM FD, ioctl mismatches and pre-virsh API errors
+753	36f60612394ca2bc6d9d573c7a529a38156c4216	9a83c94a72761cf0db14f478e13284eccef81842	docs(pe-s2.39): record read-only KVM ioctl API v12 probe and external HOLD
+754	be33a34af6821fe777403e21900fa7c2db9330a2	36f60612394ca2bc6d9d573c7a529a38156c4216	docs(pe-s2.39): explain pinned KVM descriptor query in host readiness procedure
+755	2e09bbca951ea44c3cf2c80e284b0a1661605d7a	be33a34af6821fe777403e21900fa7c2db9330a2	docs(pe-s2.39): add KVM API readiness limitations to external reviewer handoff
+756	c6a6d84a3d0765c2496ded7f492169d716056ddc	2e09bbca951ea44c3cf2c80e284b0a1661605d7a	fix(pe-s2.40): reject any S2.22 upstream schema drift or extra attestation claims
+757	f4396f28ea3f1d45ffc66fcf3692142b4f1d7ebf	c6a6d84a3d0765c2496ded7f492169d716056ddc	test(pe-s2.40): reject S2.22 added/missing fields, altered proof list and forged claims
+758	25753d27c88b313ba0a32efe507356955bb450f6	f4396f28ea3f1d45ffc66fcf3692142b4f1d7ebf	docs(pe-s2.40): specify closed S2.22 upstream schema and external reviewer HOLD
+759	d73c054ebb5d1313784fb5b8534a9a6215873e0b	25753d27c88b313ba0a32efe507356955bb450f6	docs(pe-s2.40): link strict external review schema in gap registry
+760	8193694564caaa1e2949ee50f8593028419da38d	d73c054ebb5d1313784fb5b8534a9a6215873e0b	docs(pe-s2.40): link strict external review schema in reviewer handoff
+761	df4ae2d597efdb2cadad143447bd1d5611a19f37	8193694564caaa1e2949ee50f8593028419da38d	fix(pe-s2.41): require exact S2.19 verdict schema and deny all external claims
+762	86da98e19a464bccb721f63b9423b88c5a4581d0	df4ae2d597efdb2cadad143447bd1d5611a19f37	test(pe-s2.41): reject missing/extra S2.19 fields and forged proof claims
+763	4fc8f69720dfc4125429368f651c6347b1ab3dbb	86da98e19a464bccb721f63b9423b88c5a4581d0	test(pe-s2.41): direct-call nested S2.19 mock regressions without shadowing
+764	76c9d122996f636121eca1a65ada0acb400c15e2	4fc8f69720dfc4125429368f651c6347b1ab3dbb	docs(pe-s2.41): pin S2.19 upstream report contract, negative tests, external HOLD
+765	639694d0b902a3012b44c7e722452b414f161e16	76c9d122996f636121eca1a65ada0acb400c15e2	docs(pe-s2.41): reflect upstream S2.19 verdict strictness in pins runbook
+766	50b6f1043208bcaa03b98d5d4730efa85a20e1d1	639694d0b902a3012b44c7e722452b414f161e16	docs(pe-s2.41): reflect upstream S2.19 verdict strictness in reviewer handoff
+767	1fcc9ea11027122a68126ff2d2debe851cacb0f2	50b6f1043208bcaa03b98d5d4730efa85a20e1d1	fix(pe-s2.42): pin V3, receipt and Git upstream verdict schemas at S2.19
+768	ef5c998cffbe7fe385d5446d99d04c6a9974f304	1fcc9ea11027122a68126ff2d2debe851cacb0f2	test(pe-s2.42): reject V3 receipt and Git verdict additions omissions and security claims
+769	7495ab309908ac55c97bb0a172afac0f8dd192f8	ef5c998cffbe7fe385d5446d99d04c6a9974f304	docs(pe-s2.42): document strict V3 receipt Git result contracts and HOLD
+770	d8f026e074261f263a3d86513773384a36a9d22a	7495ab309908ac55c97bb0a172afac0f8dd192f8	docs(pe-s2.42): add strict V3 receipt Git contract to reviewer handoff
+771	f6793c637b9c2b57468a62481fca3830bb24d106	d8f026e074261f263a3d86513773384a36a9d22a	fix(pe-s2.43): require full V2 and host pair upstream verdicts in V3
+772	abcfa30635d24b4725c4f8563a5e11a47254c356	f6793c637b9c2b57468a62481fca3830bb24d106	test(pe-s2.43): reject drift and forged attestation in V2 and host pair results
+773	c2698b5e1bb2edf7afceff5778acc22ab35f260b	abcfa30635d24b4725c4f8563a5e11a47254c356	docs(pe-s2.43): document strict V2 and two-phase host verdict contracts HOLD
+774	25010e824a1f9430e74b9e00a82e9bd34cb2825f	c2698b5e1bb2edf7afceff5778acc22ab35f260b	docs(pe-s2.43): include V2 and host pair verdict contracts in reviewer handoff
+775	ec19d6c82717d13edde9adbee37c1ccc047a13de	25010e824a1f9430e74b9e00a82e9bd34cb2825f	security(pe-s2.44): pin complete V1 and domstats review verdicts in V2
+776	1a1b71f05b9e41e74a0de495b61b5fe8cf0ea423	ec19d6c82717d13edde9adbee37c1ccc047a13de	test(pe-s2.44): reject V1 and libvirt verdict schema drift or forged proof fields
+777	2bdbe0d003134021d3eb904c2e828ec3d2b31818	1a1b71f05b9e41e74a0de495b61b5fe8cf0ea423	docs(pe-s2.44): document strict V1 and domstats verdict HOLD boundary
+778	836dcc23514f12d75d621c3497e00bc7a4deda5f	2bdbe0d003134021d3eb904c2e828ec3d2b31818	security(pe-s2.45): enforce complete S1.73 verdict at libvirt S2.15 boundary
+779	a87da5aacce50400a90a412fece2f03c340c1aba	836dcc23514f12d75d621c3497e00bc7a4deda5f	test(pe-s2.45): reject S1.73 schema drift before libvirt host query
+780	9e356b3699051833e5f1bb6b1c315a378d0c624f	a87da5aacce50400a90a412fece2f03c340c1aba	test(pe-s2.45): exercise real newline in untrusted kernel string
+781	9f858e421747475494dc4f374777ae4d318f7126	9e356b3699051833e5f1bb6b1c315a378d0c624f	docs(pe-s2.45): document complete S1.73 verifier HOLD boundary
+782	3e3bbb3e607053015dfab4628e01ce3c6687605e	9f858e421747475494dc4f374777ae4d318f7126	security(pe-s2.46): reject forged dominfo markers and noncanonical control bytes at capture
+783	3bcddc927b55880706a47269e1bf09173e33a769	3e3bbb3e607053015dfab4628e01ce3c6687605e	refactor(pe-s2.46): share dominfo reserved marker policy across S1.70 and S1.71
+784	04cf44462443fe41e04afdd26e8fc724ddf3c3ed	3bcddc927b55880706a47269e1bf09173e33a769	test(pe-s2.46): reject forged and noncanonical host capture before publication
+785	211b45508fb12b2267f8a0e7aa96bb9423675389	04cf44462443fe41e04afdd26e8fc724ddf3c3ed	docs(pe-s2.46): document strict libvirt capture and HOLD limits
+786	05e0f607729e237210147e240051dd95eaac45a6	211b45508fb12b2267f8a0e7aa96bb9423675389	security(pe-s2.47): require unique canonical libvirt dominfo fields at capture
+787	0c3ccfc9d17d40413906117d71c1f5ae71d09070	05e0f607729e237210147e240051dd95eaac45a6	security(pe-s2.47): apply canonical dominfo validator to offline S1.71 snapshots
+788	c307427206b7300ef0c8e97e91e426767aa10243	0c3ccfc9d17d40413906117d71c1f5ae71d09070	fix(pe-s2.47): use actual LF separators and regex end-anchor
+789	c2cb0bdce0921ca66ee291ec9d44bbe53a2269eb	c307427206b7300ef0c8e97e91e426767aa10243	fix(pe-s2.47): use actual LF separators and regex end-anchor
+790	905feb7c8af8b9e439121f7c3d6bee0cc63b9f6b	c2cb0bdce0921ca66ee291ec9d44bbe53a2269eb	security(pe-s2.47): reject whitespace-suffixed ambiguous dominfo labels
+791	6101f88e7e4e5bc191ce8189aa02e3606a52af15	905feb7c8af8b9e439121f7c3d6bee0cc63b9f6b	test(pe-s2.47): reject hidden duplicate and forged dominfo fields
+792	ab20c86d2f26b7e8d8fc77e9582a2d0680a83af3	6101f88e7e4e5bc191ce8189aa02e3606a52af15	test(pe-s2.47): reject re-pinned hidden libvirt authority in S1.73 offline review
+793	afa901bfc59d07934e988cec0cf3e555bfbcf4ee	ab20c86d2f26b7e8d8fc77e9582a2d0680a83af3	docs(pe-s2.47): document canonical libvirt dominfo and external HOLD
+794	6132e1fb0bdf1674ec1a9832974ebf6de210bffa	afa901bfc59d07934e988cec0cf3e555bfbcf4ee	test(pe-s2.47): use duplicated State field present in S1.73 fixture
+795	fc3c93c9effea024c910b0429da556ce2a922ace	6132e1fb0bdf1674ec1a9832974ebf6de210bffa	security(pe-s2.48): enforce canonical lowercase virsh states in host capture
+796	ae4072872fea45189aeddbcbb0275f9abed85711	fc3c93c9effea024c910b0429da556ce2a922ace	security(pe-s2.48): enforce canonical lowercase virsh states in guest capture
+797	4fa9710dd63c65116b1db126914e2be379805320	ae4072872fea45189aeddbcbb0275f9abed85711	test(pe-s2.48): reject mixed-case libvirt running states without publishing records
+798	614f9001aa558915d850f715d7b3304c861056c3	4fa9710dd63c65116b1db126914e2be379805320	test(pe-s2.48): reject mixed-case libvirt running states without publishing records
+799	d960eecefe9b56a66a0dbe52187686aed8c516f4	614f9001aa558915d850f715d7b3304c861056c3	docs(pe-s2.48): document exact host/guest running contract and continued HOLD
+800	7602d7b89f6b797ff1f37b6db320ebdeaad3ba31	d960eecefe9b56a66a0dbe52187686aed8c516f4	docs(pe-s2.48): correct adversarial variant count
+801	3c4bd75ec96a162dfd5ff8706c5b9b36343ba5ad	7602d7b89f6b797ff1f37b6db320ebdeaad3ba31	security(pe-s2.49): enforce LF-only ASCII guestinfo capture and offline review
+802	ff7518301e0f9805d648409a9f609aaca0c339a1	3c4bd75ec96a162dfd5ff8706c5b9b36343ba5ad	security(pe-s2.50): make reviewer preflight use canonical S1.70 dominfo and running policy
+803	d588e342612862c5573e20d7ecf1ae0a2e3a3935	ff7518301e0f9805d648409a9f609aaca0c339a1	security(pe-s2.51): reject hidden Unicode in libvirt host evidence across all gates
+804	2f8f0a52bbfc0bcae8235fcea2d2a99c463db25f	d588e342612862c5573e20d7ecf1ae0a2e3a3935	security(pe-s2.52): enforce producer-canonical UTC timestamps across pinned host and guest logs
+805	0d0e9bd024e867719a892a28a019220fd527cdb4	2f8f0a52bbfc0bcae8235fcea2d2a99c463db25f	security(pe-s2.53): reject normalized virsh stdout and any nonempty stderr
+806	aa429ff3b55548a9cd67696b24e0f5c700f719c6	0d0e9bd024e867719a892a28a019220fd527cdb4	security(pe-s2.54): reject re-pinned stdout framing forbidden by host and guest producers
+807	4ba94529611fe0023fae3c58552cfdb55a14496c	aa429ff3b55548a9cd67696b24e0f5c700f719c6	test(pe-s2.54): update historic unicode rejection assertion for earlier strict gate
+808	084568ac94ee92352ffcf0db4158e4320a130a86	4ba94529611fe0023fae3c58552cfdb55a14496c	security(pe-s2.55): pin root-owned readonly virsh binary and clean HOME at capture time
+809	3e766fe2fd645607cfc95bbad1b579b32f900b5a	084568ac94ee92352ffcf0db4158e4320a130a86	test(pe-s2.55): model trusted virsh metadata in CLI fixtures
+810	b14bbc241f52c9d4c5d321f75f9b64aabddf0d1d	3e766fe2fd645607cfc95bbad1b579b32f900b5a	test(pe-s2.55): isolate trust resolver seam in real bounded child fixture and assert rejection
+811	19cd3502bddfcdb51e7bd68c207aa0a5d664c001	b14bbc241f52c9d4c5d321f75f9b64aabddf0d1d	security(pe-s2.56): make host preflight obey exact producer virsh and dominfo gates
+812	62cac37cb4f30f64944df77e10dd2183e5d9030a	19cd3502bddfcdb51e7bd68c207aa0a5d664c001	test(pe-s2.56): isolate prerequisite UID mock from private directory ownership
+813	5685f5f65573301cd230550c3703be8ad0b81248	62cac37cb4f30f64944df77e10dd2183e5d9030a	security(pe-s2.57): require producer-canonical signed external manifest and UTC clock
+814	fcde6b6b97bfbbf7362a3ce60de13a88febda4a4	5685f5f65573301cd230550c3703be8ad0b81248	security(pe-s2.58): reject control-character separators in runtime and cleanup evidence
+815	cd4e0bbf6c149c218f18068e28f581fffca5f8f4	fcde6b6b97bfbbf7362a3ce60de13a88febda4a4	test(pe-s2.58): retain final LF while forging interior evidence delimiters
+816	37067e8f18d301e77c9a675fb7bc2cde1b151117	cd4e0bbf6c149c218f18068e28f581fffca5f8f4	security(pe-s2.58): reject illegal record controls before counting LF fields
+817	1f605ddfc55bc181f80caa7542e81c838a2809a1	37067e8f18d301e77c9a675fb7bc2cde1b151117	security(pe-s2.59): pin complete S1.73 and S2.13 HOLD verdicts before observer manifest
+818	a330e52470022d6d2281ed09d86c75a1e24c4d54	1f605ddfc55bc181f80caa7542e81c838a2809a1	security(pe-s2.60): apply trusted system virsh boundary to all host domstats captures
+819	d2f7d9ec9505578682bcf6f8fed05e16f9b87631	a330e52470022d6d2281ed09d86c75a1e24c4d54	test(pe-s2.60): model trusted virsh metadata only in synthetic CI sidecar creation
+820	ba90069ea6e6baca779ef68bfb1e12366046654a	d2f7d9ec9505578682bcf6f8fed05e16f9b87631	security(pe-s2.61): require LF-only libvirt statistics and canonical untrusted UTC in offline host reviewers
+821	91c4d1fd01acfd9a4963a1cd815fbb1b842c4b99	ba90069ea6e6baca779ef68bfb1e12366046654a	security(pe-s2.62): reject padded raw virsh stats and nonliteral running state
+822	4a71434e94a5ff0317d69f96e9166369fcfed30a	91c4d1fd01acfd9a4963a1cd815fbb1b842c4b99	security(pe-s2.63): reject reversed or equal self-reported BEFORE/AFTER UTC
+823	c2a762c147ac08ea6d474f5c451e1ac8ff4b0f49	4a71434e94a5ff0317d69f96e9166369fcfed30a	test(pe-s2.63): freeze only local clock now, preserve genuine UTC parser
+824	e2327772eb009f5383592466465a3f2cf473ba04	c2a762c147ac08ea6d474f5c451e1ac8ff4b0f49	docs(pe-s2.64): add human external reviewer evidence index (HOLD only)
+825	a59b3f06c69e06fc6fb33c094992490671f649a9	e2327772eb009f5383592466465a3f2cf473ba04	fix(pe-s2.65): pin nofollow observer directory identity during readonly host preflight
+826	b0f160ab7abb57acae794b1068480deb3fb9c410	a59b3f06c69e06fc6fb33c094992490671f649a9	test(pe-s2.65): reject symlink and empty-directory inode substitution in host preflight
+827	a3a95b0bc220ebe4b7eb6325ff9d3a28892c78bc	b0f160ab7abb57acae794b1068480deb3fb9c410	fix(pe-s2.66): hold observer directory FD for entire readonly host preflight
+828	b4f9a43eb2774b8a56c6c10e98d846e6bcf0c8ea	a3a95b0bc220ebe4b7eb6325ff9d3a28892c78bc	test(pe-s2.66): ensure observer directory FD stays pinned and closes on errors
