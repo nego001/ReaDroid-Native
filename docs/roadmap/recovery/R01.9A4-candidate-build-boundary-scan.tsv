@@ -1,0 +1,18 @@
+# Targeted candidate build/CI boundary scan at 1ca4dd77ca2f0ccb20d8542ff7dc62596ba845d2
+Literal external analyzer/lab markers, not exhaustive call-graph proof. Generic discovery commands retained for review. No execution.
+path	blob	lines	marker_matches	generic_discovery_lines
+.github/workflows/android-disassembly-integration.yml	619d94e4a5a5de4861ebf4c5b74ad1e9f5fc55f8	73		
+.github/workflows/android-hex-integration.yml	65ec8e4b185f3955698c6c72799000fdf8b93686	104		80:gradle --no-daemon :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.nativeHexExpected=false -Pandroid.testInstrumentationRunnerArguments.class=com.readroid.app.NativeHexSessionInstrumentedTest,com.readroid.app.NativeHexIntegrationInstrumentedTest,com.readroid.app.ApkHexPreviewInstrumentedTest; 85:gradle --no-daemon :app:connectedDebugAndroidTest "-PnegrodroidNativeHexDir=$NATIVE_HEX_DIR" -Pandroid.testInstrumentationRunnerArguments.nativeHexExpected=true -Pandroid.testInstrumentationRunnerArguments.class=com.readroid.app.NativeHexSessionInstrumentedTest,com.readroid.app.NativeHexIntegrationInstrumentedTest,com.readroid.app.ApkHexPreviewInstrumentedTest; 90:gradle --no-daemon :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.nativeHexExpected=false -Pandroid.testInstrumentationRunnerArguments.class=com.readroid.app.NativeHexSessionInstrumentedTest,com.readroid.app.NativeHexIntegrationInstrumentedTest,com.readroid.app.ApkHexPreviewInstrumentedTest
+.github/workflows/android-native-build.yml	1c45e693d2f669f89cfaeae05d5742a36fe786f9	49		
+.github/workflows/f1-edit-session-validation.yml	77782f12906f8503d93b2e58f2869314575b6dae	163		146:run: python3 -m unittest discover -s tests -p 'test_f1_functional_ci_contract.py' -v
+.github/workflows/jni-host-validation.yml	5289fb4f3801d9e0bd95d720397e8aaaa22b4adf	58		
+.github/workflows/ota-validation.yml	05602937943c7df20b66f37c61b1d81cc816bf6a	20		19:run: python -m unittest discover -s tests -p 'test_ota_manifest.py' -v
+.github/workflows/static-check.yml	7ac64e9c77277b9cf526c39f6c1abd406049aeba	49		31:run: python3 -m unittest discover -s tests -p 'test_p7_brand_identity_contract.py' -v; 33:run: python3 -m unittest discover -s tests -p 'test_p7_reference_assets.py' -v; 38:run: python3 -m unittest discover -s tests -p 'test_p7_reference_readme.py' -v; 40:run: python3 -m unittest discover -s tests -p 'test_p7_import_history_contract.py' -v; 44:python3 -m unittest discover -s tests -p 'test_p7_capture_runner.py' -v; 46:run: python3 -m unittest discover -s tests -p 'test_major_apk_policy.py' -v; 48:run: python3 -m unittest discover -s tests -p 'test_f1_functional_ci_contract.py' -v
+.github/workflows/storage-lock-bootstrap.yml	78732f738dad1fb0a4728c3c51755ffb0d734e1c	35		
+.github/workflows/universal-core-validation.yml	d7d8cecf15e36a6c3bdb5c3a78174c86d87a7529	52		
+app/build.gradle.kts	a00914c5958195a8d215f90540a49ed4369969f5	63		
+build.gradle.kts	a0dd15fad93997965236d7f1efb68793ec8aefad	4		
+settings.gradle.kts	b370793ba5462b191d54ec74c96ee29df08d1e1d	5		4:include(":app", ":f130fixture")
+engine/android-bridge/Cargo.toml	36b53eaff18b116f1c6db3c09196255dc7605a5a	13		
+engine/core/Cargo.toml	855c584472d41b8113ea38ba4d7ca02922133d65	13		
+engine/storage/Cargo.toml	a30c162df338a315765db9c5dab6c2639d376eec	11		
