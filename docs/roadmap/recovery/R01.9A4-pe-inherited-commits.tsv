@@ -1,0 +1,211 @@
+# Exact inherited range f68b555c63463f5d1e0b374794abd11ea27fff28...9307da790deb0521586cf4e86c79690a37625c0b; no execution; subjects metadata only.
+index	sha	parents	subject
+1	5461b4f6e89050062b015e39c12e3c2d06139ebb	f68b555c63463f5d1e0b374794abd11ea27fff28	fix(engine M1): verify staged APK against source before atomic export replacement
+2	1bc7c13b9533febb5184cb6207c118a0a7dc6f31	5461b4f6e89050062b015e39c12e3c2d06139ebb	fix(engine M1): verify declared ZIP CRC and unpacked size during SHA-256 comparison
+3	158ca5ff9d9018183f292c283dbddc2250348578	1bc7c13b9533febb5184cb6207c118a0a7dc6f31	test(engine M1): prevent CRC-corrupt or non-APK ZIP from replacing valid export
+4	c3256c8dedd640985885e2f307c6502dae433457	158ca5ff9d9018183f292c283dbddc2250348578	ci(engine M1): verify transactional APK rebuild on Android10/15 and real SAF export
+5	b4da414572329602750230bc5be3a097e9f51f3d	c3256c8dedd640985885e2f307c6502dae433457	docs(engine M1): record actual engine limitations, transactional fix and motor-first roadmap
+6	65dd811215ed4c5fc3e9165a113d8b6ac5cc4167	b4da414572329602750230bc5be3a097e9f51f3d	ci(engine M1.1): pass instrumentation selector as one real Gradle command
+7	98b05481f0627dcb38984d70992b668c42fd1862	65dd811215ed4c5fc3e9165a113d8b6ac5cc4167	test(engine M1.1): drive live P7 Abrir APK action in real SAF end-to-end test
+8	6e1d48c4ed7c82f4c550f4920eba70c492fa677a	98b05481f0627dcb38984d70992b668c42fd1862	fix(engine M1.2): restore native file actions hidden by conflicting AlertDialog message
+9	6e1d917b5cf21d8dc4946aec121ce699b9496154	6e1d48c4ed7c82f4c550f4920eba70c492fa677a	test(engine M1.2): never hide edit and inspect actions behind AlertDialog message
+10	41274d3fb4d854fb4d9984fa134e8e548a131caf	6e1d917b5cf21d8dc4946aec121ce699b9496154	ci(engine M1.2): statically guard functional file actions before emulator QA
+11	47b722bd04df0a8dd6d1fff3f73d91073f3531c7	41274d3fb4d854fb4d9984fa134e8e548a131caf	test(engine M1.3): wait for genuine SAF Recent fixture before navigating Downloads
+12	fc2fc5648f4ef1f6e578b0ef0bd41ae5da2c7a51	47b722bd04df0a8dd6d1fff3f73d91073f3531c7	test(engine M1.4): navigate real Build tab after verifying saved text edit
+13	22f3ca9f266efc16b164d3657570a71ffbdc7188	fc2fc5648f4ef1f6e578b0ef0bd41ae5da2c7a51	feat(engine-m2): validate untrusted ZIP entry sizes, CRC and inflation budgets
+14	d558f270204a4d88c4e68d28f7e1d7208a735b01	22f3ca9f266efc16b164d3657570a71ffbdc7188	fix(engine-m2): gate APK analysis on bounded streamed ZIP admission
+15	c0480034d2c94fb1954c9e9fb22dbc01efb7b74a	d558f270204a4d88c4e68d28f7e1d7208a735b01	test(engine-m2): exercise CRC tampering, bombs, duplicate paths and cancellation
+16	c77f7c19c9327bfe62c61aaeab3e5cec8849e456	c0480034d2c94fb1954c9e9fb22dbc01efb7b74a	ci(engine-m2): run hostile ZIP admission tests on Android 10 and 15
+17	b692e0585dd5ea0ca45752592f27b14e7c8a604c	c77f7c19c9327bfe62c61aaeab3e5cec8849e456	test(engine-m2): require streamed admission before APK parsers
+18	7b869171dee1f38ab8aa6b357d131a6c4088c503	b692e0585dd5ea0ca45752592f27b14e7c8a604c	docs(engine-m2): document admission policy, tradeoffs and acceptance gates
+19	039bc863aa490e589b9cb0ec912b26f0cb40b37a	7b869171dee1f38ab8aa6b357d131a6c4088c503	feat(engine-m2): bounded SAF copy with zero-read guard and final disk check
+20	7d32a3f4326be10362c0abcb3274ef1f6225b49c	039bc863aa490e589b9cb0ec912b26f0cb40b37a	refactor(engine-m2): use bounded SAF streaming helper in APK import
+21	309a15570628bdf06168b0bff5a0017676e4f4d3	7d32a3f4326be10362c0abcb3274ef1f6225b49c	test(engine-m2): verify SAF copy limits, stalled streams, disk exhaustion and cancellation
+22	caedbd6ffb389a42e77f5702967690188a00a038	309a15570628bdf06168b0bff5a0017676e4f4d3	test(engine-m2): pin SAF bounded copy and cleanup in import contract
+23	a402d13fb6f4703feccb7c22f4579f5943c93aca	caedbd6ffb389a42e77f5702967690188a00a038	ci(engine-m2): run SAF stream resilience tests on Android 10 and 15
+24	15f71b83668a7ab28f037178ec4def37b8dd746d	a402d13fb6f4703feccb7c22f4579f5943c93aca	docs(engine-m2): record SAF stream hardening and test boundaries
+25	d25b25a5c7a13cd69b5bf531525865424091ca14	15f71b83668a7ab28f037178ec4def37b8dd746d	feat(engine-m2.3): cap JSON explorer preview at 120 paths with full counts
+26	114488eec4f68d6cc19650ef427b9bd78acdb573	d25b25a5c7a13cd69b5bf531525865424091ca14	fix(engine-m2.3): retain engine detection beyond bounded JSON preview
+27	6c209211b5370058c7d3125a154330d06ce18f53	114488eec4f68d6cc19650ef427b9bd78acdb573	fix(engine-m2.3): require SQLite index for truncated reports and bound metadata arrays
+28	6bbba3d63fcc6f151c122cc5c64e1bf4bf841118	6c209211b5370058c7d3125a154330d06ce18f53	fix(engine-m2.3): bound security report path and library lists
+29	3bb88202ce15d882c9e4d6da2f00f388e50bd2da	6bbba3d63fcc6f151c122cc5c64e1bf4bf841118	test(engine-m2.3): bounded reports, tail-path indexing and independent CRC admission
+30	c965d5bd7ddd7294c670d94b6c54719dc7d01459	3bb88202ce15d882c9e4d6da2f00f388e50bd2da	test(engine-m2.3): pin bounded report and mandatory full index contracts
+31	8847aef53d803804ca4a5e6288e7011020d1bacb	c965d5bd7ddd7294c670d94b6c54719dc7d01459	ci(engine-m2.3): cover bounded APK report on Android 10 and 15
+32	eebcd8a5ee47447457a53a116a6009e56c8808e8	8847aef53d803804ca4a5e6288e7011020d1bacb	fix(engine-m2.3): label incomplete JSON preview without hiding SQLite catalog
+33	8683c9655f57f07430e26de0406f2dbb946f93a5	eebcd8a5ee47447457a53a116a6009e56c8808e8	docs(engine-m2.3): describe bounded metadata and mandatory full SQLite catalog
+34	6a5f803ccefec488330e6da01c35458513d7e71a	8683c9655f57f07430e26de0406f2dbb946f93a5	perf(engine-m2.4): defer SQLite browse index until after bulk entry insertion
+35	c2e8869901a0244cb7b51c40d974e3f83065ef84	6a5f803ccefec488330e6da01c35458513d7e71a	test(engine-m2.4): record CPU/PSS/heap for 2500-entry APK without exporting fixtures
+36	788cca2a999f7c4a773b5519fe3b329adc89f237	c2e8869901a0244cb7b51c40d974e3f83065ef84	ci(engine-m2.4): collect per-emulator CPU/PSS/heap evidence, never fixture APKs
+37	fb20e82798b6b113a9c026d6a24c21cafd3ae0cf	788cca2a999f7c4a773b5519fe3b329adc89f237	test(engine-m2.4): pin bulk-index sequence and private metrics-only evidence
+38	dd3422fb5e796215e9840d9b0d1b38e97aa8c136	fb20e82798b6b113a9c026d6a24c21cafd3ae0cf	ci(engine-m2.4): verify bulk-index contract and print sanitized capacity evidence
+39	44c589a34ababab8fc8db73eb3ac7207b39a6cd5	dd3422fb5e796215e9840d9b0d1b38e97aa8c136	docs(engine-m2.4): reproducible emulator CPU/PSS/heap benchmark and limitations
+40	d287a942ef37024d134cc1248df89ef059513a30	44c589a34ababab8fc8db73eb3ac7207b39a6cd5	fix(engine-m2.4): emit complete synthetic capacity evidence to logcat before test teardown
+41	bb02c17b4001e0dbe4522ad3e2b32cd332b9d452	d287a942ef37024d134cc1248df89ef059513a30	ci(engine-m2.4): strictly extract synthetic metrics from emulator logcat
+42	2cbc1c96cb88c7cb65887161b0caf456c1b00acf	bb02c17b4001e0dbe4522ad3e2b32cd332b9d452	fix(ci): collect M2 capacity JSON from logcat after connected test uninstalls app
+43	ddd9f98818a3d907ec702a87c22d1307ae05bf7f	2cbc1c96cb88c7cb65887161b0caf456c1b00acf	test(engine-m2.4): require post-uninstall logcat metric collection
+44	be7ee977357fae2d49d796ae68e6cd13757daa72	ddd9f98818a3d907ec702a87c22d1307ae05bf7f	test(engine-m2.4): reject missing, duplicated, private or malformed capacity logs
+45	5d1572626efc2eed69defa3c8097230ecdac0b6a	be7ee977357fae2d49d796ae68e6cd13757daa72	ci(engine-m2.4): test logcat extractor before emulator jobs
+46	242991d47c3bdb65e62dca5d2fc469919f19585a	5d1572626efc2eed69defa3c8097230ecdac0b6a	docs(engine-m2.4): record API29 collection failure and logcat recovery strategy
+47	005f48764444182f38173d4e1d95af78467a3428	242991d47c3bdb65e62dca5d2fc469919f19585a	fix(ci): keep metric extractor arguments on one executable emulator command
+48	0591fa6e57b4c7e6b83399553e4c904abef40297	005f48764444182f38173d4e1d95af78467a3428	feat(engine-m2.5): retain only SHA-256/128 path fingerprints during ZIP admission
+49	2ae16297f38214dc58145cc91dd1be2455269e01	0591fa6e57b4c7e6b83399553e4c904abef40297	refactor(engine-m2.5): use bounded fingerprints instead of retaining ZIP path strings
+50	69e3084525cd1fbef54cc6168676f8db8b447a73	2ae16297f38214dc58145cc91dd1be2455269e01	test(engine-m2.5): verify bounded path fingerprints, Unicode and long-path ZIPs
+51	6248473faae01df8d9477c955e00cde1a8071b15	69e3084525cd1fbef54cc6168676f8db8b447a73	ci(engine-m2.5): run Unicode and long-path fingerprint tests on both Android APIs
+52	d5e9230150331446ed0af4bdc0c85bf253ae9956	6248473faae01df8d9477c955e00cde1a8071b15	test(engine-m2.5): pin no raw-path retention and fail-closed SHA-256/128 uniqueness
+53	e276a43787452c3e2459b78f16801a94d08e86c9	d5e9230150331446ed0af4bdc0c85bf253ae9956	ci(engine-m2.5): pin fingerprint guards in source contract
+54	988be3472c058e73db672066cbadd99ace5a00e2	e276a43787452c3e2459b78f16801a94d08e86c9	docs(engine-m2.5): detail fixed-width ZIP fingerprints, fail-closed collisions and tradeoffs
+55	bcc68445362ad03cadfcf7b1e33cb9f1f8130399	988be3472c058e73db672066cbadd99ace5a00e2	test(engine-m2.6): paired ABBA CPU and retained-heap benchmark for ZIP path sets
+56	da6567d9d466e49b46addb22db7a109fe3a3531c	bcc68445362ad03cadfcf7b1e33cb9f1f8130399	test(engine-m2.6): reject overlong ZIP paths and cumulative 16 Mi-character metadata
+57	eec87f7fe9bd38dd2c2460efe6178f214f68956c	da6567d9d466e49b46addb22db7a109fe3a3531c	ci(engine-m2.6): validate schema and publish only synthetic ABBA path benchmark
+58	647928e518dc18c0ce4c72c28345ffb95eba623e	eec87f7fe9bd38dd2c2460efe6178f214f68956c	ci(engine-m2.6): run paired fingerprint benchmark and aggregate path-budget tests on API29/35
+59	f43b969f9bd781e034a5771be6e4727999a5ba2a	647928e518dc18c0ce4c72c28345ffb95eba623e	test(engine-m2.6): pin ABBA sampling, path budgets and sanitized CI evidence
+60	7f66b1e8f02b7b9965011dcaa1fcf021dd79459f	f43b969f9bd781e034a5771be6e4727999a5ba2a	test(engine-m2.6): reject non-synthetic or malformed ABBA telemetry
+61	bc80fa98a2160c57df824be8eda125ece4ac297f	7f66b1e8f02b7b9965011dcaa1fcf021dd79459f	ci(engine-m2.6): test strict telemetry parser before Android matrix
+62	425f8b43e025010f80e2fa573ad59b550adb13ae	bc80fa98a2160c57df824be8eda125ece4ac297f	docs(engine-m2.6): ABBA benchmark method, adversarial ZIP budget and measurement limits
+63	b5f69b77bdb603531091a52034dabfd04f95a005	425f8b43e025010f80e2fa573ad59b550adb13ae	test(engine-m2.6): accept dual-tag capacity and fingerprint metrics collection
+64	2cb12c7369e05e0b236ed4a02ded193fada3ea48	b5f69b77bdb603531091a52034dabfd04f95a005	ci(engine-m2.6): expose sanitized paired CPU/RAM metrics in job logs
+65	2f4feccf1e0446c5efc5fa6e4c2f8e1ccc7aa97c	2cb12c7369e05e0b236ed4a02ded193fada3ea48	perf(engine-m2.7): replace object HashSet with bounded primitive SHA-256/128 open addressing
+66	459a06dd5452015689263137d4ccc01fc90374f2	2f4feccf1e0446c5efc5fa6e4c2f8e1ccc7aa97c	test(engine-m2.7): enforce two-word primitive fingerprint equality and bounded table
+67	bf7dd505fa14c8710f60b59d161c015188830100	459a06dd5452015689263137d4ccc01fc90374f2	test(engine-m2.7): exercise 150k entry ceiling, table growth and SHA digest equality
+68	692e9ab2251501a09bcb52b47d692b4ff7542207	bf7dd505fa14c8710f60b59d161c015188830100	ci(engine-m2.7): run primitive fingerprint quota and growth tests on both Android APIs
+69	e23d337c8a24fee0f66693d20e5b5f1808ef3a70	692e9ab2251501a09bcb52b47d692b4ff7542207	test(engine-m2.7): pin bounded primitive storage and collision-safe table rehash
+70	6c32a2c294940faeaa9d7f08bd1fd562cdb00c95	e23d337c8a24fee0f66693d20e5b5f1808ef3a70	ci(engine-m2.7): include primitive table structural regressions
+71	1ee89cb0e5ea8835f6ae9f0b649df43b364c849f	6c32a2c294940faeaa9d7f08bd1fd562cdb00c95	docs(engine-m2.7): primitive fingerprint layout, equality and benchmark caveats
+72	0bae15bd7a7269148832f6663cd2e773c0ab79f3	1ee89cb0e5ea8835f6ae9f0b649df43b364c849f	test(engine-m2.8): paired short, medium and long path ABBA CPU/heap profiles
+73	5f235834581d5481ef6a6b9ae717067d515a4f47	0bae15bd7a7269148832f6663cd2e773c0ab79f3	ci(engine-m2.8): strictly validate three synthetic ABBA path-length reports
+74	6c47ecb7805707238c7c860f3f45616e9c0cc9ef	5f235834581d5481ef6a6b9ae717067d515a4f47	ci(engine-m2.8): run three paired path-length benchmarks and collect filtered JSON
+75	f4fdbb63f0615135874e61f6893af7dce14b1fda	6c47ecb7805707238c7c860f3f45616e9c0cc9ef	test(engine-m2.8): lock three ABBA cohorts and private-logcat evidence policy
+76	cced169ac17a6da7a7afb5b39a757a91fc5d56c0	f4fdbb63f0615135874e61f6893af7dce14b1fda	test(engine-m2.8): reject duplicate, missing and non-synthetic performance logs
+77	b5557868e887f7cb06361d454e6af98d662a46d0	cced169ac17a6da7a7afb5b39a757a91fc5d56c0	ci(engine-m2.8): validate schema and fail-closed extractor before Android tests
+78	d0cb5cd3b586af1c65176c70a4a6f86891484e38	b5557868e887f7cb06361d454e6af98d662a46d0	docs(engine-m2.8): CPU/RAM benchmarks for short, medium and long APK paths
+79	a8949787dc2f2ead0dee089b734c0b3c9f94c693	d0cb5cd3b586af1c65176c70a4a6f86891484e38	feat(engine-m3.1): bounded independent DEX v035-v040 header reader
+80	fe3c716e7b1bc2d11c3e8e0e6c588a430699fb9f	a8949787dc2f2ead0dee089b734c0b3c9f94c693	feat(engine-m3.1): add bounded read-only DEX header preview to scanner report
+81	b84d95d0402e38be1fa7f2ab386cd93105e03d09	fe3c716e7b1bc2d11c3e8e0e6c588a430699fb9f	test(engine-m3.1): validate bounded DEX versions, offsets, cancellation and scanner integration
+82	11b0bc841b9addbd93ef48df2cbb8446668d47f9	b84d95d0402e38be1fa7f2ab386cd93105e03d09	fix(engine-m3.1): propagate DEX probe cancellation rather than downgrading it to a finding
+83	bca4b75b3a1c12f92d02a84ce30a179e9ce81880	11b0bc841b9addbd93ef48df2cbb8446668d47f9	test(engine-m3.1): pin 112-byte DEX header bounds, cancellation and JSON limit
+84	82d5ac495644266418e195693acad54e87f53fca	bca4b75b3a1c12f92d02a84ce30a179e9ce81880	ci(engine-m3.1): run DEX header tests alongside full M2 Android regression matrix
+85	c27db6d9adccc03dc894393c77107c51c0dc8cb3	82d5ac495644266418e195693acad54e87f53fca	docs(engine-m3.1): define DEX header-only scanner coverage and fail-closed limits
+86	ec0e018feeff35acc9711beda170a0538595832a	c27db6d9adccc03dc894393c77107c51c0dc8cb3	feat(engine-m3.2): retain checked map/data offsets in bounded DEX header result
+87	815f7c1acb9c554794cca725985cb4d19f99e80b	ec0e018feeff35acc9711beda170a0538595832a	feat(engine-m3.2): bounded streaming DEX map reader with section consistency checks
+88	9282028e6107bdc60f9804a9908a7d575af1ec0b	815f7c1acb9c554794cca725985cb4d19f99e80b	feat(engine-m3.2): show up to four bounded DEX map reports in security scanner
+89	d06e048db296a4bb222876bc585aa08d8f434fc4	9282028e6107bdc60f9804a9908a7d575af1ec0b	test(engine-m3.2): cover DEX map offsets, duplicates, input bounds and scanner previews
+90	c0f742c76e2ba96333daee419aaaab370d631dc8	d06e048db296a4bb222876bc585aa08d8f434fc4	test(engine-m3.2): mutate intended map count and offset fields in adversarial fixtures
+91	7ead54b3fe53333fa7a43b504153a75a1d23a438	c0f742c76e2ba96333daee419aaaab370d631dc8	test(engine-m3.2): lock bounded map offsets, structural guards, and scanner limits
+92	56efaf3b3fb45f257ff6453480abb03f0b57d8cb	7ead54b3fe53333fa7a43b504153a75a1d23a438	ci(engine-m3.2): verify bounded DEX map reader on Android 10/15 with M1/M2 regressions
+93	30c1f643c76ae5c4b877134e6962c13ab3566f26	56efaf3b3fb45f257ff6453480abb03f0b57d8cb	docs(engine-m3.2): define bounded map_list parser, caveats and Android test gates
+94	f9f9a6137b730b23400f24036a63b1c74075e148	30c1f643c76ae5c4b877134e6962c13ab3566f26	feat(engine-m3.3): stream bounded numeric class_def DEX previews without parsing code
+95	76f92a5b7d5bc85dd66596a8d2d30254f1699a49	f9f9a6137b730b23400f24036a63b1c74075e148	feat(engine-m3.3): show bounded numeric class_def tables for up to four DEX files
+96	5ab16b3ae20214536b3d33857fec2a5fbc78e9e7	76f92a5b7d5bc85dd66596a8d2d30254f1699a49	test(engine-m3.3): exercise class_def bounds, bad indices, 24-item budget and scanner
+97	4ef98d329604325e5c6a42f03fa0306de1eda946	5ab16b3ae20214536b3d33857fec2a5fbc78e9e7	test(engine-m3.3): enforce bounded numeric class indices and Android regression matrix
+98	df6e738515cb964781f1e50f65645e6fad2d3643	4ef98d329604325e5c6a42f03fa0306de1eda946	ci(engine-m3.3): run class_def preview tests on Android 10/15 with full M1/M2/M3 suite
+99	bf533a7a1059659d96ea3f232c9fb14da7c380a6	df6e738515cb964781f1e50f65645e6fad2d3643	docs(engine-m3.3): scope and limits of bounded class_def numeric previews
+100	1e487ac0627a4ecf35d95bd2e73be0a86fcfbb8f	bf533a7a1059659d96ea3f232c9fb14da7c380a6	feat(engine-m3.4): bounded DEX class descriptor resolution with strict MUTF-8 and offset budgets
+101	271d2ee47b62acc7fd9b9810480b95095d40a3af	1e487ac0627a4ecf35d95bd2e73be0a86fcfbb8f	feat(engine-m3.4): publish bounded class names for two DEX entries in scanner report
+102	c9894a61384cfde63713ffd6ea94ceadc301e3e3	271d2ee47b62acc7fd9b9810480b95095d40a3af	test(engine-m3.4): verify Unicode class names, MUTF-8 bounds, forged references and scanner
+103	bea9b5c4e74b870774d570c9e3c9b27803e07ad2	c9894a61384cfde63713ffd6ea94ceadc301e3e3	test(engine-m3.4): pin bounded descriptor resolution and scanner evidence limits
+104	1e965c25665df470abf8466f0e4f62780422b6fe	bea9b5c4e74b870774d570c9e3c9b27803e07ad2	ci(engine-m3.4): run bounded class descriptor tests on Android API29/35 alongside M1/M2/M3
+105	7d5778c0416e3c1f4896d3e55201633c42a05228	1e965c25665df470abf8466f0e4f62780422b6fe	docs(engine-m3.4): bounded DEX descriptor names, MUTF-8 and read budgets
+106	04e5163a67011584c6d129ff48a3ee7d346b6ff7	7d5778c0416e3c1f4896d3e55201633c42a05228	feat(engine-m3.5): bounded method_id and MUTF-8 method name reader
+107	165171953f7f7dc4ce3fdbcca9e03fcfa0f56216	04e5163a67011584c6d129ff48a3ee7d346b6ff7	feat(engine-m3.5): attach strictly bounded method ID/name previews to security scan
+108	7e295847dea8fa9257ddc5f82f0d2aa46f2b00f0	165171953f7f7dc4ce3fdbcca9e03fcfa0f56216	test(engine-m3.5): method ID ordering, MUTF-8 names, forged indices and scanner report
+109	38beb177ea202d76d65ca9f409869bb7cec72bff	7e295847dea8fa9257ddc5f82f0d2aa46f2b00f0	test(engine-m3.5): assert bounded method parser, fail-closed rules and CI coverage
+110	60a2e9c81f61c3ee47783d807afe1d713978f325	38beb177ea202d76d65ca9f409869bb7cec72bff	ci(engine-m3.5): include bounded method IDs reader and contracts on Android API29/35
+111	f9a57f07f11825971f0f7cabe38d75d9e5391505	60a2e9c81f61c3ee47783d807afe1d713978f325	docs(engine-m3.5): describe 8-byte DEX method identifiers and bounded name preview
+112	da790081fe0e20786ba87c580cb201212c1c415d	f9a57f07f11825971f0f7cabe38d75d9e5391505	feat(engine-m3.6): bounded DEX proto_id return/parameter descriptors with shorty consistency
+113	085f9d9736cfd8448c8721c8787ac1eeab76b1f5	da790081fe0e20786ba87c580cb201212c1c415d	feat(engine-m3.6): show bounded method return/parameter signatures without claiming implementations
+114	ef6eb9666439e387d97bd23c8cae75092a22b1fe	085f9d9736cfd8448c8721c8787ac1eeab76b1f5	test(engine-m3.6): validate return/parameter descriptors, shorty, malformed lists and scanner
+115	d9d7275b8014363d25a032986b3c7809cc852f80	ef6eb9666439e387d97bd23c8cae75092a22b1fe	test(engine-m3.6): lock byte/parameter budgets, shorty consistency and CI contracts
+116	40db5ff52db9cd217b568cc8dbbc12ce95d0781f	d9d7275b8014363d25a032986b3c7809cc852f80	ci(engine-m3.6): run prototype descriptor tests with entire M2/M3 Android suite
+117	12c0f0aa4cd903688b1daa8b4aacf083814875b5	40db5ff52db9cd217b568cc8dbbc12ce95d0781f	docs(engine-m3.6): bounded prototype signatures, shorty constraints and non-goals
+118	ad6c9d11ca2fb4cefe901ae4db3ff4658e6c2204	12c0f0aa4cd903688b1daa8b4aacf083814875b5	test(engine-m3.6): cover array parameter descriptors and reference shorty equivalence
+119	0fb704a4f28f15c69a0c35cb305bc64940bea072	ad6c9d11ca2fb4cefe901ae4db3ff4658e6c2204	fix(test-m3.6): use Java byte array length field in synthetic DEX fixture
+120	7383998d4f981feca44a2e93d26a54c01d87a4f5	0fb704a4f28f15c69a0c35cb305bc64940bea072	feat(pe-auto): add nonexecuting bounded PE32/PE32+ header intake
+121	5fd61377ebcf21d76aa7b7057c958640cf84494b	7383998d4f981feca44a2e93d26a54c01d87a4f5	test(pe-auto): synthetic PE32/PE32+ safety, parser bounds, and nonexecution
+122	1e01014ab55776a5abd5435474aebddfcb609b54	5fd61377ebcf21d76aa7b7057c958640cf84494b	ci(pe-auto): verify synthetic PE intake without running uploaded executables
+123	f1be4d475e12ca7c4ec0cdd2835ff4fea945246a	1e01014ab55776a5abd5435474aebddfcb609b54	docs(pe-auto): design a zero-touch Ghidra headless Windows PE reverse-engineering pipeline
+124	4e54a4eb0737087e31f0126ee927bd488377467e	f1be4d475e12ca7c4ec0cdd2835ff4fea945246a	feat(pe-a1): bounded RVA import and export inspection for PE32/PE32+
+125	599721477a5c331864699f043aa1f6daaf68a049	4e54a4eb0737087e31f0126ee927bd488377467e	test(pe-a1): synthetic PE32/PE32+ imports, exports and adversarial RVA checks
+126	acdeed1da238f81b5b3ccb57910c58e720d8b34f	599721477a5c331864699f043aa1f6daaf68a049	fix(test-pe-a1): preserve fixed PE fixture bytes when storing null-terminated import names
+127	72a810c998126205fcde6dd2e7257e2a911f8ff5	acdeed1da238f81b5b3ccb57910c58e720d8b34f	ci(pe-a1): run adversarial PE import/export tests without executing binaries
+128	b06aa9cc2445d345f2a163d47f78fa21f5324f5b	72a810c998126205fcde6dd2e7257e2a911f8ff5	docs(pe-a1): explain automatic DLL import/export evidence, RVA safety and limitations
+129	e4821b59a53d0c7191f2b939154bbe4724d0f68d	b06aa9cc2445d345f2a163d47f78fa21f5324f5b	feat(pe-a2): add bounded Ghidra headless script exporting at most 256 function entry points
+130	37640a86e783816812bd1aeca0ff3b9fb4b22ef2	e4821b59a53d0c7191f2b939154bbe4724d0f68d	feat(pe-a2): add guarded Ghidra Headless Linux runner with bounds, timeout and evidence validation
+131	f4470e255751e07a30373424ca485bb426a7a5f5	37640a86e783816812bd1aeca0ff3b9fb4b22ef2	test(pe-a2): simulate headless analysis, report integrity, timeouts, symlinks and no-shell execution
+132	f528fd1ad02333dbac087c5fa33b98560b61aaae	f4470e255751e07a30373424ca485bb426a7a5f5	ci(pe-a2): validate Linux Ghidra headless runner using local mocks and adversarial fixtures
+133	97b94df3ec9b80721adeb76c2100dc0af36222ca	f528fd1ad02333dbac087c5fa33b98560b61aaae	docs(pe-a2): Linux headless orchestration, mock-test caveats and strict sandbox limitations
+134	1b41577996103b7aff1313a72bc8d0d7289b4157	97b94df3ec9b80721adeb76c2100dc0af36222ca	fix(pe-a2): prevent partial reports with exclusive atomic link and tighten no-shell documentation
+135	9a54bbc9ad887db5067eefb4ad23d1ae6d31341b	1b41577996103b7aff1313a72bc8d0d7289b4157	fix(pe-a2.1): make headless exporter refuse incomplete automatic analysis after Ghidra timeout
+136	90695c14e12397f5426f6d8bf0ba9fdab71df968	9a54bbc9ad887db5067eefb4ad23d1ae6d31341b	test(pe-a2.1): add harmless, compilable PE fixture for real Ghidra integration
+137	91f0130fd7c4a97861d3ea2a14081f72748d4dc2	90695c14e12397f5426f6d8bf0ba9fdab71df968	test(pe-a2.1): require Ghidra Headless timeout recognition in export script
+138	f905a3cc9cdabfac8deeb21e7e458ea8cbfea84c	91f0130fd7c4a97861d3ea2a14081f72748d4dc2	ci(pe-a2.1): run verified official Ghidra 12.2 with JDK25 on a compiled harmless PE fixture
+139	5745c4304e66c2aded03352fe11fadafe111f0c6	f905a3cc9cdabfac8deeb21e7e458ea8cbfea84c	feat(pe-a2.1): add fail-closed rootless Bubblewrap profile for Linux Ghidra analysis
+140	f65a49a723e65e164d0119efb7affa686a03e07e	5745c4304e66c2aded03352fe11fadafe111f0c6	feat(pe-a2.1): require Bubblewrap for normal Ghidra runs, allow explicit synthetic-fixture CI bypass
+141	749a5219ac517495f9f347c334e3824f205d1c08	f65a49a723e65e164d0119efb7affa686a03e07e	test(pe-a2.1): explicitly mark mock runner as trusted fixture and enforce fail-closed default
+142	3d1a9d22e488c8c140de9a828e87a34ccecbf0be	749a5219ac517495f9f347c334e3824f205d1c08	test(pe-a2.1): verify Bubblewrap isolated namespace/mount contract and fail-closed behavior
+143	d440178a0685cc502a755eca8a6b6d3d215344f3	3d1a9d22e488c8c140de9a828e87a34ccecbf0be	ci(pe-a2.1): test fail-closed Bubblewrap command profile and mock runner
+144	149e13548ba7ec10bc92b2c3a7e77d9655c81e99	d440178a0685cc502a755eca8a6b6d3d215344f3	fix(test-pe-a2.1): assert conditional sandbox provenance instead of obsolete literal
+145	dd8cb69589f743efef20ec3352cde184d9b82310	149e13548ba7ec10bc92b2c3a7e77d9655c81e99	docs(pe-a2.1): distinguish real Ghidra CI from unverified Linux sandbox profile and risk limits
+146	1378389c450e315f290147b74a2978ec9cdb268f	dd8cb69589f743efef20ec3352cde184d9b82310	ci(pe-a2.1): recheck real Ghidra on an explicitly trusted synthetic PE after sandbox default change
+147	70eba317c7c33eb6b703b0e9fd67f0f2bfdc4d42	1378389c450e315f290147b74a2978ec9cdb268f	feat(pe-a3): bounded Ghidra decompilation and function call-reference preview
+148	9e9caad48ef30b6ef8c251a59ca8d0b29725a53a	70eba317c7c33eb6b703b0e9fd67f0f2bfdc4d42	feat(pe-a3): validate bounded decompiler JSON and orchestrate optional deep postScript
+149	12936e7e71cff71d0405c0928aed60d458b7ae5f	9e9caad48ef30b6ef8c251a59ca8d0b29725a53a	feat(pe-a3): pass deep decompiler script through Bubblewrap private workspace
+150	e83c2ed57f07c8d3ed2c31c4bc05b3867b51b60b	12936e7e71cff71d0405c0928aed60d458b7ae5f	test(pe-a3): bound pseudocode/call-reference evidence and reject forged Ghidra reports
+151	b664f4098add1e89d9eb9ccd2b2a50e1c6e1528b	e83c2ed57f07c8d3ed2c31c4bc05b3867b51b60b	test(pe-a3): simulate second postScript and validate end-to-end deep preview report
+152	7115ce108b97b8ad277fa620d777179e2fada479	b664f4098add1e89d9eb9ccd2b2a50e1c6e1528b	ci(pe-a3): enforce pseudocode and call graph limits in synthetic contracts
+153	dd65208295aeeda5d3b668b335f10525916980b1	7115ce108b97b8ad277fa620d777179e2fada479	ci(pe-a3): validate actual Ghidra pseudocode and call evidence on a harmless PE fixture
+154	d83ad027477b4a6e6f001dbfdf9e5575a36866cd	dd65208295aeeda5d3b668b335f10525916980b1	fix(pe-a3): close synthetic Ghidra mock source string correctly
+155	dd2e815888beb4ab394b7de8e23acf3ad683f2ab	d83ad027477b4a6e6f001dbfdf9e5575a36866cd	docs(pe-a3): define bounded decompiler preview and provenance-sensitive interpretation
+156	34e29845cd534fae0a32eb16e1e1df0f485a5c2c	dd2e815888beb4ab394b7de8e23acf3ad683f2ab	feat(pe-a3.1): prioritize Ghidra functions by bounded call connectivity and entrypoint name hints
+157	72b59b51d8a7a0278c800947d5c7ff2ff60d1b6e	34e29845cd534fae0a32eb16e1e1df0f485a5c2c	feat(pe-a3.1): validate ranked call-connectivity evidence, graph scope and reproducible selection score
+158	8b1d8e0354e849979a1dad26ff5ba660fd7c33d3	72b59b51d8a7a0278c800947d5c7ff2ff60d1b6e	test(pe-a3.1): cover ranked selection, graph scope, call counts and adversarial scores
+159	b1cb5c4677d686a815ad920368ac1c2b97f7e214	8b1d8e0354e849979a1dad26ff5ba660fd7c33d3	test(pe-a3.1): update Ghidra mock deep evidence to deterministic ranked v2 schema
+160	eeeca0d41559204161902969b1931c5096163855	b1cb5c4677d686a815ad920368ac1c2b97f7e214	ci(pe-a3.1): verify ranked real Ghidra samples and scoped call evidence
+161	1ee6910ac4692234ee33cab440888dd9625dab82	eeeca0d41559204161902969b1931c5096163855	docs(pe-a3.1): define deterministic call-connectivity ranking and explicit inference limitations
+162	b06c7d3564559d6401472191fa7dc4bee9c9d1c5	1ee6910ac4692234ee33cab440888dd9625dab82	fix(pe-a3.1): exclude Ghidra external address spaces from internal call graph evidence
+163	5ba1cfd6de061ec67af0664c06d6a061efcd9853	b06c7d3564559d6401472191fa7dc4bee9c9d1c5	feat(pe-a4): classify WinAPI behavior hypotheses locally with explicit pseudocode call evidence
+164	83112ae7065d0b2b42166a986a1a87f77a49dccf	5ba1cfd6de061ec67af0664c06d6a061efcd9853	feat(pe-a4): produce automatic evidence-based behavior hypotheses after Ghidra decompilation
+165	24db2ea17b63a1b3924981d9207a69b70c739e12	83112ae7065d0b2b42166a986a1a87f77a49dccf	fix(pe-a4): ignore C function declarations when matching actual WinAPI call syntax
+166	1b605b2d691f28c77a4cf5740e21a0066065f8e1	24db2ea17b63a1b3924981d9207a69b70c739e12	test(pe-a4): ensure local WinAPI hypotheses rely on calls, never names/imports alone, with false-positive guards
+167	419a5f245dbb8645f6ef009300b05324d3b3cdc6	1b605b2d691f28c77a4cf5740e21a0066065f8e1	test(pe-a4): verify automatic behavior inference after mocked Ghidra without manual labels
+168	76d6d03e1e646fd00ae6a084e706bb8f12a2f0fb	419a5f245dbb8645f6ef009300b05324d3b3cdc6	ci(pe-a4): run offline classification false-positive regressions with previous PE test suites
+169	30392dcecdeecf1444bd3201d550c145cf4b6e10	76d6d03e1e646fd00ae6a084e706bb8f12a2f0fb	ci(pe-a4): verify deterministic local classification output in real Ghidra pipeline
+170	c9cfec3ae94da90934c1370c9f25c97bb9f3f6d1	30392dcecdeecf1444bd3201d550c145cf4b6e10	docs(pe-a4): distinguish automatic local hypotheses from unsupported claims about reverse engineered functions
+171	3249f642ff17202acbaaf93172e60eb3b72d0bad	c9cfec3ae94da90934c1370c9f25c97bb9f3f6d1	test(pe-a4): compile a harmless WinAPI GetFileAttributesA call for real Ghidra classification smoke
+172	f4ce840e243194641a185ee5edb47c73a8a5f8e9	3249f642ff17202acbaaf93172e60eb3b72d0bad	ci(pe-a4): log real-Ghidra behavior hypothesis categories for synthetic WinAPI fixture
+173	fd48e8ec91a46b5a9efed3becd3a7e770dda644d	f4ce840e243194641a185ee5edb47c73a8a5f8e9	feat(pe-a4.1): rank by confirmed external WinAPI call references, preserve separate bounded API evidence
+174	d0311b5543a195bef9e4150e787c1537f57edac6	fd48e8ec91a46b5a9efed3becd3a7e770dda644d	feat(pe-a4.1): strictly validate API reference lists and ranking score before labeling
+175	8ef68c5aa6c783c17de4c511e6b219b3bb3c0f9e	d0311b5543a195bef9e4150e787c1537f57edac6	feat(pe-a4.1): classify corroborated external Ghidra callees independently from pseudocode names
+176	82989c81c95dbda6c1e6deb10aaf23c989d43d62	8ef68c5aa6c783c17de4c511e6b219b3bb3c0f9e	test(pe-a4.1): validate external WinAPI evidence in ranked deep previews
+177	073057e1cf24959143603ccd133f1ef85cbe17b0	82989c81c95dbda6c1e6deb10aaf23c989d43d62	test(pe-a4.1): validate external WinAPI evidence in ranked deep previews
+178	eb06275be038094d3b31f827e1322adb984676f8	073057e1cf24959143603ccd133f1ef85cbe17b0	test(pe-a4.1): classify only allowlisted Ghidra external callees and reject forged references
+179	245adb0c8f29a3f3ce51b17410b442eafd7bd78e	eb06275be038094d3b31f827e1322adb984676f8	ci(pe-a4.1): require real WinAPI call classification, not just plausible JSON
+180	b6b3df9849506c0ab79472dd9028d2efa14bf92b	245adb0c8f29a3f3ce51b17410b442eafd7bd78e	docs(pe-a4.1): explain zero-hypothesis regression and require real WinAPI evidence
+181	43a6c50a77c8a2c31f37fd39a367a5960678fcee	b6b3df9849506c0ab79472dd9028d2efa14bf92b	feat(pe-a4.2): export bounded function-linked Ghidra string references with concrete instruction and data addresses
+182	0128c7394c579ce41fd51b18c62a46725e542e52	43a6c50a77c8a2c31f37fd39a367a5960678fcee	feat(pe-a4.2): validate bounded referenced strings, instruction provenance and truncated scans
+183	21982a2357b440adfdd9768ef843e6d28af2f31d	0128c7394c579ce41fd51b18c62a46725e542e52	feat(pe-a4.2): enrich local hypotheses with attributed strings and named selected callees without inferring behavior from text
+184	9615461d61658be44920cebce0bae0f92e5f7002	21982a2357b440adfdd9768ef843e6d28af2f31d	test(pe-a4.2): require bounded string evidence and reject fabricated address and text provenance
+185	896ce15bd4180f07c9d9955d72072f880fd6ec3a	9615461d61658be44920cebce0bae0f92e5f7002	test(pe-a4.2): require bounded string evidence and reject fabricated address and text provenance
+186	481e149f48085b22adb2d4118dc4f253bb8d38d7	896ce15bd4180f07c9d9955d72072f880fd6ec3a	test(pe-a4.2): embed harmless known string at the API call site in synthetic PE fixture
+187	783f5fe826d6edd0054c547130810fb06a13bb3c	481e149f48085b22adb2d4118dc4f253bb8d38d7	test(pe-a4.2): contextual strings and selected call links must never generate behavior hypotheses alone
+188	1cfc278cd98f19ea4d7182861685556859fed1d4	783f5fe826d6edd0054c547130810fb06a13bb3c	ci(pe-a4.2): require real Ghidra recovered sentinel string and attributed function context
+189	6602e09f7544b6747d6f4d3d28cd42d127097ad9	1cfc278cd98f19ea4d7182861685556859fed1d4	fix(test-pe-a4.2): use actual newline to test rejection of nonprintable string data
+190	d4b4b162b89652dad79a173b2c3cd36616399583	6602e09f7544b6747d6f4d3d28cd42d127097ad9	docs(pe-a4.2): document traced string references, privacy and non-inferential call context
+191	a3e595d2aa323522de40a15d051a9da693581da2	d4b4b162b89652dad79a173b2c3cd36616399583	feat(pe-a4.3): expand bounded function coverage and expose computed call sites without guessing their targets
+192	d0d625b11bfa26f0f3aed79824ad6a6a524c7617	a3e595d2aa323522de40a15d051a9da693581da2	feat(pe-a4.3): enforce strict bounded computed-call evidence and expanded scanning quotas
+193	29271251aceec09f8cb3b59a7593978364e1e2f1	d0d625b11bfa26f0f3aed79824ad6a6a524c7617	feat(pe-a4.3): report uncertainty on indirect call sites separately from behavior hypotheses
+194	2b1cee8d9fd9855c58c1a9e7c24c2f5b6de82669	29271251aceec09f8cb3b59a7593978364e1e2f1	test(pe-a4.3): add harmless volatile function pointer call to Windows PE integration fixture
+195	57b9aba08e9e208fd5d8abbf7f2f70ac98e9b259	2b1cee8d9fd9855c58c1a9e7c24c2f5b6de82669	test(pe-a4.3): require bounded, target-free computed call evidence and extended coverage
+196	4307c23b44c7e81d1cd42a5b473061c1b6ba699e	57b9aba08e9e208fd5d8abbf7f2f70ac98e9b259	test(pe-a4.3): require bounded, target-free computed call evidence and extended coverage
+197	da10f91af3e6c58c041a93e1ec8b6e3e90141c31	4307c23b44c7e81d1cd42a5b473061c1b6ba699e	test(pe-a4.3): keep computed calls as unresolved context, not evidence of target behavior
+198	15f09a042ab6d7c8fcdb31bb0ea95cb5fc686b10	da10f91af3e6c58c041a93e1ec8b6e3e90141c31	ci(pe-a4.3): require real computed CALL site and explicitly unresolved target in synthetic fixture
+199	dbf38ec32c6204c1f383150536182c5f3c14a9f5	15f09a042ab6d7c8fcdb31bb0ea95cb5fc686b10	fix(test-pe-a4.3): reject 17 behavior samples after raising preview cap to 16
+200	d757d8d64ff251950ba3b48665aa7598286d9eab	dbf38ec32c6204c1f383150536182c5f3c14a9f5	docs(pe-a4.3): document computed call uncertainty, expanded preview and real integration acceptance gate
+201	495faab10735d35ad1a14a6f89e682062b1989bb	d757d8d64ff251950ba3b48665aa7598286d9eab	feat(pe-a4.4): emit only uniquely Ghidra-referenced internal targets for computed CALL instructions
+202	315a67ea19a7d5fa6140a5cceceb89593e1675e1	495faab10735d35ad1a14a6f89e682062b1989bb	feat(pe-a4.4): validate explicit computed CALL evidence by site and Ghidra reference provenance
+203	f54e98093f734e7792dfaa57b9e13204f6598ecc	315a67ea19a7d5fa6140a5cceceb89593e1675e1	feat(pe-a4.4): distinguish evidenced indirect call candidate targets from unknown sites in explanations
+204	f2b1479203af913629aa591bf1c022744fdc0ab1	f54e98093f734e7792dfaa57b9e13204f6598ecc	test(pe-a4.4): require unique explicitly referenced computed call targets and reject fabricated destinations
+205	39ba7b3e94ee61c4ea04d7541b218af57297f893	f2b1479203af913629aa591bf1c022744fdc0ab1	test(pe-a4.4): require unique explicitly referenced computed call targets and reject fabricated destinations
+206	b5dd41a029e8150659d555effb0b8b8f3081a63b	39ba7b3e94ee61c4ea04d7541b218af57297f893	test(pe-a4.4): keep explicit reference candidates separate from behavior hypotheses and unresolved sites
+207	79ac3fa8a8f2d1d19eb616233ecc8a46d8c05c5c	b5dd41a029e8150659d555effb0b8b8f3081a63b	ci(pe-a4.4): verify real Ghidra explicitly evidenced targets and permit unresolved computed calls
+208	5a51eb18cec70c69755ba291d4939825c0e0881f	79ac3fa8a8f2d1d19eb616233ecc8a46d8c05c5c	docs(pe-a4.4): distinguish uniquely referenced static targets from unknown indirect call sites
+209	9307da790deb0521586cf4e86c79690a37625c0b	5a51eb18cec70c69755ba291d4939825c0e0881f	fix(test-pe-a4.4): test a genuine control character in computed call target name
