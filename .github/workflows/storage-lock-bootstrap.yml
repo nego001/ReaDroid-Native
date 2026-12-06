@@ -25,10 +25,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Install pinned Rust toolchain
-        run: rustup toolchain install 1.85.1 --profile minimal
+        run: rustup toolchain install 1.89.0 --profile minimal
+      - name: Verify committed storage lock identity
+        shell: bash
+        run: test "$(git hash-object Cargo.lock)" = "0d135cefc6dc27fa2b48d203054907070a3c6d8f"
       - name: Fetch pinned storage dependencies
-        run: cargo +1.85.1 fetch --locked
+        run: cargo +1.89.0 fetch --locked
       - name: Native SQLite contract
-        run: cargo +1.85.1 test --locked --offline
+        run: cargo +1.89.0 test --locked --offline -- --nocapture
       - name: Verify lockfile unchanged
         run: git diff --exit-code -- Cargo.lock
