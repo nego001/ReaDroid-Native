@@ -1,0 +1,45 @@
+name: Recovery SQLite security compatibility lab
+on:
+  push:
+    branches: [lab/recovery-r02-sqlite-security]
+permissions:
+  contents: read
+jobs:
+  storage-security:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    defaults:
+      run:
+        shell: bash
+        working-directory: engine/storage
+    env:
+      CARGO_RESOLVER_INCOMPATIBLE_RUST_VERSIONS: fallback
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Install isolated Rust 1.89 toolchain
+        run: rustup toolchain install 1.89.0 --profile minimal
+      - name: Resolve candidate lockfile (lab only)
+        run: |
+          set -euo pipefail
+          cargo +1.89.0 update -p rusqlite --precise 0.41.0
+          echo SQLITE_LAB_LOCK_BEGIN
+          cat Cargo.lock
+          echo SQLITE_LAB_LOCK_END
+          git hash-object Cargo.lock
+          cargo +1.89.0 fetch --locked
+      - name: Validate generated locked graph and actual SQLite
+        run: |
+          set -euo pipefail
+          before=$(git hash-object Cargo.lock)
+          cargo +1.89.0 tree --locked --offline -e features
+          cargo +1.89.0 test --locked --offline -- --nocapture
+          test "$(git hash-object Cargo.lock)" = "$before"
+          echo SQLITE_LAB_LOCK_STABLE
+      - name: Ensure unrelated Rust lockfiles remain unchanged
+        run: git diff --exit-code -- ../core/Cargo.lock ../android-bridge/Cargo.lock

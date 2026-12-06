@@ -2,9 +2,9 @@
 name = "negrodroid-storage"
 version = "0.1.0"
 edition = "2021"
-rust-version = "1.85"
+rust-version = "1.89"
 publish = false
 
 [dependencies]
 negrodroid-core = { path = "../core" }
-rusqlite = { version = "=0.32.1", features = ["bundled"] }
+rusqlite = { version = "=0.41.0", features = ["bundled"] }
