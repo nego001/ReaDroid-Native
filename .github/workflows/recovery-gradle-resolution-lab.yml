@@ -23,15 +23,37 @@ jobs:
       - uses: android-actions/setup-android@138b5fb1cf087fdb4c5f3c621466fe304d0cf2e3
         with:
           packages: 'platforms;android-35 build-tools;35.0.0'
-      - name: Inventory cold isolated Gradle graph
+      - name: Generate and verify experimental dependency locks
         shell: bash
         run: |
           set -euo pipefail
           export GRADLE_USER_HOME="$(mktemp -d)"
-          trap 'rm -rf "$GRADLE_USER_HOME"' EXIT
-          gradle --version
-          bash tests/gradle-classpath-retry.sh gradle --no-daemon --console=plain -I tools/recovery-gradle-inventory.init.gradle.kts recoveryDependencyInventory
-          echo RECOVERY_GRADLE_ONLINE_COMPLETE
-          gradle --no-daemon --offline --console=plain -I tools/recovery-gradle-inventory.init.gradle.kts recoveryDependencyInventory
-          echo RECOVERY_GRADLE_OFFLINE_COMPLETE
+          evidence="$(mktemp -d)"
+          trap 'rm -rf "$GRADLE_USER_HOME" "$evidence"' EXIT
+          args=(--no-daemon --console=plain -I tools/recovery-gradle-locking.init.gradle -I tools/recovery-gradle-inventory.init.gradle.kts recoveryDependencyInventory)
+          bash tests/gradle-classpath-retry.sh gradle "${args[@]}" --write-locks --write-verification-metadata sha256 | tee "$evidence/generated.log"
+          test -s gradle/verification-metadata.xml
+          find . -type f \( -name gradle.lockfile -o -name buildscript-gradle.lockfile \) -not -path './.git/*' -print | LC_ALL=C sort > "$evidence/locks"
+          test -s "$evidence/locks"
+          snapshot() {
+            while IFS= read -r file; do sha256sum "$file"; done < "$evidence/locks"
+            sha256sum gradle/verification-metadata.xml
+          }
+          snapshot > "$evidence/before"
+          gradle "${args[@]}" --offline --dependency-verification strict | tee "$evidence/offline.log"
+          snapshot > "$evidence/after"
+          diff -u "$evidence/before" "$evidence/after"
+          grep -E '^RECOVERY_(GRAPH_BEGIN|GRAPH_END|COMPONENT|ARTIFACT|INVENTORY_SUMMARY)\|' "$evidence/generated.log" > "$evidence/generated.tsv"
+          grep -E '^RECOVERY_(GRAPH_BEGIN|GRAPH_END|COMPONENT|ARTIFACT|INVENTORY_SUMMARY)\|' "$evidence/offline.log" > "$evidence/offline.tsv"
+          diff -u "$evidence/generated.tsv" "$evidence/offline.tsv"
+          echo RECOVERY_LOCK_LAB_STRICT_OFFLINE_PASS
+          cat "$evidence/before"
+          while IFS= read -r file; do
+            echo "RECOVERY_LOCK_BEGIN|$file"
+            cat "$file"
+            echo "RECOVERY_LOCK_END|$file"
+          done < "$evidence/locks"
+          echo RECOVERY_VERIFICATION_METADATA_BEGIN
+          cat gradle/verification-metadata.xml
+          echo RECOVERY_VERIFICATION_METADATA_END
           git diff --exit-code

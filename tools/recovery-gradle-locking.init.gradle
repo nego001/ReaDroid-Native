@@ -1,0 +1,9 @@
+// Lab-only dependency locking. Never imported into the application build by default.
+gradle.beforeProject { p ->
+    p.dependencyLocking.lockAllConfigurations()
+    p.buildscript.configurations.configureEach { c ->
+        if (c.name == 'classpath' && c.canBeResolved) {
+            c.resolutionStrategy.activateDependencyLocking()
+        }
+    }
+}
