@@ -1,0 +1,44 @@
+name: Recovery Gradle remediation preflight
+on:
+  push:
+    branches: [docs/negrecodroid-recovery-order]
+    paths:
+      - '.github/workflows/recovery-gradle-remediation-preflight.yml'
+      - 'tools/recovery_gradle_remediation_preflight.py'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  preflight:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Retrieve pinned advisory triage
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          dest="$RUNNER_TEMP/recovery-remediation"
+          mkdir -p "$dest/input" "$dest/report"
+          gh api repos/nego001/ReaDroid-Native/actions/artifacts/16126422479/zip > "$dest/input.zip"
+          echo "7266164cec71bb3542e95ebfe844d7ab9a5db0a2ab4e3067f1b6b836b7b9b59d  $dest/input.zip" | sha256sum --check
+          unzip -t "$dest/input.zip"
+          unzip -q "$dest/input.zip" -d "$dest/input"
+      - name: Check candidate Maven identities and OSV findings
+        shell: bash
+        run: |
+          set -euo pipefail
+          dest="$RUNNER_TEMP/recovery-remediation"
+          python3 tools/recovery_gradle_remediation_preflight.py "$dest/input/triage.json" "$dest/report/candidates.json" | tee "$dest/report/preflight.log"
+      - name: Preserve preflight evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: recovery-gradle-remediation-candidates
+          path: ${{ runner.temp }}/recovery-remediation/report/
+          if-no-files-found: warn
+          retention-days: 14
