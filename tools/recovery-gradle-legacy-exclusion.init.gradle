@@ -1,0 +1,36 @@
+// Laboratory only. Do not install as a production init script.
+import org.gradle.api.artifacts.component.ModuleComponentIdentifier
+import org.gradle.api.artifacts.result.ResolvedDependencyResult
+
+def targetGroup = 'com.android.tools.build'
+def targetModule = 'transform-api'
+def remove = System.getProperty('recovery.legacy.exclude', 'false')
+if (!(remove in ['true','false'])) throw new GradleException('Invalid exclusion switch')
+gradle.beforeProject { p ->
+    if (remove == 'true' && p.path == ':') {
+        p.buildscript.configurations.configureEach { c ->
+            if (c.name == 'classpath') c.exclude(group: targetGroup, module: targetModule)
+        }
+    }
+}
+gradle.projectsEvaluated {
+    def root = gradle.rootProject
+    root.tasks.register('recoveryLegacyEdges') {
+        doLast {
+            def edges = root.buildscript.configurations.getByName('classpath').incoming.resolutionResult.allDependencies
+            def matched = edges.findAll { edge ->
+                if (!(edge instanceof ResolvedDependencyResult)) return false
+                def id = edge.selected.id
+                id instanceof ModuleComponentIdentifier && id.group == targetGroup && id.module == targetModule
+            }
+            matched.collect { edge ->
+                def from = edge.from.id
+                def id = edge.selected.id
+                "LEGACY_EDGE|"+from.displayName+"|"+edge.requested.displayName+"|"+id.displayName
+            }.unique().sort().each { println(it) }
+            println("LEGACY_EDGE_COUNT="+matched.size())
+            if (remove == 'false' && matched.isEmpty()) throw new GradleException('Control did not observe target edge')
+            if (remove == 'true' && !matched.isEmpty()) throw new GradleException('Target edge remains')
+        }
+    }
+}
