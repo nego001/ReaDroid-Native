@@ -1,0 +1,81 @@
+name: Recovery Gradle legacy transform-api exclusion laboratory
+on:
+  push:
+    branches: [docs/negrecodroid-recovery-order]
+    paths:
+      - '.github/workflows/recovery-gradle-legacy-exclusion.yml'
+      - 'tools/recovery-gradle-legacy-exclusion.init.gradle'
+      - 'tools/recovery_gradle_legacy_exclusion_audit.py'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  legacy:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: e0ac99375c030059df66838d5a8ba78a2ec868d1
+          path: isolated-legacy-lab
+          persist-credentials: false
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a
+        with:
+          gradle-version: '8.9'
+          cache-disabled: true
+      - uses: android-actions/setup-android@138b5fb1cf087fdb4c5f3c621466fe304d0cf2e3
+        with:
+          packages: 'platforms;android-35 build-tools;35.0.0'
+      - name: Retrieve exact qualified graph and plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          dest="$RUNNER_TEMP/recovery-legacy"
+          mkdir -p "$dest/input" "$dest/report"
+          gh api repos/nego001/ReaDroid-Native/actions/artifacts/16167782608/zip > "$dest/input.zip"
+          echo "6058e506533378cbf3f7c6840ddfc632a3329b389e6427ff23fa8b83b87dcf73  $dest/input.zip" | sha256sum --check
+          unzip -t "$dest/input.zip"
+          unzip -p "$dest/input.zip" extended-plan.json > "$dest/input/plan.json"
+          unzip -p "$dest/input.zip" online.tsv > "$dest/input/expected.tsv"
+      - name: Trace the exact original dependency edges and test removal offline
+        shell: bash
+        run: |
+          set -euo pipefail
+          dest="$RUNNER_TEMP/recovery-legacy"
+          export GRADLE_USER_HOME="$(mktemp -d)"
+          trap 'rm -rf "$GRADLE_USER_HOME"' EXIT
+          cd isolated-legacy-lab
+          args=(--no-daemon --console=plain --max-workers=2 "-Drecovery.remediation.plan=$dest/input/plan.json" -I tools/recovery-gradle-remediation.init.gradle -I tools/recovery-gradle-inventory.init.gradle.kts -I "$GITHUB_WORKSPACE/tools/recovery-gradle-legacy-exclusion.init.gradle")
+          inventory() {
+            grep -E '^RECOVERY_(GRAPH_BEGIN|GRAPH_END|COMPONENT|ARTIFACT|INVENTORY_SUMMARY)\|' "$1" > "$2"
+          }
+          bash tests/gradle-classpath-retry.sh gradle "${args[@]}" -Drecovery.legacy.exclude=false recoveryLegacyEdges recoveryDependencyInventory | tee "$dest/report/control.log"
+          inventory "$dest/report/control.log" "$dest/report/control.tsv"
+          diff -u "$dest/input/expected.tsv" "$dest/report/control.tsv"
+          gradle "${args[@]}" --offline -Drecovery.legacy.exclude=true recoveryLegacyEdges recoveryDependencyInventory 2>&1 | tee "$dest/report/candidate.log"
+          inventory "$dest/report/candidate.log" "$dest/report/candidate.tsv"
+          python3 "$GITHUB_WORKSPACE/tools/recovery_gradle_legacy_exclusion_audit.py" "$dest/input/expected.tsv" "$dest/report/control.tsv" "$dest/report/candidate.tsv" "$dest/report/delta.json" | tee "$dest/report/audit.log"
+          # Compile source and instrumentation classes only. No assemble or publication tasks.
+          bash tests/gradle-classpath-retry.sh gradle "${args[@]}" -Drecovery.legacy.exclude=true :app:compileDebugJavaWithJavac :app:compileDebugAndroidTestJavaWithJavac :f130fixture:compileDebugJavaWithJavac :app:generateQaBuildConfig :app:generateReleaseBuildConfig | tee "$dest/report/compile.log"
+          gradle "${args[@]}" --offline -Drecovery.legacy.exclude=true recoveryLegacyEdges recoveryDependencyInventory 2>&1 | tee "$dest/report/post.log"
+          inventory "$dest/report/post.log" "$dest/report/post.tsv"
+          diff -u "$dest/report/candidate.tsv" "$dest/report/post.tsv"
+          git diff --exit-code
+          echo LEGACY_EXCLUSION_COMPILE_AND_GRAPH_PASS
+      - name: Preserve diagnostic evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: recovery-legacy-exclusion
+          path: ${{ runner.temp }}/recovery-legacy/report/
+          if-no-files-found: warn
+          retention-days: 14
