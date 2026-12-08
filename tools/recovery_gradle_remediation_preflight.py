@@ -6,6 +6,7 @@ import json
 import time
 import urllib.request
 import urllib.error
+import xml.etree.ElementTree as ET
 from collections import Counter
 from pathlib import Path
 from urllib.parse import quote
@@ -27,6 +28,35 @@ MODULE_TARGETS = {
     "org.jdom:jdom2": "2.0.6.1",
 }
 
+def pom_identity(payload):
+    import xml.etree.ElementTree as ET
+    root = ET.fromstring(payload)
+    if root.tag == "{http://maven.apache.org/POM/4.0.0}project":
+        prefix = "{http://maven.apache.org/POM/4.0.0}"
+    elif root.tag == "project":
+        prefix = ""
+    else:
+        raise ValueError("unexpected POM root or namespace")
+    def field(parent, name):
+        nodes = parent.findall(prefix+name)
+        if len(nodes)>1:
+            raise ValueError("ambiguous POM field: "+name)
+        if not nodes:
+            return None
+        if len(nodes[0]) or not nodes[0].text or not nodes[0].text.strip():
+            raise ValueError("invalid POM field: "+name)
+        return nodes[0].text.strip()
+    parents = root.findall(prefix+"parent")
+    if len(parents)>1:
+        raise ValueError("ambiguous POM parent")
+    parent = parents[0] if parents else None
+    group = field(root,"groupId") or (field(parent,"groupId") if parent is not None else None)
+    name = field(root,"artifactId")
+    version = field(root,"version") or (field(parent,"version") if parent is not None else None)
+    if any(not x or "$" in x for x in (group,name,version)):
+        raise ValueError("unresolved POM identity")
+    return (group,name,version), ("MAVEN_NAMESPACE" if prefix else "NO_NAMESPACE")
+
 def check_pom(opener, group, name, version):
     path = "/".join(quote(x,safe="") for x in [*group.split("."),name,version,name+"-"+version+".pom"])
     url = CENTRAL+path
@@ -39,15 +69,13 @@ def check_pom(opener, group, name, version):
                 payload = response.read(2*1024*1024+1)
                 if len(payload)>2*1024*1024 or not payload:
                     return {"status":"INVALID_SIZE","url":url}
-                import xml.etree.ElementTree as ET
-                root = ET.fromstring(payload)
-                ns={"m":"http://maven.apache.org/POM/4.0.0"}
-                actual_group=root.findtext("m:groupId",namespaces=ns) or root.findtext("m:parent/m:groupId",namespaces=ns)
-                actual_version=root.findtext("m:version",namespaces=ns) or root.findtext("m:parent/m:version",namespaces=ns)
-                actual_name=root.findtext("m:artifactId",namespaces=ns)
-                if (actual_group,actual_name,actual_version)!=(group,name,version):
-                    return {"status":"POM_IDENTITY_UNCONFIRMED","url":url,"declared":[actual_group,actual_name,actual_version]}
-                return {"status":"POM_FOUND","url":url,"effective_url":response.geturl(),"bytes":len(payload),"sha256":hashlib.sha256(payload).hexdigest()}
+                try:
+                    identity, namespace = pom_identity(payload)
+                except (ValueError, ET.ParseError) as exc:
+                    return {"status":"POM_IDENTITY_UNCONFIRMED","url":url,"error":str(exc),"sha256":hashlib.sha256(payload).hexdigest()}
+                if identity!=(group,name,version):
+                    return {"status":"POM_IDENTITY_UNCONFIRMED","url":url,"declared":list(identity),"namespace":namespace}
+                return {"status":"POM_FOUND","url":url,"effective_url":response.geturl(),"bytes":len(payload),"sha256":hashlib.sha256(payload).hexdigest(),"namespace":namespace}
         except urllib.error.HTTPError as e:
             if e.code not in (429,500,502,503,504) or attempt==2:
                 return {"status":f"HTTP_{e.code}","url":url}
