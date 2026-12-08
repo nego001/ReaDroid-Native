@@ -1,0 +1,44 @@
+name: Recovery Gradle signature reconciliation and key discovery
+on:
+  push:
+    branches: [docs/negrecodroid-recovery-order]
+    paths:
+      - '.github/workflows/recovery-gradle-signature-reconcile.yml'
+      - 'tools/recovery_gradle_signature_reconcile.py'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  reconcile:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Retrieve pinned signature and integrity archives
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          dest="$RUNNER_TEMP/recovery-signature-reconcile"
+          mkdir -p "$dest/input" "$dest/report"
+          for id in 16171040317 16169333185 16169911907 16170052304 16168456375 16166554681; do
+            gh api "repos/nego001/ReaDroid-Native/actions/artifacts/$id/zip" > "$dest/input/$id.zip"
+          done
+      - name: Reconcile signature packets and discover untrusted key candidates
+        shell: bash
+        run: |
+          set -euo pipefail
+          dest="$RUNNER_TEMP/recovery-signature-reconcile"
+          gpg --version
+          python3 tools/recovery_gradle_signature_reconcile.py "$dest/input" "$dest/report" | tee "$dest/report/reconcile.log"
+      - name: Preserve reconciled claims and key candidates
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: recovery-signature-reconciliation
+          path: ${{ runner.temp }}/recovery-signature-reconcile/report/
+          if-no-files-found: warn
+          retention-days: 14
