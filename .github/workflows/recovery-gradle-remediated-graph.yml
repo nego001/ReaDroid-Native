@@ -6,6 +6,7 @@ on:
       - '.github/workflows/recovery-gradle-remediated-graph.yml'
       - 'tools/recovery-gradle-remediation.init.gradle'
       - 'tools/recovery_gradle_remediated_graph.py'
+      - 'tools/recovery_gradle_supplemental_preflight.py'
 permissions:
   contents: read
   actions: read
@@ -45,6 +46,16 @@ jobs:
           echo "68055e61382a6e94626b86d229dca0897250f9a7778769cba55c8225e22774e7  $dest/input.zip" | sha256sum --check
           unzip -t "$dest/input.zip"
           unzip -q "$dest/input.zip" -d "$dest/input"
+          gh api repos/nego001/ReaDroid-Native/actions/artifacts/16166696553/zip > "$dest/previous.zip"
+          echo "504fa256ecb0b7ea5f8aa26c152cd5f2716041f07652ddd21b9352a4732ee5be  $dest/previous.zip" | sha256sum --check
+          unzip -t "$dest/previous.zip"
+          unzip -p "$dest/previous.zip" graph.json > "$dest/input/previous-graph.json"
+      - name: Qualify residual Commons Lang candidate
+        shell: bash
+        run: |
+          set -euo pipefail
+          dest="$RUNNER_TEMP/recovery-remediated"
+          python3 tools/recovery_gradle_supplemental_preflight.py "$dest/input/candidates.json" "$dest/input/previous-graph.json" "$dest/report/extended-plan.json" | tee "$dest/report/supplemental.log"
       - name: Resolve candidate graph in isolated checkout
         shell: bash
         run: |
@@ -53,7 +64,7 @@ jobs:
           export GRADLE_USER_HOME="$(mktemp -d)"
           trap 'rm -rf "$GRADLE_USER_HOME"' EXIT
           cd isolated-gradle-lab
-          args=(--no-daemon --console=plain --max-workers=2 "-Drecovery.remediation.plan=$dest/input/candidates.json" -I "$GITHUB_WORKSPACE/tools/recovery-gradle-remediation.init.gradle" -I tools/recovery-gradle-inventory.init.gradle.kts recoveryDependencyInventory)
+          args=(--no-daemon --console=plain --max-workers=2 "-Drecovery.remediation.plan=$dest/report/extended-plan.json" -I "$GITHUB_WORKSPACE/tools/recovery-gradle-remediation.init.gradle" -I tools/recovery-gradle-inventory.init.gradle.kts recoveryDependencyInventory)
           bash tests/gradle-classpath-retry.sh gradle "${args[@]}" | tee "$dest/report/online.log"
           gradle "${args[@]}" --offline 2>&1 | tee "$dest/report/offline.log"
           for stage in online offline; do
@@ -66,7 +77,7 @@ jobs:
         run: |
           set -euo pipefail
           dest="$RUNNER_TEMP/recovery-remediated"
-          python3 tools/recovery_gradle_remediated_graph.py "$dest/input/candidates.json" "$dest/report/online.tsv" "$dest/report/graph.json" | tee "$dest/report/graph.log"
+          python3 tools/recovery_gradle_remediated_graph.py "$dest/report/extended-plan.json" "$dest/report/online.tsv" "$dest/report/graph.json" | tee "$dest/report/graph.log"
       - name: Preserve experimental evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
