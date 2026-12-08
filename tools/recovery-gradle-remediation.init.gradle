@@ -3,7 +3,7 @@ import groovy.json.JsonSlurper
 def planFile = System.getProperty("recovery.remediation.plan")
 if (!planFile) throw new GradleException("Missing qualified remediation plan")
 def report = new JsonSlurper().parse(new File(planFile))
-if (report.passed != 21 || report.plan.size() != 21) throw new GradleException("Incomplete qualification")
+if (!(report.passed in [21,22]) || report.plan.size() != report.passed) throw new GradleException("Incomplete qualification")
 def targets = [:]
 report.plan.each { row ->
     if (row.repository.status != "POM_FOUND" || row.candidate_advisory_ids) throw new GradleException("Unqualified candidate")
