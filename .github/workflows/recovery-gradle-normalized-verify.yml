@@ -1,0 +1,49 @@
+name: Recovery Gradle normalized signature verification
+on:
+  push:
+    branches: [docs/negrecodroid-recovery-order]
+    paths:
+      - '.github/workflows/recovery-gradle-normalized-verify.yml'
+      - 'tools/recovery_gradle_normalized_verify.py'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        shard: [0, 1, 2, 3]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Retrieve exact signature, key and artifact evidence
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          dest="$RUNNER_TEMP/recovery-normalized-verify"
+          mkdir -p "$dest/input" "$dest/report"
+          for id in 16171040317 16169333185 16169911907 16170052304 16168456375 16166554681 16173027401 16172377638 16172664131 16172731788 16173071504; do
+            gh api "repos/nego001/ReaDroid-Native/actions/artifacts/$id/zip" > "$dest/input/$id.zip"
+          done
+      - name: Verify detached signatures with normalized untrusted keyrings
+        shell: bash
+        run: |
+          set -euo pipefail
+          dest="$RUNNER_TEMP/recovery-normalized-verify"
+          gpgv --version
+          python3 tools/recovery_gradle_normalized_verify.py "$dest/input" "$dest/report" --shard ${{ matrix.shard }} | tee "$dest/report/verify.log"
+      - name: Preserve mathematical verification evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: recovery-normalized-verification-${{ matrix.shard }}
+          path: ${{ runner.temp }}/recovery-normalized-verify/report/
+          if-no-files-found: warn
+          retention-days: 14
