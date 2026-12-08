@@ -1,0 +1,56 @@
+name: Recovery Gradle publisher signature survey
+on:
+  push:
+    branches: [docs/negrecodroid-recovery-order]
+    paths:
+      - '.github/workflows/recovery-gradle-signature-survey.yml'
+      - 'tools/recovery_gradle_signature_survey.py'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  survey:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        shard: [0, 1, 2, 3]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Retrieve pinned metadata and repository provenance
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          dest="$RUNNER_TEMP/recovery-signatures"
+          mkdir -p "$dest/input" "$dest/report"
+          retrieve() {
+            local id="$1" digest="$2" member="$3"
+            gh api "repos/nego001/ReaDroid-Native/actions/artifacts/$id/zip" > "$dest/$id.zip"
+            echo "$digest  $dest/$id.zip" | sha256sum --check
+            unzip -t "$dest/$id.zip"
+            unzip -p "$dest/$id.zip" "$member" > "$dest/input/$member"
+            test -s "$dest/input/$member"
+          }
+          retrieve 16168456375 f28ebb853e702bf9e6c4c238f697124c98c7d9427a03c366126bddc38c037a53 audit.json
+          retrieve 16166554681 de776f08af59eaaac1a88fb144787364fe0fb7e65762e248ba609c80e8a7fa15 provenance.tsv
+      - name: Survey official detached OpenPGP signatures without assigning trust
+        shell: bash
+        run: |
+          set -euo pipefail
+          dest="$RUNNER_TEMP/recovery-signatures"
+          gpg --version
+          python3 tools/recovery_gradle_signature_survey.py "$dest/input/audit.json" "$dest/input/provenance.tsv" "$dest/report" --shard ${{ matrix.shard }} | tee "$dest/report/survey.log"
+      - name: Preserve signature packets and issuer claims
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: recovery-signature-survey-${{ matrix.shard }}
+          path: ${{ runner.temp }}/recovery-signatures/report/
+          if-no-files-found: warn
+          retention-days: 14
