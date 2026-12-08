@@ -23,15 +23,28 @@ jobs:
       - uses: android-actions/setup-android@138b5fb1cf087fdb4c5f3c621466fe304d0cf2e3
         with:
           packages: 'platforms;android-35 build-tools;35.0.0'
-      - name: Generate and verify experimental dependency locks
+      - name: Warm isolated cache and qualify offline locks
         shell: bash
         run: |
           set -euo pipefail
           export GRADLE_USER_HOME="$(mktemp -d)"
-          evidence="$(mktemp -d)"
-          trap 'rm -rf "$GRADLE_USER_HOME" "$evidence"' EXIT
-          args=(--no-daemon --console=plain -I tools/recovery-gradle-locking.init.gradle -I tools/recovery-gradle-inventory.init.gradle.kts recoveryDependencyInventory)
-          bash tests/gradle-classpath-retry.sh gradle "${args[@]}" --write-locks --write-verification-metadata sha256 | tee "$evidence/generated.log"
+          evidence="$RUNNER_TEMP/recovery-gradle-evidence"
+          mkdir -p "$evidence"
+          trap 'rm -rf "$GRADLE_USER_HOME"' EXIT
+          args=(--no-daemon --console=plain --max-workers=2 -I tools/recovery-gradle-locking.init.gradle -I tools/recovery-gradle-inventory.init.gradle.kts recoveryDependencyInventory)
+          # Only this stage may contact dependency repositories.
+          echo RECOVERY_STAGE_ONLINE_WARMUP
+          bash tests/gradle-classpath-retry.sh gradle "${args[@]}" | tee "$evidence/online.log"
+          records() {
+            grep -E '^RECOVERY_(GRAPH_BEGIN|GRAPH_END|COMPONENT|ARTIFACT|INVENTORY_SUMMARY)\|' "$1" > "$2"
+            test "$(grep -c '^RECOVERY_INVENTORY_SUMMARY|' "$2")" -eq 1
+            grep -Eq '^RECOVERY_INVENTORY_SUMMARY\|graphs=[1-9][0-9]*\|componentOccurrences=[1-9][0-9]*\|artifactOccurrences=[1-9][0-9]*\|failures=0$' "$2"
+          }
+          records "$evidence/online.log" "$evidence/online.tsv"
+          echo RECOVERY_STAGE_OFFLINE_GENERATION
+          gradle "${args[@]}" --offline --write-locks --write-verification-metadata sha256 2>&1 | tee "$evidence/generated.log"
+          records "$evidence/generated.log" "$evidence/generated.tsv"
+          diff -u "$evidence/online.tsv" "$evidence/generated.tsv"
           test -s gradle/verification-metadata.xml
           find . -type f \( -name gradle.lockfile -o -name buildscript-gradle.lockfile \) -not -path './.git/*' -print | LC_ALL=C sort > "$evidence/locks"
           test -s "$evidence/locks"
@@ -40,20 +53,26 @@ jobs:
             sha256sum gradle/verification-metadata.xml
           }
           snapshot > "$evidence/before"
-          gradle "${args[@]}" --offline --dependency-verification strict | tee "$evidence/offline.log"
+          mkdir -p "$evidence/candidate"
+          while IFS= read -r file; do
+            test -s "$file"
+            cp --parents "$file" "$evidence/candidate/"
+          done < "$evidence/locks"
+          cp --parents gradle/verification-metadata.xml "$evidence/candidate/"
+          echo RECOVERY_STAGE_STRICT_OFFLINE
+          gradle "${args[@]}" --offline --dependency-verification strict 2>&1 | tee "$evidence/offline.log"
+          records "$evidence/offline.log" "$evidence/offline.tsv"
           snapshot > "$evidence/after"
           diff -u "$evidence/before" "$evidence/after"
-          grep -E '^RECOVERY_(GRAPH_BEGIN|GRAPH_END|COMPONENT|ARTIFACT|INVENTORY_SUMMARY)\|' "$evidence/generated.log" > "$evidence/generated.tsv"
-          grep -E '^RECOVERY_(GRAPH_BEGIN|GRAPH_END|COMPONENT|ARTIFACT|INVENTORY_SUMMARY)\|' "$evidence/offline.log" > "$evidence/offline.tsv"
           diff -u "$evidence/generated.tsv" "$evidence/offline.tsv"
-          echo RECOVERY_LOCK_LAB_STRICT_OFFLINE_PASS
-          cat "$evidence/before"
-          while IFS= read -r file; do
-            echo "RECOVERY_LOCK_BEGIN|$file"
-            cat "$file"
-            echo "RECOVERY_LOCK_END|$file"
-          done < "$evidence/locks"
-          echo RECOVERY_VERIFICATION_METADATA_BEGIN
-          cat gradle/verification-metadata.xml
-          echo RECOVERY_VERIFICATION_METADATA_END
           git diff --exit-code
+          echo RECOVERY_LOCK_LAB_STRICT_OFFLINE_PASS | tee "$evidence/result.txt"
+          cat "$evidence/before"
+      - name: Preserve laboratory evidence even on failure
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: recovery-gradle-lock-candidate-evidence
+          path: ${{ runner.temp }}/recovery-gradle-evidence/
+          if-no-files-found: warn
+          retention-days: 14
