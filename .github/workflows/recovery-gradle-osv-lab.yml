@@ -1,0 +1,75 @@
+name: Recovery Gradle vulnerability intelligence
+on:
+  push:
+    branches: [docs/negrecodroid-recovery-order]
+    paths:
+      - '.github/workflows/recovery-gradle-osv-lab.yml'
+      - 'tools/recovery_gradle_osv_audit.py'
+      - 'tools/test_recovery_gradle_osv_audit.py'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Retrieve pinned SBOM archive
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          dest="$RUNNER_TEMP/recovery-osv"
+          mkdir -p "$dest/input" "$dest/report"
+          gh api repos/nego001/ReaDroid-Native/actions/artifacts/16126255580/zip > "$dest/input.zip"
+          echo "d7d3e63784e0101f651036224a2f4185339db49f8c1d735d65e603d6a52c4294  $dest/input.zip" | sha256sum --check
+          unzip -t "$dest/input.zip"
+          unzip -q "$dest/input.zip" -d "$dest/input"
+      - name: Verify OSV query contracts
+        run: |
+          set -o pipefail
+          python3 tools/test_recovery_gradle_osv_audit.py 2>&1 | tee "$RUNNER_TEMP/recovery-osv/report/contracts.log"
+      - name: Query public vulnerability database for exact versions
+        run: |
+          set -o pipefail
+          dest="$RUNNER_TEMP/recovery-osv"
+          python3 tools/recovery_gradle_osv_audit.py "$dest/input/observed-gradle.cdx.json" "$dest/report/osv.json" | tee "$dest/report/osv.log"
+      - name: Validate CycloneDX against pinned official schema
+        if: success() || failure()
+        shell: bash
+        run: |
+          set -euo pipefail
+          dest="$RUNNER_TEMP/recovery-osv"
+          mkdir -p "$dest/schema"
+          base=https://raw.githubusercontent.com/CycloneDX/specification/268705713f7096049b94bff0ad7a069ed693c350/schema
+          cd "$dest/schema"
+          curl --fail --silent --show-error --max-time 45 "$base/bom-1.5.schema.json" -o bom-1.5.schema.json
+          curl --fail --silent --show-error --max-time 45 "$base/spdx.schema.json" -o spdx.schema.json
+          curl --fail --silent --show-error --max-time 45 "$base/jsf-0.82.schema.json" -o jsf-0.82.schema.json
+          test "$(git hash-object bom-1.5.schema.json)" = d9c4d08031d45ecf0c4b2f6fcac8eeb8c9e78a65
+          test "$(git hash-object spdx.schema.json)" = 566c4a32518c60778e55a56ccf71bf781320b279
+          test "$(git hash-object jsf-0.82.schema.json)" = f46bfb1e52731ad1280123ff3e2bd29bd18d4bc2
+          /usr/bin/python3 - "$dest" <<'PY' | tee "$dest/report/schema.log"
+          import json, sys
+          from pathlib import Path
+          from jsonschema import Draft7Validator
+          from referencing import Registry, Resource
+          root = Path(sys.argv[1])
+          schemas = [json.loads((root/"schema"/n).read_text()) for n in ("bom-1.5.schema.json","spdx.schema.json","jsf-0.82.schema.json")]
+          registry = Registry().with_resources([(s["$id"], Resource.from_contents(s)) for s in schemas])
+          bom = json.loads((root/"input/observed-gradle.cdx.json").read_text())
+          Draft7Validator(schemas[0], registry=registry).validate(bom)
+          print("CYCLONEDX_1_5_SCHEMA_PASS")
+          PY
+      - name: Preserve vulnerability and schema evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: recovery-gradle-vulnerability-report
+          path: ${{ runner.temp }}/recovery-osv/report/
+          if-no-files-found: warn
+          retention-days: 14
