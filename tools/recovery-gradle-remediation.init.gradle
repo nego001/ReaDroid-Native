@@ -1,0 +1,23 @@
+// Experimental init script only. Never import into the production build.
+import groovy.json.JsonSlurper
+def planFile = System.getProperty("recovery.remediation.plan")
+if (!planFile) throw new GradleException("Missing qualified remediation plan")
+def report = new JsonSlurper().parse(new File(planFile))
+if (report.passed != 21 || report.plan.size() != 21) throw new GradleException("Incomplete qualification")
+def targets = [:]
+report.plan.each { row ->
+    if (row.repository.status != "POM_FOUND" || row.candidate_advisory_ids) throw new GradleException("Unqualified candidate")
+    def old = row.old.split(":", -1)
+    def target = row.candidate.split(":", -1)
+    if (old.size()!=3 || target.size()!=3 || old[0..1]!=target[0..1]) throw new GradleException("Identity mismatch")
+    def key = target[0..1].join(":")
+    if (targets.containsKey(key) || !(target[2] ==~ /[0-9A-Za-z._-]+/)) throw new GradleException("Invalid candidate")
+    targets[key] = row.candidate
+}
+gradle.beforeProject { p ->
+    [p.buildscript.configurations, p.configurations].each { configurations ->
+        configurations.configureEach { c ->
+            c.resolutionStrategy.force(*(targets.values() as String[]))
+        }
+    }
+}
