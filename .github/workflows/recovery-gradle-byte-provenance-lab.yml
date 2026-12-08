@@ -1,0 +1,51 @@
+name: Recovery Gradle byte provenance and scoped SBOM
+on:
+  push:
+    branches: [docs/negrecodroid-recovery-order]
+    paths:
+      - '.github/workflows/recovery-gradle-byte-provenance-lab.yml'
+      - 'tools/recovery_gradle_upstream_bytes.py'
+      - 'tools/recovery_gradle_scoped_sbom.py'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  provenance:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Retrieve pinned official sidecar survey
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          dest="$RUNNER_TEMP/recovery-byte-provenance"
+          mkdir -p "$dest/input" "$dest/report"
+          gh api repos/nego001/ReaDroid-Native/actions/artifacts/16124429279/zip > "$dest/survey.zip"
+          echo "16a997b9dc8bf7a99693c9f559cbb0ff82644f3682772fe78fddbfdf634b5c60  $dest/survey.zip" | sha256sum --check
+          unzip -t "$dest/survey.zip"
+          unzip -q "$dest/survey.zip" -d "$dest/input"
+      - name: Generate scoped CycloneDX inventory
+        shell: bash
+        run: |
+          set -euo pipefail
+          dest="$RUNNER_TEMP/recovery-byte-provenance"
+          python3 tools/recovery_gradle_scoped_sbom.py "$dest/report/observed-gradle.cdx.json" | tee "$dest/report/sbom.log"
+      - name: Re-download unresolved artifacts and calculate SHA256
+        shell: bash
+        run: |
+          set -euo pipefail
+          dest="$RUNNER_TEMP/recovery-byte-provenance"
+          python3 tools/recovery_gradle_upstream_bytes.py "$dest/input/upstream.tsv" "$dest/report/bytes.tsv" | tee "$dest/report/bytes.log"
+      - name: Preserve evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: recovery-gradle-byte-provenance
+          path: ${{ runner.temp }}/recovery-byte-provenance/report/
+          if-no-files-found: warn
+          retention-days: 14
