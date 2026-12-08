@@ -5,6 +5,7 @@ on:
     paths:
       - '.github/workflows/recovery-gradle-remediation-preflight.yml'
       - 'tools/recovery_gradle_remediation_preflight.py'
+      - 'tools/test_recovery_gradle_remediation_preflight.py'
 permissions:
   contents: read
   actions: read
@@ -28,6 +29,11 @@ jobs:
           echo "7266164cec71bb3542e95ebfe844d7ab9a5db0a2ab4e3067f1b6b836b7b9b59d  $dest/input.zip" | sha256sum --check
           unzip -t "$dest/input.zip"
           unzip -q "$dest/input.zip" -d "$dest/input"
+      - name: Verify POM identity contracts
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 tools/test_recovery_gradle_remediation_preflight.py 2>&1 | tee "$RUNNER_TEMP/recovery-remediation/report/contracts.log"
       - name: Check candidate Maven identities and OSV findings
         shell: bash
         run: |
