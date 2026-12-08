@@ -1,0 +1,77 @@
+name: Recovery Gradle remediated graph lab
+on:
+  push:
+    branches: [docs/negrecodroid-recovery-order]
+    paths:
+      - '.github/workflows/recovery-gradle-remediated-graph.yml'
+      - 'tools/recovery-gradle-remediation.init.gradle'
+      - 'tools/recovery_gradle_remediated_graph.py'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  graph:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: d09bf8e3bcdb023b0b63de894e0f7a5f58973158
+          path: isolated-gradle-lab
+          persist-credentials: false
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a
+        with:
+          gradle-version: '8.9'
+          cache-disabled: true
+      - uses: android-actions/setup-android@138b5fb1cf087fdb4c5f3c621466fe304d0cf2e3
+        with:
+          packages: 'platforms;android-35 build-tools;35.0.0'
+      - name: Retrieve exact qualified candidate plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          dest="$RUNNER_TEMP/recovery-remediated"
+          mkdir -p "$dest/input" "$dest/report"
+          gh api repos/nego001/ReaDroid-Native/actions/artifacts/16166057855/zip > "$dest/input.zip"
+          echo "68055e61382a6e94626b86d229dca0897250f9a7778769cba55c8225e22774e7  $dest/input.zip" | sha256sum --check
+          unzip -t "$dest/input.zip"
+          unzip -q "$dest/input.zip" -d "$dest/input"
+      - name: Resolve candidate graph in isolated checkout
+        shell: bash
+        run: |
+          set -euo pipefail
+          dest="$RUNNER_TEMP/recovery-remediated"
+          export GRADLE_USER_HOME="$(mktemp -d)"
+          trap 'rm -rf "$GRADLE_USER_HOME"' EXIT
+          cd isolated-gradle-lab
+          args=(--no-daemon --console=plain --max-workers=2 "-Drecovery.remediation.plan=$dest/input/candidates.json" -I "$GITHUB_WORKSPACE/tools/recovery-gradle-remediation.init.gradle" -I tools/recovery-gradle-inventory.init.gradle.kts recoveryDependencyInventory)
+          bash tests/gradle-classpath-retry.sh gradle "${args[@]}" | tee "$dest/report/online.log"
+          gradle "${args[@]}" --offline 2>&1 | tee "$dest/report/offline.log"
+          for stage in online offline; do
+            grep -E '^RECOVERY_(GRAPH_BEGIN|GRAPH_END|COMPONENT|ARTIFACT|INVENTORY_SUMMARY)\|' "$dest/report/$stage.log" > "$dest/report/$stage.tsv"
+          done
+          diff -u "$dest/report/online.tsv" "$dest/report/offline.tsv"
+          git diff --exit-code
+      - name: Compare full inventory and query OSV
+        shell: bash
+        run: |
+          set -euo pipefail
+          dest="$RUNNER_TEMP/recovery-remediated"
+          python3 tools/recovery_gradle_remediated_graph.py "$dest/input/candidates.json" "$dest/report/online.tsv" "$dest/report/graph.json" | tee "$dest/report/graph.log"
+      - name: Preserve experimental evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: recovery-remediated-gradle-graph
+          path: ${{ runner.temp }}/recovery-remediated/report/
+          if-no-files-found: warn
+          retention-days: 14
