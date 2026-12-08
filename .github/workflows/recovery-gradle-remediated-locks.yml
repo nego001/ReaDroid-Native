@@ -1,0 +1,106 @@
+name: Recovery remediated Gradle lock qualification
+on:
+  push:
+    branches: [docs/negrecodroid-recovery-order]
+    paths:
+      - '.github/workflows/recovery-gradle-remediated-locks.yml'
+      - 'tools/recovery_gradle_remediated_lock_audit.py'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  locks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: d09bf8e3bcdb023b0b63de894e0f7a5f58973158
+          path: isolated-gradle-lab
+          persist-credentials: false
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a
+        with:
+          gradle-version: '8.9'
+          cache-disabled: true
+      - uses: android-actions/setup-android@138b5fb1cf087fdb4c5f3c621466fe304d0cf2e3
+        with:
+          packages: 'platforms;android-35 build-tools;35.0.0'
+      - name: Retrieve exact approved remediated graph
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          dest="$RUNNER_TEMP/recovery-remediated-locks"
+          mkdir -p "$dest/input" "$dest/report"
+          gh api repos/nego001/ReaDroid-Native/actions/artifacts/16167782608/zip > "$dest/input.zip"
+          echo "6058e506533378cbf3f7c6840ddfc632a3329b389e6427ff23fa8b83b87dcf73  $dest/input.zip" | sha256sum --check
+          unzip -t "$dest/input.zip"
+          unzip -p "$dest/input.zip" extended-plan.json > "$dest/input/plan.json"
+          unzip -p "$dest/input.zip" online.tsv > "$dest/input/expected.tsv"
+      - name: Generate new lockfiles and strict verification metadata
+        shell: bash
+        run: |
+          set -euo pipefail
+          dest="$RUNNER_TEMP/recovery-remediated-locks"
+          evidence="$dest/report"
+          export GRADLE_USER_HOME="$(mktemp -d)"
+          trap 'rm -rf "$GRADLE_USER_HOME"' EXIT
+          cd isolated-gradle-lab
+          args=(--no-daemon --console=plain --max-workers=2 "-Drecovery.remediation.plan=$dest/input/plan.json" -I "$GITHUB_WORKSPACE/tools/recovery-gradle-remediation.init.gradle" -I tools/recovery-gradle-locking.init.gradle -I tools/recovery-gradle-inventory.init.gradle.kts recoveryDependencyInventory)
+          records() {
+            grep -E '^RECOVERY_(GRAPH_BEGIN|GRAPH_END|COMPONENT|ARTIFACT|INVENTORY_SUMMARY)\|' "$1" > "$2"
+            diff -u "$dest/input/expected.tsv" "$2"
+          }
+          echo RECOVERY_STAGE_ONLINE_WARMUP
+          bash tests/gradle-classpath-retry.sh gradle "${args[@]}" | tee "$evidence/online.log"
+          records "$evidence/online.log" "$evidence/online.tsv"
+          echo RECOVERY_STAGE_OFFLINE_GENERATION
+          gradle "${args[@]}" --offline --write-locks --write-verification-metadata sha256 2>&1 | tee "$evidence/generated.log"
+          records "$evidence/generated.log" "$evidence/generated.tsv"
+          test -s gradle/verification-metadata.xml
+          find . -type f \( -name gradle.lockfile -o -name buildscript-gradle.lockfile \) -not -path './.git/*' -print | LC_ALL=C sort > "$evidence/locks"
+          printf '%s\n' ./app/buildscript-gradle.lockfile ./app/gradle.lockfile ./buildscript-gradle.lockfile ./f130fixture/buildscript-gradle.lockfile ./f130fixture/gradle.lockfile | LC_ALL=C sort > "$dest/input/expected-locks"
+          diff -u "$dest/input/expected-locks" "$evidence/locks"
+          snapshot() {
+            while IFS= read -r file; do sha256sum "$file"; done < "$evidence/locks"
+            sha256sum gradle/verification-metadata.xml
+          }
+          snapshot > "$evidence/before"
+          mkdir -p "$evidence/candidate"
+          while IFS= read -r file; do
+            test -s "$file"
+            cp --parents "$file" "$evidence/candidate/"
+          done < "$evidence/locks"
+          cp --parents gradle/verification-metadata.xml "$evidence/candidate/"
+          echo RECOVERY_STAGE_STRICT_OFFLINE
+          gradle "${args[@]}" --offline --dependency-verification strict 2>&1 | tee "$evidence/offline.log"
+          records "$evidence/offline.log" "$evidence/offline.tsv"
+          find . -type f \( -name gradle.lockfile -o -name buildscript-gradle.lockfile \) -not -path './.git/*' -print | LC_ALL=C sort > "$evidence/locks-after"
+          diff -u "$evidence/locks" "$evidence/locks-after"
+          snapshot > "$evidence/after"
+          diff -u "$evidence/before" "$evidence/after"
+          git diff --exit-code
+          echo RECOVERY_LOCK_LAB_STRICT_OFFLINE_PASS | tee "$evidence/result.txt"
+          cat "$evidence/before"
+      - name: Independently audit candidate snapshots and checksums
+        shell: bash
+        run: |
+          set -euo pipefail
+          dest="$RUNNER_TEMP/recovery-remediated-locks"
+          python3 tools/recovery_gradle_remediated_lock_audit.py "$dest/input/expected.tsv" "$dest/report" "$dest/report/audit.json" | tee "$dest/report/audit.log"
+      - name: Preserve lock qualification evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: recovery-remediated-lock-candidate
+          path: ${{ runner.temp }}/recovery-remediated-locks/report/
+          if-no-files-found: warn
+          retention-days: 14
