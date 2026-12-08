@@ -1,0 +1,44 @@
+name: Recovery Gradle advisory triage
+on:
+  push:
+    branches: [docs/negrecodroid-recovery-order]
+    paths:
+      - '.github/workflows/recovery-gradle-osv-triage-lab.yml'
+      - 'tools/recovery_gradle_osv_triage.py'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  triage:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Retrieve and verify exact advisory snapshot
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          dest="$RUNNER_TEMP/recovery-triage"
+          mkdir -p "$dest/input" "$dest/report"
+          gh api repos/nego001/ReaDroid-Native/actions/artifacts/16124659657/zip > "$dest/input.zip"
+          echo "2af9f55fbf736b0bb7d8f12de45ff1ec25ec34bd12b4746bd4aedfcfdb1c850a  $dest/input.zip" | sha256sum --check
+          unzip -t "$dest/input.zip"
+          unzip -q "$dest/input.zip" -d "$dest/input"
+      - name: Resolve advisory details and observed scope
+        shell: bash
+        run: |
+          set -euo pipefail
+          dest="$RUNNER_TEMP/recovery-triage"
+          python3 tools/recovery_gradle_osv_triage.py "$dest/input/osv.json" "$dest/report/triage.json" | tee "$dest/report/triage.log"
+      - name: Preserve triage evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: recovery-gradle-advisory-triage
+          path: ${{ runner.temp }}/recovery-triage/report/
+          if-no-files-found: warn
+          retention-days: 14
