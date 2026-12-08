@@ -1,0 +1,42 @@
+name: Recovery revoked Maven parent trace
+on:
+  push:
+    branches: [docs/negrecodroid-recovery-order]
+    paths:
+      - '.github/workflows/recovery-gradle-revoked-parent-trace.yml'
+      - 'tools/recovery_gradle_revoked_parent_trace.py'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  trace:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Retrieve exact lock audit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          dest="$RUNNER_TEMP/recovery-parent"
+          mkdir -p "$dest/input" "$dest/report"
+          gh api repos/nego001/ReaDroid-Native/actions/artifacts/16168456375/zip > "$dest/input/16168456375.zip"
+          echo "f28ebb853e702bf9e6c4c238f697124c98c7d9427a03c366126bddc38c037a53  $dest/input/16168456375.zip" | sha256sum --check
+      - name: Trace exact POM parent declarations
+        shell: bash
+        run: |
+          set -euo pipefail
+          dest="$RUNNER_TEMP/recovery-parent"
+          python3 tools/recovery_gradle_revoked_parent_trace.py "$dest/input" "$dest/report" | tee "$dest/report/trace.log"
+      - name: Preserve parent trace evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: recovery-revoked-parent-trace
+          path: ${{ runner.temp }}/recovery-parent/report/
+          if-no-files-found: warn
+          retention-days: 14
