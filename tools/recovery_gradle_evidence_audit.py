@@ -10,6 +10,9 @@ import xml.etree.ElementTree as ET
 BASE = Path(__file__).resolve().parents[1] / "docs/roadmap/recovery"
 SHA = re.compile(r"[0-9a-f]{64}")
 EXPECTED = (89, 783, 752, 172, 165)
+EXPECTED_LOCKS = {"app/buildscript-gradle.lockfile", "app/gradle.lockfile",
+                  "buildscript-gradle.lockfile", "f130fixture/buildscript-gradle.lockfile",
+                  "f130fixture/gradle.lockfile"}
 
 def require(condition, message):
     if not condition:
@@ -93,7 +96,7 @@ def candidate(directory, graph, artifacts):
     lock_lines = (directory / "locks").read_text().splitlines()
     require(lock_lines and len(lock_lines) == len(set(lock_lines)), "invalid lock list")
     expected_paths = {Path(x).as_posix() for x in lock_lines}
-    require(all(Path(x).name in {"gradle.lockfile", "buildscript-gradle.lockfile"} for x in expected_paths), "unexpected lock filename")
+    require(expected_paths == EXPECTED_LOCKS and len(lock_lines) == len(EXPECTED_LOCKS), "unexpected or missing lock paths")
     expected_paths.add("gradle/verification-metadata.xml")
     seen = set()
     for line in before:
@@ -114,13 +117,19 @@ def candidate(directory, graph, artifacts):
     xml = ET.parse(root / "gradle/verification-metadata.xml").getroot()
     ns = {"v": "https://schema.gradle.org/dependency-verification"}
     require(xml.tag == "{https://schema.gradle.org/dependency-verification}verification-metadata", "unexpected metadata XML")
+    config = xml.find("v:configuration", ns)
+    require(config is not None and config.findtext("v:verify-metadata", namespaces=ns) == "true", "metadata verification disabled")
+    require([x.tag.rsplit("}", 1)[-1] for x in config] == ["verify-metadata", "verify-signatures"], "unexpected verification policy or trust exception")
     entries = {}
     for component in xml.findall("v:components/v:component", ns):
         coord = ":".join(component.attrib[k] for k in ("group", "name", "version"))
         for artifact in component.findall("v:artifact", ns):
             key = (coord, artifact.attrib["name"])
             require(key not in entries, "duplicate verification entry")
-            entries[key] = {x.attrib.get("value", "") for x in artifact.findall("v:sha256", ns)}
+            checksums = artifact.findall("v:sha256", ns)
+            require(len(checksums) == 1 and len(artifact) == 1 and len(checksums[0]) == 0 and SHA.fullmatch(checksums[0].attrib.get("value", "")), "unexpected or invalid checksum policy")
+            entries[key] = {checksums[0].attrib["value"]}
+    require(len(entries) == 394, "unexpected verification entry count")
     missing = sorted(key for key, (_, h) in artifacts.items() if h not in entries.get(key, set()))
     print(f"OBSERVED_METADATA_COVERAGE={len(artifacts)-len(missing)}/{len(artifacts)}")
     for key in missing:
