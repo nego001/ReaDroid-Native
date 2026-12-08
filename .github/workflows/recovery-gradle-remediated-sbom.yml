@@ -1,0 +1,87 @@
+name: Recovery remediated SBOM qualification
+on:
+  push:
+    branches: [docs/negrecodroid-recovery-order]
+    paths:
+      - '.github/workflows/recovery-gradle-remediated-sbom.yml'
+      - 'tools/recovery_gradle_remediated_sbom.py'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  sbom:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Retrieve exact qualified evidence
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          dest="$RUNNER_TEMP/recovery-remediated-sbom"
+          mkdir -p "$dest/input" "$dest/report"
+          retrieve() {
+            local id="$1" digest="$2"
+            shift 2
+            gh api "repos/nego001/ReaDroid-Native/actions/artifacts/$id/zip" > "$dest/$id.zip"
+            echo "$digest  $dest/$id.zip" | sha256sum --check
+            unzip -t "$dest/$id.zip"
+            for member in "$@"; do
+              unzip -p "$dest/$id.zip" "$member" > "$dest/input/$member"
+              test -s "$dest/input/$member"
+            done
+          }
+          retrieve 16167782608 6058e506533378cbf3f7c6840ddfc632a3329b389e6427ff23fa8b83b87dcf73 online.tsv graph.json
+          retrieve 16168456375 f28ebb853e702bf9e6c4c238f697124c98c7d9427a03c366126bddc38c037a53 audit.json
+          retrieve 16166554681 de776f08af59eaaac1a88fb144787364fe0fb7e65762e248ba609c80e8a7fa15 provenance.tsv
+      - name: Generate reconciled CycloneDX and refresh OSV
+        shell: bash
+        run: |
+          set -euo pipefail
+          dest="$RUNNER_TEMP/recovery-remediated-sbom"
+          python3 tools/recovery_gradle_remediated_sbom.py "$dest/input/online.tsv" "$dest/input/graph.json" "$dest/input/audit.json" "$dest/input/provenance.tsv" "$dest/report" | tee "$dest/report/sbom.log"
+      - name: Validate pinned official CycloneDX schema
+        if: success() || failure()
+        shell: bash
+        run: |
+          set -euo pipefail
+          dest="$RUNNER_TEMP/recovery-remediated-sbom"
+          mkdir -p "$dest/schema"
+          base=https://raw.githubusercontent.com/CycloneDX/specification/268705713f7096049b94bff0ad7a069ed693c350/schema
+          cd "$dest/schema"
+          curl --fail --silent --show-error --max-time 45 "$base/bom-1.5.schema.json" -o bom-1.5.schema.json
+          curl --fail --silent --show-error --max-time 45 "$base/spdx.schema.json" -o spdx.schema.json
+          curl --fail --silent --show-error --max-time 45 "$base/jsf-0.82.schema.json" -o jsf-0.82.schema.json
+          test "$(git hash-object bom-1.5.schema.json)" = d9c4d08031d45ecf0c4b2f6fcac8eeb8c9e78a65
+          test "$(git hash-object spdx.schema.json)" = 566c4a32518c60778e55a56ccf71bf781320b279
+          test "$(git hash-object jsf-0.82.schema.json)" = f46bfb1e52731ad1280123ff3e2bd29bd18d4bc2
+          /usr/bin/python3 - "$dest" <<'PY' | tee "$dest/report/schema.log"
+          import json, sys
+          from pathlib import Path
+          from jsonschema import Draft7Validator, RefResolver, FormatChecker
+          root = Path(sys.argv[1])
+          schemas = [json.loads((root/"schema"/n).read_text()) for n in ("bom-1.5.schema.json","spdx.schema.json","jsf-0.82.schema.json")]
+          def deny(uri):
+              raise ValueError("Unpinned external schema: " + uri)
+          resolver = RefResolver.from_schema(schemas[0], store={s["$id"]:s for s in schemas}, handlers={"http":deny,"https":deny,"file":deny})
+          bom = json.loads((root/"report/remediated-gradle.cdx.json").read_text())
+          Draft7Validator.check_schema(schemas[0])
+          validator = Draft7Validator(schemas[0], resolver=resolver, format_checker=FormatChecker())
+          validator.validate(bom)
+          if validator.is_valid(dict(bom,bomFormat="INVALID")):
+              raise ValueError("Schema negative control failed")
+          print("REMEDIATED_CYCLONEDX_SCHEMA_NEGATIVE_CONTROL_PASS")
+          print("REMEDIATED_CYCLONEDX_1_5_SCHEMA_PASS")
+          PY
+      - name: Preserve qualified inventory
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: recovery-remediated-sbom
+          path: ${{ runner.temp }}/recovery-remediated-sbom/report/
+          if-no-files-found: warn
+          retention-days: 14
