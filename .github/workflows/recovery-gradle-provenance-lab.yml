@@ -1,0 +1,53 @@
+name: Recovery Gradle provenance laboratory
+on:
+  push:
+    branches: [docs/negrecodroid-recovery-order]
+    paths:
+      - '.github/workflows/recovery-gradle-provenance-lab.yml'
+      - 'tools/recovery_gradle_evidence_audit.py'
+      - 'tools/recovery_gradle_evidence_mutations.py'
+      - 'tools/recovery_gradle_upstream_sidecars.py'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  provenance:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Retrieve exact archived laboratory evidence
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          dest="$RUNNER_TEMP/recovery-provenance"
+          mkdir -p "$dest/evidence" "$dest/report"
+          gh api repos/nego001/ReaDroid-Native/actions/artifacts/16123479634/zip > "$dest/evidence.zip"
+          echo "5ff70cac188185c7fe2418a0fedca8207f1e133396e2f37fc91e603aa22de4a4  $dest/evidence.zip" | sha256sum --check
+          unzip -t "$dest/evidence.zip"
+          unzip -q "$dest/evidence.zip" -d "$dest/evidence"
+      - name: Independent verifier and real evidence mutation tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          dest="$RUNNER_TEMP/recovery-provenance"
+          python3 tools/recovery_gradle_evidence_audit.py --evidence "$dest/evidence" | tee "$dest/report/audit.log"
+          python3 tools/recovery_gradle_evidence_mutations.py "$dest/evidence" | tee "$dest/report/mutations.log"
+      - name: Official repository SHA256 sidecar survey
+        shell: bash
+        run: |
+          set -euo pipefail
+          dest="$RUNNER_TEMP/recovery-provenance"
+          python3 tools/recovery_gradle_upstream_sidecars.py "$dest/evidence/candidate/gradle/verification-metadata.xml" "$dest/report/upstream.tsv" | tee "$dest/report/upstream.log"
+      - name: Preserve provenance evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: recovery-gradle-provenance-survey
+          path: ${{ runner.temp }}/recovery-provenance/report/
+          if-no-files-found: warn
+          retention-days: 14
