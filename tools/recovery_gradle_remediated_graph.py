@@ -14,7 +14,7 @@ def main():
     p.add_argument("report",type=Path)
     args=p.parse_args()
     plan=json.loads(args.plan.read_text())
-    if plan["passed"]!=21 or len(plan["plan"])!=21:
+    if plan["passed"] not in (21,22) or len(plan["plan"])!=plan["passed"]:
         raise ValueError("unqualified plan")
     targets={r["old"]:r["candidate"] for r in plan["plan"]}
     base,_=audit.baseline()
@@ -30,12 +30,21 @@ def main():
         for r in rows:
             if r[0]=="RECOVERY_COMPONENT":
                 scopes[r[4]].add("|".join(r[1:4]))
+    supplemental = [r for r in plan["plan"] if "supplemental_scopes" in r]
+    if plan["passed"] == 22:
+        if len(supplemental)!=1 or supplemental[0]["old"]!="org.apache.commons:commons-lang3:3.14.0" or supplemental[0]["candidate"]!="org.apache.commons:commons-lang3:3.18.0" or supplemental[0]["supplemental_scopes"]!=[":|buildscript|classpath"]:
+            raise ValueError("invalid supplemental target")
+    elif supplemental:
+        raise ValueError("unexpected supplemental target")
+    required_scopes = {r["old"]:set(r.get("supplemental_scopes",old_scopes[r["old"]])) for r in plan["plan"]}
+    if any(not x for x in required_scopes.values()):
+        raise ValueError("missing expected scopes")
     selected=set(new_scopes)
     target_checks=[]
     for old,new in sorted(targets.items()):
         target_checks.append({"old":old,"new":new,"old_absent":old not in selected,
                               "new_present":new in selected,
-                              "retained_scopes":old_scopes[old]<=new_scopes[new]})
+                              "retained_scopes":required_scopes[old]<=new_scopes[new]})
     queries=[]
     coordinates=sorted(selected)
     for c in coordinates:
@@ -49,12 +58,12 @@ def main():
             "scope":"Observed resolution only; no build compatibility, signatures or execution reachability claim."}
     args.report.write_text(json.dumps(report,indent=2)+"\n")
     passed=sum(all(r[k] for k in ("old_absent","new_present","retained_scopes")) for r in target_checks)
-    print(f"REMEDIATION_TARGETS={passed}/21")
+    print(f"REMEDIATION_TARGETS={passed}/{len(targets)}")
     print(f"REMEDIATION_CONFIGURATIONS={summary[0]}")
     print(f"REMEDIATION_OSV_COVERAGE={len(coordinates)}/{len(coordinates)}")
     print(f"REMEDIATION_OSV_FLAGGED={sum(bool(x) for x in findings)}")
     print("REMEDIATION_COMPATIBILITY=NOT_EVALUATED")
-    return 0 if passed==21 and not any(findings) else 1
+    return 0 if passed==len(targets) and not any(findings) else 1
 
 if __name__=="__main__":
     raise SystemExit(main())
