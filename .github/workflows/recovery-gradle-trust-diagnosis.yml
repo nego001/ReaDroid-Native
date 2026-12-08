@@ -1,0 +1,43 @@
+name: Recovery Gradle trust ledger and repository diagnosis
+on:
+  push:
+    branches: [docs/negrecodroid-recovery-order]
+    paths:
+      - '.github/workflows/recovery-gradle-trust-diagnosis.yml'
+      - 'tools/recovery_gradle_trust_diagnosis.py'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  diagnosis:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Retrieve exact signature and verification evidence
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          dest="$RUNNER_TEMP/recovery-trust"
+          mkdir -p "$dest/input" "$dest/report"
+          for id in 16171040317 16169333185 16169911907 16170052304 16172359893 16174785415 16172809284 16174271173 16173027401; do
+            gh api "repos/nego001/ReaDroid-Native/actions/artifacts/$id/zip" > "$dest/input/$id.zip"
+          done
+      - name: Diagnose repository mismatch and generate blocked trust ledger
+        shell: bash
+        run: |
+          set -euo pipefail
+          dest="$RUNNER_TEMP/recovery-trust"
+          python3 tools/recovery_gradle_trust_diagnosis.py "$dest/input" "$dest/report" | tee "$dest/report/diagnosis.log"
+      - name: Preserve trust diagnosis evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: recovery-trust-ledger-diagnosis
+          path: ${{ runner.temp }}/recovery-trust/report/
+          if-no-files-found: warn
+          retention-days: 14
