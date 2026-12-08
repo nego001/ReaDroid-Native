@@ -56,13 +56,21 @@ jobs:
           /usr/bin/python3 - "$dest" <<'PY' | tee "$dest/report/schema.log"
           import json, sys
           from pathlib import Path
-          from jsonschema import Draft7Validator
-          from referencing import Registry, Resource
+          from jsonschema import Draft7Validator, RefResolver, FormatChecker
           root = Path(sys.argv[1])
           schemas = [json.loads((root/"schema"/n).read_text()) for n in ("bom-1.5.schema.json","spdx.schema.json","jsf-0.82.schema.json")]
-          registry = Registry().with_resources([(s["$id"], Resource.from_contents(s)) for s in schemas])
+          def deny(uri):
+              raise ValueError("Unpinned external schema: " + uri)
+          store = {s["$id"]:s for s in schemas}
+          resolver = RefResolver.from_schema(schemas[0], store=store, handlers={"http":deny,"https":deny,"file":deny})
           bom = json.loads((root/"input/observed-gradle.cdx.json").read_text())
-          Draft7Validator(schemas[0], registry=registry).validate(bom)
+          Draft7Validator.check_schema(schemas[0])
+          validator = Draft7Validator(schemas[0], resolver=resolver, format_checker=FormatChecker())
+          validator.validate(bom)
+          invalid = dict(bom, bomFormat="INVALID")
+          if validator.is_valid(invalid):
+              raise ValueError("Schema negative control failed")
+          print("CYCLONEDX_SCHEMA_NEGATIVE_CONTROL_PASS")
           print("CYCLONEDX_1_5_SCHEMA_PASS")
           PY
       - name: Preserve vulnerability and schema evidence
