@@ -1,0 +1,39 @@
+name: Recovery Google signing subkey renewal investigation
+on:
+  push:
+    branches: [docs/negrecodroid-recovery-order]
+    paths:
+      - '.github/workflows/recovery-gradle-google-key-renewal.yml'
+      - 'tools/recovery_gradle_google_key_renewal.py'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  renewal:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Retrieve pinned blocked lifecycle report
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          dest="$RUNNER_TEMP/recovery-google-renewal"
+          mkdir -p "$dest/input" "$dest/report"
+          gh api repos/nego001/ReaDroid-Native/actions/artifacts/16240107980/zip > "$dest/input/16240107980.zip"
+      - name: Inspect exact official signing key and subkey intervals
+        run: |
+          set -euo pipefail
+          dest="$RUNNER_TEMP/recovery-google-renewal"
+          python3 tools/recovery_gradle_google_key_renewal.py "$dest/input" "$dest/report" | tee "$dest/report/renewal.log"
+      - name: Preserve official source and comparison
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: recovery-google-key-renewal
+          path: ${{ runner.temp }}/recovery-google-renewal/report/
+          if-no-files-found: warn
+          retention-days: 14
