@@ -28,8 +28,11 @@ def key_records(raw,home):
     require(result.returncode==0,"key parse failed")
     pending=None
     records={}
-    for line in result.stdout.decode().splitlines():
-        f=line.split(":")
+    for raw_line in result.stdout.splitlines():
+        # UID text is irrelevant and can contain non-UTF8 bytes. Parse only ASCII key records.
+        if raw_line.split(b":",1)[0] not in (b"pub",b"sub",b"fpr"):
+            continue
+        f=raw_line.decode("ascii").split(":")
         if f[0] in ("pub","sub"):
             pending={"kind":f[0],"validity":f[1],"created":int(f[5] or 0),"expires":int(f[6] or 0),"capabilities":f[11],"algorithm":f[3],"bits":f[2]}
         elif f[0]=="fpr" and pending is not None:
