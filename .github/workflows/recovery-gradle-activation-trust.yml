@@ -1,0 +1,41 @@
+name: Recovery activation candidate trust ledger
+on:
+  push:
+    branches: [docs/negrecodroid-recovery-order]
+    paths:
+      - '.github/workflows/recovery-gradle-activation-trust.yml'
+      - 'tools/recovery_gradle_activation_trust.py'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  ledger:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Retrieve pinned evidence
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          dest="$RUNNER_TEMP/recovery-activation-trust"
+          mkdir -p "$dest/input" "$dest/report"
+          for id in 16197104118 16175170271 16238912612; do
+            gh api "repos/nego001/ReaDroid-Native/actions/artifacts/$id/zip" > "$dest/input/$id.zip"
+          done
+      - name: Reconcile ledger and inspect same-origin signatures
+        run: |
+          set -euo pipefail
+          dest="$RUNNER_TEMP/recovery-activation-trust"
+          python3 tools/recovery_gradle_activation_trust.py "$dest/input" "$dest/report" | tee "$dest/report/trust.log"
+      - name: Preserve trust evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: recovery-activation-trust-ledger
+          path: ${{ runner.temp }}/recovery-activation-trust/report/
+          if-no-files-found: warn
+          retention-days: 14
