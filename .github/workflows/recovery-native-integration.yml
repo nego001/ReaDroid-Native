@@ -1,0 +1,132 @@
+name: Recovery native Gradle integration
+on:
+  push:
+    branches: [lab/recovery-r02-native-integration]
+    paths:
+      - '.github/workflows/recovery-native-integration.yml'
+      - 'settings.gradle.kts'
+      - 'gradle/verification-metadata.xml'
+      - '**/*gradle.lockfile'
+permissions:
+  contents: read
+jobs:
+  qualification:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a
+        with:
+          gradle-version: '8.9'
+          cache-disabled: true
+      - uses: android-actions/setup-android@138b5fb1cf087fdb4c5f3c621466fe304d0cf2e3
+        with:
+          packages: 'platforms;android-35 build-tools;35.0.0'
+      - name: Validate pinned native evidence
+        shell: bash
+        run: |
+          set -euo pipefail
+          dest="$RUNNER_TEMP/recovery-native"
+          mkdir -p "$dest/report" "$dest/gradle-home"
+          echo "GRADLE_USER_HOME=$dest/gradle-home" >> "$GITHUB_ENV"
+          python3 - <<'PY'
+          import json,hashlib
+          from pathlib import Path
+          m=json.loads(Path("tools/recovery-native-evidence.json").read_text())
+          assert m["source_commit"]=="8abea63b4227acc7c7b7c3be09ba78e67671382c"
+          assert m["release_trust"]=="BLOCKED" and len(m["files"])==7
+          for row in m["files"]:
+              data=Path(row["path"]).read_bytes()
+              assert hashlib.sha256(data).hexdigest()==row["sha256"] and len(data)==row["bytes"],row["path"]
+          print("NATIVE_PINNED_FILES=7/7")
+          PY
+      - name: Resolve exact online graph without remediation init scripts
+        shell: bash
+        run: |
+          set -euo pipefail
+          dest="$RUNNER_TEMP/recovery-native"
+          test ! -d "$GRADLE_USER_HOME/init.d"
+          bash tests/gradle-classpath-retry.sh gradle --no-daemon --console=plain --max-workers=2 --dependency-verification strict -I tools/recovery-gradle-inventory.init.gradle.kts recoveryDependencyInventory | tee "$dest/report/online.log"
+          grep -E '^RECOVERY_(GRAPH_BEGIN|GRAPH_END|COMPONENT|ARTIFACT|INVENTORY_SUMMARY)\|' "$dest/report/online.log" > "$dest/report/online.tsv"
+          diff -u tools/recovery-native-expected.tsv "$dest/report/online.tsv"
+          echo NATIVE_ONLINE_GRAPH_PASS
+      - name: Resolve offline and compile actual Java sources
+        shell: bash
+        run: |
+          set -euo pipefail
+          dest="$RUNNER_TEMP/recovery-native"
+          args=(--no-daemon --offline --console=plain --max-workers=2 --dependency-verification strict)
+          gradle "${args[@]}" -I tools/recovery-gradle-inventory.init.gradle.kts recoveryDependencyInventory | tee "$dest/report/offline.log"
+          grep -E '^RECOVERY_(GRAPH_BEGIN|GRAPH_END|COMPONENT|ARTIFACT|INVENTORY_SUMMARY)\|' "$dest/report/offline.log" > "$dest/report/offline.tsv"
+          diff -u tools/recovery-native-expected.tsv "$dest/report/offline.tsv"
+          gradle "${args[@]}" :app:compileDebugJavaWithJavac :app:compileDebugAndroidTestJavaWithJavac :f130fixture:compileDebugJavaWithJavac :app:generateQaBuildConfig :app:generateReleaseBuildConfig | tee "$dest/report/compile.log"
+          echo NATIVE_OFFLINE_GRAPH_AND_COMPILE_PASS
+      - name: Reject checksum and lockfile tampering with real Gradle
+        shell: bash
+        run: |
+          set -euo pipefail
+          dest="$RUNNER_TEMP/recovery-native"
+          # Only mutate a temporary worktree; do not touch committed source or evidence.
+          scratch="$(mktemp -d)"
+          trap 'rm -rf "$scratch"' EXIT
+          git archive HEAD | tar -x -C "$scratch"
+          cd "$scratch"
+          args=(--no-daemon --offline --console=plain --max-workers=2 --dependency-verification strict -I tools/recovery-gradle-inventory.init.gradle.kts recoveryDependencyInventory)
+          cp gradle/verification-metadata.xml "$dest/original.xml"
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+          p=Path("gradle/verification-metadata.xml")
+          text=p.read_text()
+          pattern=r'(<artifact name="gradle-8\.7\.3\.jar">\s*<sha256 value=")[0-9a-f]{64}'
+          text,n=re.subn(pattern,lambda m:m.group(1)+"0"*64,text)
+          assert n==1
+          p.write_text(text)
+          PY
+          if gradle "${args[@]}" > "$dest/report/checksum-negative.log" 2>&1; then
+            echo CHECKSUM_NEGATIVE_UNEXPECTED_SUCCESS; exit 1
+          fi
+          grep -i 'dependency verification failed' "$dest/report/checksum-negative.log"
+          grep -F 'gradle-8.7.3.jar' "$dest/report/checksum-negative.log"
+          echo NATIVE_CHECKSUM_NEGATIVE_PASS
+          cp "$dest/original.xml" gradle/verification-metadata.xml
+          cp buildscript-gradle.lockfile "$dest/original.lock"
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path("buildscript-gradle.lockfile")
+          rows=p.read_text().splitlines()
+          out=[r for r in rows if r!="commons-io:commons-io:2.14.0=classpath"]
+          assert len(out)==len(rows)-1
+          p.write_text("\n".join(out)+"\n")
+          PY
+          if gradle "${args[@]}" > "$dest/report/lock-negative.log" 2>&1; then
+            echo LOCK_NEGATIVE_UNEXPECTED_SUCCESS; exit 1
+          fi
+          grep -Ei 'lock state|dependency lock|locked configuration' "$dest/report/lock-negative.log"
+          grep -F 'commons-io' "$dest/report/lock-negative.log"
+          echo NATIVE_LOCK_NEGATIVE_PASS
+          cp "$dest/original.lock" buildscript-gradle.lockfile
+          gradle "${args[@]}" | tee "$dest/report/restored.log"
+          grep -E '^RECOVERY_(GRAPH_BEGIN|GRAPH_END|COMPONENT|ARTIFACT|INVENTORY_SUMMARY)\|' "$dest/report/restored.log" > "$dest/report/restored.tsv"
+          diff -u tools/recovery-native-expected.tsv "$dest/report/restored.tsv"
+          echo NATIVE_RESTORATION_PASS
+      - name: Confirm original checkout unchanged
+        run: |
+          set -euo pipefail
+          git diff --exit-code
+          echo NATIVE_SOURCE_UNCHANGED
+          echo FINAL_TRUST_GATE=BLOCKED
+      - name: Preserve qualification reports
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: recovery-native-integration
+          path: ${{ runner.temp }}/recovery-native/report/
+          retention-days: 14
+          if-no-files-found: warn
