@@ -1,0 +1,35 @@
+// Experimental root buildscript substitution only.
+import org.gradle.api.artifacts.component.ModuleComponentIdentifier
+import org.gradle.api.artifacts.result.ResolvedDependencyResult
+def oldCoordinate='com.sun.activation:javax.activation:1.2.0'
+def replacement='com.sun.activation:jakarta.activation:1.2.2'
+def enabled=System.getProperty('recovery.activation.replace','true')
+if (!(enabled in ['true','false'])) throw new GradleException('Invalid activation switch')
+gradle.beforeProject { p ->
+    if (enabled == 'true' && p.path == ':') {
+        p.buildscript.configurations.configureEach { c ->
+            if(c.name=='classpath') {
+                c.resolutionStrategy.dependencySubstitution {
+                    substitute(module(oldCoordinate)).using(module(replacement)).because('isolated revoked parent removal experiment')
+                }
+            }
+        }
+    }
+}
+gradle.projectsEvaluated {
+    def root=gradle.rootProject
+    root.tasks.register('recoveryActivationEdges') {
+        doLast {
+            def edges=root.buildscript.configurations.getByName('classpath').incoming.resolutionResult.allDependencies.findAll { e ->
+                if(!(e instanceof ResolvedDependencyResult)) return false
+                def id=e.selected.id
+                id instanceof ModuleComponentIdentifier && id.group in ['com.sun.activation','jakarta.activation']
+            }
+            edges.collect { e -> "ACTIVATION_EDGE|"+e.from.id.displayName+"|"+e.requested.displayName+"|"+e.selected.id.displayName }.unique().sort().each { println(it) }
+            def modules=edges.collect {it.selected.id.displayName}.toSet()
+            if(enabled=='true') {
+                if(modules.contains(oldCoordinate) || !modules.contains(replacement)) throw new GradleException('Activation substitution not applied')
+            } else if(!modules.contains(oldCoordinate)) throw new GradleException('Control activation missing')
+        }
+    }
+}
