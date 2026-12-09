@@ -1,0 +1,93 @@
+name: Recovery durable evidence snapshot
+on:
+  push:
+    branches: [evidence/recovery-r02.2ax]
+    paths:
+      - '.github/workflows/recovery-durable-evidence.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  archive:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Preserve explicitly allowed dependency reports
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF" = refs/heads/evidence/recovery-r02.2ax
+          scratch="$(mktemp -d)"
+          trap 'rm -rf "$scratch"' EXIT
+          export EVIDENCE_INPUT="$scratch"
+          for id in 16197104118 16239612407 16241698067; do
+            gh api "repos/nego001/ReaDroid-Native/actions/artifacts/$id/zip" > "$scratch/$id.zip"
+          done
+          python3 - <<'PY'
+          import os, json, hashlib, zipfile
+          from pathlib import Path
+          from collections import Counter
+          src=Path(os.environ["EVIDENCE_INPUT"])
+          dst=Path("evidence/R02.2AX")
+          if dst.exists():
+              raise SystemExit("snapshot already exists")
+          dst.mkdir(parents=True)
+          locks=["candidate/app/buildscript-gradle.lockfile","candidate/app/gradle.lockfile","candidate/buildscript-gradle.lockfile","candidate/f130fixture/buildscript-gradle.lockfile","candidate/f130fixture/gradle.lockfile","candidate/gradle/verification-metadata.xml"]
+          specs=[
+            (16197104118,"aa8b5b7c60b802baefa0a82d324b2eeedcc9ed3a2c2ede2b32d2eae8b8611ce2",locks+["online.tsv","delta.json"]),
+            (16239612407,"a54e6372e10e4343b76fcce161f511d763a55348ede1cb5e5e1d650400e0c207",["activation-gradle.cdx.json","fresh-osv.json"]),
+            (16241698067,"0644b262fb4f231ca25eb2a94dd5bda34b4b99cd388e56b17ce3011bb7614be8",["release-gate.json"])]
+          sha=lambda b: hashlib.sha256(b).hexdigest()
+          files=[]
+          for ident,expected,members in specs:
+              raw=(src/f"{ident}.zip").read_bytes()
+              assert sha(raw)==expected,"archive SHA256 mismatch"
+              with zipfile.ZipFile(src/f"{ident}.zip") as z:
+                  assert z.testzip() is None and len(z.namelist())==len(set(z.namelist()))
+                  if ident==16197104118:
+                      assert z.read("online.tsv")==z.read("generated.tsv")==z.read("offline.tsv")
+                      assert z.read("before")==z.read("after")
+                  for member in members:
+                      assert member in z.namelist()
+                      data=z.read(member)
+                      assert 0<len(data)<=2*1024*1024
+                      path=dst/member
+                      path.parent.mkdir(parents=True,exist_ok=True)
+                      path.write_bytes(data)
+                      files.append({"source_artifact":ident,"archive_sha256":expected,"path":member,"sha256":sha(data),"bytes":len(data)})
+          d=json.loads((dst/"delta.json").read_text())
+          b=json.loads((dst/"activation-gradle.cdx.json").read_text())
+          g=json.loads((dst/"release-gate.json").read_text())
+          o=json.loads((dst/"fresh-osv.json").read_text())
+          entries={(r["coordinate"],r["filename"]):r["sha256"] for r in d["verification_entries"]}
+          assert len(entries)==399 and len(d["verification_entries"])==399
+          assert len(b["components"])==173 and len({r["bom-ref"] for r in b["components"]})==173
+          assert len(o["components"])==173 and not any(r["advisory_ids"] for r in o["components"])
+          assert g["status"]=="BLOCKED" and g["release_accepted"]==0
+          assert len(g["rows"])==399 and all(r["release_accepted"] is False for r in g["rows"])
+          assert {(r["coordinate"],r["filename"]):r["sha256"] for r in g["rows"]}==entries
+          assert Counter(r["original_gate"] for r in g["rows"])=={"PUBLISHER_IDENTITY_PENDING":174,"BLOCK_EXPIRED_KEY":139,"BLOCK_UNAPPROVED_HASH":55,"BLOCK_MISSING_SIGNATURE":31}
+          manifest={"scope":"Public dependency qualification evidence; no emulator logs, raw key archives, APKs or release approval",
+                    "android_run":48207867643,"android_attempt":2,"android_jobs":[147995460819,147995462618,147995463391,147995515079,147995531226,147995535779],
+                    "trust_gate":"BLOCKED","files":files}
+          (dst/"manifest.json").write_text(json.dumps(manifest,indent=2)+"\n")
+          print("DURABLE_FILES="+str(len(files)+1))
+          print("DURABLE_EVIDENCE_CONTENT_VALIDATED")
+          PY
+          git add -- evidence/R02.2AX
+          git diff --cached --check
+          test "$(git diff --cached --name-only | wc -l)" -eq 12
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'evidence: preserve qualified R02.2 candidate reports with release gate blocked'
+          # Use ephemeral HTTP auth, without storing credentials or exposing token in logs.
+          basic="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          echo "::add-mask::$basic"
+          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $basic" push origin HEAD:refs/heads/evidence/recovery-r02.2ax
+          echo DURABLE_EVIDENCE_COMMITTED
