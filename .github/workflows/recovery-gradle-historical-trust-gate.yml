@@ -1,0 +1,50 @@
+name: Recovery historical trust release gate
+on:
+  push:
+    branches: [docs/negrecodroid-recovery-order]
+    paths:
+      - '.github/workflows/recovery-gradle-historical-trust-gate.yml'
+      - 'tools/recovery_gradle_historical_trust_gate.py'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  policy:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Retrieve pinned evidence
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          dest="$RUNNER_TEMP/recovery-policy"
+          mkdir -p "$dest/input" "$dest/report"
+          for id in 16197104118 16239711917 16239359168 16240107980 16242258417; do
+            gh api "repos/nego001/ReaDroid-Native/actions/artifacts/$id/zip" > "$dest/input/$id.zip"
+          done
+      - name: Reconcile evidence and exercise negative controls
+        run: |
+          set -euo pipefail
+          dest="$RUNNER_TEMP/recovery-policy"
+          python3 tools/recovery_gradle_historical_trust_gate.py "$dest/input" "$dest/report" | tee "$dest/report/policy.log"
+      - name: Assert release is denied by strict gate
+        run: |
+          set -euo pipefail
+          dest="$RUNNER_TEMP/recovery-policy"
+          status=0
+          python3 tools/recovery_gradle_historical_trust_gate.py "$dest/input" "$dest/report" --enforce > "$dest/report/enforcement.log" 2>&1 || status=$?
+          test "$status" -eq 42
+          grep -Fx FINAL_TRUST_GATE=BLOCKED "$dest/report/enforcement.log"
+          echo RELEASE_DENIAL_NEGATIVE_CONTROL_PASS | tee -a "$dest/report/enforcement.log"
+      - name: Preserve policy evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: recovery-historical-trust-policy
+          path: ${{ runner.temp }}/recovery-policy/report/
+          if-no-files-found: warn
+          retention-days: 14
