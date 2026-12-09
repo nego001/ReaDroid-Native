@@ -1,0 +1,41 @@
+{
+  "source_commit": "8abea63b4227acc7c7b7c3be09ba78e67671382c",
+  "release_trust": "BLOCKED",
+  "files": [
+    {
+      "path": "app/buildscript-gradle.lockfile",
+      "sha256": "e4a6c3491a87c07fba697ac1da0e01cc29dde400f5d3a08031a0c7b46961f9f9",
+      "bytes": 184
+    },
+    {
+      "path": "app/gradle.lockfile",
+      "sha256": "4cf77b60b8a79c032fe59b6e9602ab26ce9da5c6c86e7cf8937a753559d3aad7",
+      "bytes": 28029
+    },
+    {
+      "path": "buildscript-gradle.lockfile",
+      "sha256": "36ca8b74e13d4ee4f5b51ed80de2b2bddf33d1a8e0a52967945ed3e29a1c9127",
+      "bytes": 6733
+    },
+    {
+      "path": "f130fixture/buildscript-gradle.lockfile",
+      "sha256": "e4a6c3491a87c07fba697ac1da0e01cc29dde400f5d3a08031a0c7b46961f9f9",
+      "bytes": 184
+    },
+    {
+      "path": "f130fixture/gradle.lockfile",
+      "sha256": "c2965ac7664dacf7c6afb02d7337dccf8ca4c1bc5ed96ec60f0cbada5cb669ea",
+      "bytes": 25494
+    },
+    {
+      "path": "gradle/verification-metadata.xml",
+      "sha256": "56e05d50f02a02f09430b081bcf6da4855a8a18e20019d6f1c1ae5c4194683ca",
+      "bytes": 104714
+    },
+    {
+      "path": "tools/recovery-native-expected.tsv",
+      "sha256": "2618b0cf43ace3c126490c37c6b5b4343130a98034f32a2ea27d9594edc398e7",
+      "bytes": 294564
+    }
+  ]
+}
