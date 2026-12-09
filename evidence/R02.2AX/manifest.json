@@ -1,0 +1,93 @@
+{
+  "scope": "Public dependency qualification evidence; no emulator logs, raw key archives, APKs or release approval",
+  "android_run": 48207867643,
+  "android_attempt": 2,
+  "android_jobs": [
+    147995460819,
+    147995462618,
+    147995463391,
+    147995515079,
+    147995531226,
+    147995535779
+  ],
+  "trust_gate": "BLOCKED",
+  "files": [
+    {
+      "source_artifact": 16197104118,
+      "archive_sha256": "aa8b5b7c60b802baefa0a82d324b2eeedcc9ed3a2c2ede2b32d2eae8b8611ce2",
+      "path": "candidate/app/buildscript-gradle.lockfile",
+      "sha256": "e4a6c3491a87c07fba697ac1da0e01cc29dde400f5d3a08031a0c7b46961f9f9",
+      "bytes": 184
+    },
+    {
+      "source_artifact": 16197104118,
+      "archive_sha256": "aa8b5b7c60b802baefa0a82d324b2eeedcc9ed3a2c2ede2b32d2eae8b8611ce2",
+      "path": "candidate/app/gradle.lockfile",
+      "sha256": "4cf77b60b8a79c032fe59b6e9602ab26ce9da5c6c86e7cf8937a753559d3aad7",
+      "bytes": 28029
+    },
+    {
+      "source_artifact": 16197104118,
+      "archive_sha256": "aa8b5b7c60b802baefa0a82d324b2eeedcc9ed3a2c2ede2b32d2eae8b8611ce2",
+      "path": "candidate/buildscript-gradle.lockfile",
+      "sha256": "36ca8b74e13d4ee4f5b51ed80de2b2bddf33d1a8e0a52967945ed3e29a1c9127",
+      "bytes": 6733
+    },
+    {
+      "source_artifact": 16197104118,
+      "archive_sha256": "aa8b5b7c60b802baefa0a82d324b2eeedcc9ed3a2c2ede2b32d2eae8b8611ce2",
+      "path": "candidate/f130fixture/buildscript-gradle.lockfile",
+      "sha256": "e4a6c3491a87c07fba697ac1da0e01cc29dde400f5d3a08031a0c7b46961f9f9",
+      "bytes": 184
+    },
+    {
+      "source_artifact": 16197104118,
+      "archive_sha256": "aa8b5b7c60b802baefa0a82d324b2eeedcc9ed3a2c2ede2b32d2eae8b8611ce2",
+      "path": "candidate/f130fixture/gradle.lockfile",
+      "sha256": "c2965ac7664dacf7c6afb02d7337dccf8ca4c1bc5ed96ec60f0cbada5cb669ea",
+      "bytes": 25494
+    },
+    {
+      "source_artifact": 16197104118,
+      "archive_sha256": "aa8b5b7c60b802baefa0a82d324b2eeedcc9ed3a2c2ede2b32d2eae8b8611ce2",
+      "path": "candidate/gradle/verification-metadata.xml",
+      "sha256": "56e05d50f02a02f09430b081bcf6da4855a8a18e20019d6f1c1ae5c4194683ca",
+      "bytes": 104714
+    },
+    {
+      "source_artifact": 16197104118,
+      "archive_sha256": "aa8b5b7c60b802baefa0a82d324b2eeedcc9ed3a2c2ede2b32d2eae8b8611ce2",
+      "path": "online.tsv",
+      "sha256": "2618b0cf43ace3c126490c37c6b5b4343130a98034f32a2ea27d9594edc398e7",
+      "bytes": 294564
+    },
+    {
+      "source_artifact": 16197104118,
+      "archive_sha256": "aa8b5b7c60b802baefa0a82d324b2eeedcc9ed3a2c2ede2b32d2eae8b8611ce2",
+      "path": "delta.json",
+      "sha256": "331792bd94cfc54b5c83cf648f49ba1d205523ee87301e1bd9ba499e81feb032",
+      "bytes": 104665
+    },
+    {
+      "source_artifact": 16239612407,
+      "archive_sha256": "a54e6372e10e4343b76fcce161f511d763a55348ede1cb5e5e1d650400e0c207",
+      "path": "activation-gradle.cdx.json",
+      "sha256": "ebc3cd38d394f9ce0438b9eb4242b4b8e27c216c80a4c06941331e057b82885f",
+      "bytes": 218582
+    },
+    {
+      "source_artifact": 16239612407,
+      "archive_sha256": "a54e6372e10e4343b76fcce161f511d763a55348ede1cb5e5e1d650400e0c207",
+      "path": "fresh-osv.json",
+      "sha256": "3d7f2d58f4d62a5e4327eb8ed27aab8ff92f2f9f5e55dd370e4fc36c0243e0e4",
+      "bytes": 18270
+    },
+    {
+      "source_artifact": 16241698067,
+      "archive_sha256": "0644b262fb4f231ca25eb2a94dd5bda34b4b99cd388e56b17ce3011bb7614be8",
+      "path": "release-gate.json",
+      "sha256": "0957318a4de7eaf6e8bb556494db1996193b5871f03c821883570578aaa16b90",
+      "bytes": 193381
+    }
+  ]
+}
