@@ -1,0 +1,45 @@
+name: Recovery activation binary and metadata inspection
+on:
+  push:
+    branches: [docs/negrecodroid-recovery-order]
+    paths:
+      - '.github/workflows/recovery-gradle-activation-binary.yml'
+      - 'tools/recovery_gradle_activation_binary.py'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  inspect:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Retrieve exact metadata evidence
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          dest="$RUNNER_TEMP/recovery-activation-binary"
+          mkdir -p "$dest/input" "$dest/report"
+          for id in 16168456375 16197104118; do
+            gh api "repos/nego001/ReaDroid-Native/actions/artifacts/$id/zip" > "$dest/input/$id.zip"
+          done
+      - name: Compare protected and public ABI and check new repository bytes
+        run: |
+          set -euo pipefail
+          dest="$RUNNER_TEMP/recovery-activation-binary"
+          python3 tools/recovery_gradle_activation_binary.py "$dest/input" "$dest/report" | tee "$dest/report/binary.log"
+      - name: Preserve ABI and provenance report
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: recovery-activation-binary-evidence
+          path: ${{ runner.temp }}/recovery-activation-binary/report/
+          if-no-files-found: warn
+          retention-days: 14
