@@ -1,0 +1,60 @@
+name: Recovery activation classloader matrix
+on:
+  push:
+    branches: [docs/negrecodroid-recovery-order]
+    paths:
+      - '.github/workflows/recovery-gradle-activation-classloader.yml'
+      - 'tools/RecoveryActivationClassloader.java'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  classloader:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Retrieve pinned binary evidence and exact JARs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          dest="$RUNNER_TEMP/recovery-classloader"
+          mkdir -p "$dest/input" "$dest/report" "$dest/classes"
+          gh api repos/nego001/ReaDroid-Native/actions/artifacts/16238912612/zip > "$dest/input/16238912612.zip"
+          PYTHONPATH=tools python3 - "$dest" <<'PY'
+          import json,sys,urllib.request
+          from pathlib import Path
+          from recovery_gradle_signature_reconcile import open_archive,require
+          from recovery_gradle_signature_verify import fetch_exact
+          from recovery_gradle_upstream_sidecars import RedirectGuard
+          root=Path(sys.argv[1])
+          z=open_archive(root/"input",16238912612,"ddf09fa1b4cb53b16c677189fa95c450b3694a9661181ef52d24b07543f433b7")
+          rows=[r for r in json.loads(z.read("activation-binary.json"))["repository_evidence"] if r["filename"].endswith(".jar")]
+          require(len(rows)==3,"unexpected JAR count")
+          opener=urllib.request.build_opener(RedirectGuard())
+          blocked=set()
+          for r in rows:
+              status,url,size=fetch_exact(opener,r["coordinate"],r["filename"],r["sha256"],root/"input"/r["filename"],blocked)
+              require(status=="BYTE_MATCH" and size==r["bytes"] and url==r["source"],"repository evidence mismatch")
+          PY
+      - name: Exercise isolated Java classloaders in both classpath orders
+        run: |
+          set -euo pipefail
+          dest="$RUNNER_TEMP/recovery-classloader"
+          javac -d "$dest/classes" tools/RecoveryActivationClassloader.java
+          java -cp "$dest/classes" RecoveryActivationClassloader "$dest/input/javax.activation-1.2.0.jar" "$dest/input/jakarta.activation-1.2.2.jar" "$dest/input/jakarta.activation-api-1.2.1.jar" | tee "$dest/report/classloader.log"
+      - name: Preserve classloader results
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: recovery-activation-classloader
+          path: ${{ runner.temp }}/recovery-classloader/report/
+          if-no-files-found: warn
+          retention-days: 14
